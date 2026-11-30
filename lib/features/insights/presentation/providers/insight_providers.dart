@@ -83,17 +83,20 @@ class InsightStateController extends Notifier<InsightState> {
   Future<void> restore(String insightId) =>
       _run((repo) => repo.restore(insightId));
 
-  /// Tidies stored state against the current insights (see
-  /// [InsightHousekeeping]). Runs after recomputation, never inside a
-  /// provider build.
-  Future<void> reconcile() {
-    final generated = ref.read(generatedInsightsProvider);
-    final today = ref.read(todayProvider);
-    final ids = {for (final sub in ref.read(subscriptionsProvider)) sub.id};
-    return _run(
-      (repo) => repo.reconcile(generated, today, currentSubscriptionIds: ids),
-    );
-  }
+  /// Tidies stored state against [generated] insights (see
+  /// [InsightHousekeeping]). The caller supplies the inputs: this
+  /// controller must not read providers derived from its own state.
+  Future<void> reconcile({
+    required List<Insight> generated,
+    required DateTime today,
+    required Set<String> currentSubscriptionIds,
+  }) => _run(
+    (repo) => repo.reconcile(
+      generated,
+      today,
+      currentSubscriptionIds: currentSubscriptionIds,
+    ),
+  );
 
   Future<void> _run(
     Future<void> Function(InsightStateRepository) action,
@@ -163,7 +166,19 @@ final insightHousekeepingProvider = Provider<void>((ref) {
   ref.listen<List<Insight>>(generatedInsightsProvider, (_, _) {
     scheduleMicrotask(() {
       if (!ref.mounted) return;
-      unawaited(ref.read(insightStateControllerProvider.notifier).reconcile());
+      // Read everything now, from one consistent provider state.
+      final generated = ref.read(generatedInsightsProvider);
+      final today = ref.read(todayProvider);
+      final ids = {for (final sub in ref.read(subscriptionsProvider)) sub.id};
+      unawaited(
+        ref
+            .read(insightStateControllerProvider.notifier)
+            .reconcile(
+              generated: generated,
+              today: today,
+              currentSubscriptionIds: ids,
+            ),
+      );
     });
   }, fireImmediately: true);
 });
