@@ -41,9 +41,18 @@ premium plans.
 
 ### Current phase
 
-Local-first app with **optional** Supabase accounts, cloud backup and sync (Phase 5).
-**Do not integrate** OpenAI, RevenueCat, payments, banking, exchange-rate APIs or
-notification scheduling until asked.
+Phase 6A: **Local Smart Insights** on `feat/ai-insights`, following
+`docs/specifications/phase-06-ai-insights.md`. Only the milestones the user has
+approved are in scope; each later milestone needs its own approval.
+
+- **Local insights only:** deterministic Dart, offline, for guests and accounts.
+- **Do not integrate** OpenAI or any AI service (that's Phase 6B, still blocked by
+  hosted Phase 5 validation), RevenueCat, payments, banking, exchange-rate APIs or
+  notification scheduling until asked.
+- Phase 6A adds no backend, Supabase changes, migrations or dependencies.
+- Insight figures come only from the existing calculators (`SpendingCalculator`,
+  `AnalyticsCalculator`, `Money`). Never add a second financial engine.
+- Preserve every Phase 5 rule (offline-first, identity isolation, sync, security).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -55,7 +64,8 @@ notification scheduling until asked.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| Later | AI insights (6), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 and A1 (domain and engine) |
+| Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
 recent rows open subscription details. Notifications and the smart tip still show a
@@ -431,8 +441,14 @@ source, and no local operation waits for the network.
 - **Smart suggestions** (`RuleBasedSuggestionEngine` behind
   `smartSuggestionEngineProvider`) are local rules:
   - duplicate service (same `catalogId` or name)
-  - overlapping music, streaming or cloud-storage services (savings assume keeping
-    the most expensive one)
+  - overlapping services in the same curated **`OverlapGroup`** (savings assume
+    keeping the most expensive one):
+    - groups live in `shared/models/overlap_group.dart`
+    - catalog ids map to groups in `shared/data/catalog_overlap_groups.dart`
+    - catalog services without a group (YouTube Premium, consoles, Adobe CC and
+      Lightroom) never overlap
+    - custom subscriptions fall back by category: music, entertainment and cloud
+      storage join that category's main group
   - annual renewals within 60 days (plans billed every six months or less often)
   - the largest subscription (at least 10% of monthly spending, three or more
     subscriptions)
@@ -468,6 +484,57 @@ source, and no local operation waits for the network.
 - **Known limitations:** history starts when a subscription is added (there's no
   backfill), ended records can't be erased from the UI yet, and paused subscriptions
   are never projected.
+
+### Insights (Phase 6A, `features/insights/`)
+
+Milestones A0 and A1 are implemented: the domain and the engine. There are no
+providers, persistence or UI yet; those come in A2 to A5, each needing approval.
+
+- **`LocalInsightEngine`** (pure, offline) **extends Phase 4**:
+  - Duplicate, overlap, annual-renewal and largest-subscription insights come from
+    `RuleBasedSuggestionEngine`, mapped by `insight_rules/suggestion_rules.dart`.
+  - New rules (`insight_rules/`):
+    - **price and terms changes:** the latest revision versus the current terms,
+      same-currency monthly equivalents only; a currency change is a
+      `termsChange`, never a percentage
+    - **high-cost renewal:** at least 25% of monthly spending, within 14 days
+    - **renewal cluster:** at least 3 payments from 2 or more subscriptions within
+      7 days, starting in the next 30 days
+    - **review reminder:** 14 days ahead, for subscriptions the user marked
+    - **spending growth:** `AnalyticsCalculator.trend`, 6 months, unchanged
+      `PeriodComparison`; no exchange-rate attribution
+  - Pipeline: rules → priority, id and fingerprint → drop expired → merge renewal
+    insights for the same payment → rank → one per (kind, subscription set) → at
+    most 20.
+- **Model:**
+  - `Insight` holds the id, kind, `InsightPriority`, typed **`InsightEvidence`**
+    (sealed), subscription ids, fingerprint, `validUntil`, source and `isSample`.
+  - Evidence keeps original-currency amounts separate from display-currency ones
+    (`isEstimate`). Budget kinds exist; their rule comes with A3.
+- **Identity** (`insight_identity.dart`):
+  - id = `<kind>:<sorted ids>[:<scope>]`, where the scope is a renewal date,
+    change date or period.
+  - The fingerprint is FNV-1a 64 over the canonical evidence: subscription
+    prices, cycle, status and revisions (never names or notes), plus the display
+    currency and `rateStateKey`.
+- **Priorities and ranking** (`insight_ranking.dart`): the approved thresholds,
+  kept in `InsightPriorities`. The order is priority, then due date, then
+  converted monthly impact, then change recency, then kind and id.
+- **Financial rules:**
+  - Figures come only from `SpendingCalculator`, `AnalyticsCalculator` and
+    `Money`; never add a second engine.
+  - Percentages are integer basis points (`InsightMath`).
+  - Shares are suppressed when the monthly total excludes subscriptions (missing
+    rates).
+  - Annualized changes use exact annual equivalents.
+- **Wording:** `presentation/insight_copy.dart` generates all text from evidence.
+  Tests ban usage claims, guarantees, refunds, pressure and "accidental".
+  Duplicates acknowledge separate accounts.
+- **Tests:**
+  - `test/features/insights/`: identity, engine and copy, sharing
+    `insight_fixtures.dart`
+  - `test/shared/data/catalog_overlap_groups_test.dart`
+  - curated-group regressions in `smart_suggestion_engine_test.dart`
 
 ### Multi-currency
 

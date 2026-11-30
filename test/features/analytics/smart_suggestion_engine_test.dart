@@ -7,6 +7,7 @@ import 'package:billfern/features/analytics/domain/analytics_models.dart';
 import 'package:billfern/features/analytics/domain/smart_suggestion_engine.dart';
 import 'package:billfern/features/analytics/presentation/analytics_copy.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
+import 'package:billfern/shared/models/overlap_group.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,6 +156,72 @@ void main() {
       ),
     ]);
     expect(result.isEmpty, isTrue);
+  });
+
+  group('curated overlap groups', () {
+    test('services in the same category but not substitutes don\'t '
+        'overlap', () {
+      final result = _suggest([
+        _sub(
+          'Netflix',
+          1549,
+          catalogId: 'netflix',
+          category: SubscriptionCategory.entertainment,
+        ),
+        _sub(
+          'YouTube Premium',
+          1399,
+          catalogId: 'youtube-premium',
+          category: SubscriptionCategory.entertainment,
+        ),
+      ]);
+      expect(_ofKind(result, SuggestionKind.overlappingServices), isEmpty);
+    });
+
+    test('catalog services in the same group overlap and carry the '
+        'group', () {
+      final overlap = _ofKind(
+        _suggest([
+          _sub(
+            'Netflix',
+            1549,
+            catalogId: 'netflix',
+            category: SubscriptionCategory.entertainment,
+          ),
+          _sub(
+            'Disney+',
+            999,
+            catalogId: 'disney-plus',
+            category: SubscriptionCategory.entertainment,
+          ),
+        ]),
+        SuggestionKind.overlappingServices,
+      ).single;
+      expect(overlap.overlapGroup, OverlapGroup.videoStreaming);
+      expect(AnalyticsCopy.suggestionTitle(overlap), '2 streaming services');
+    });
+
+    test('new groups beyond the Phase 4 categories use the group noun', () {
+      final overlap = _ofKind(
+        _suggest([
+          _sub(
+            'ChatGPT',
+            2000,
+            catalogId: 'chatgpt',
+            category: SubscriptionCategory.aiTools,
+          ),
+          _sub(
+            'Claude',
+            2000,
+            catalogId: 'claude',
+            category: SubscriptionCategory.aiTools,
+          ),
+        ]),
+        SuggestionKind.overlappingServices,
+      ).single;
+      expect(overlap.overlapGroup, OverlapGroup.aiAssistant);
+      expect(AnalyticsCopy.suggestionTitle(overlap), '2 AI assistant services');
+    });
   });
 
   test('combined potential counts each subscription once', () {

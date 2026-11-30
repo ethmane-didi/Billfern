@@ -257,13 +257,44 @@ status (they are excluded from current totals, renewals and projections).
 ### 6.1 Duplicate and overlapping services
 
 - Reuse `RuleBasedSuggestionEngine` duplicate and overlap rules.
-- **Functional groups.** Add an optional `overlapGroup` field to catalog entries in
-  `tool/catalog/build_catalog.py` (for example `videoStreaming`, `musicStreaming`,
-  `cloudStorage`, `aiAssistant`, `fitness`, `productivitySuite`) and regenerate the
-  catalog. No prices are ever added.
-- Overlap uses `overlapGroup` when present. Custom subscriptions without a group fall
-  back to the existing `overlapCategories` rule. Two subscriptions in the same broad
-  category but different groups are **not** an overlap.
+- **Functional groups (approved at A1).** Overlap groups are curated in the app, not
+  in the generated catalog:
+  - The `OverlapGroup` enum lives in `lib/shared/models/overlap_group.dart`.
+  - `CatalogOverlapGroups.byCatalogId` in
+    `lib/shared/data/catalog_overlap_groups.dart` maps catalog ids to groups.
+  - Regenerating the catalog would mean downloading Simple Icons and rewriting
+    logo assets, so the catalog JSON and logos are unchanged.
+  - A test checks that every curated id exists in the catalog, in the group's
+    category, and that each group has at least two services.
+  - No prices are ever added.
+- **The 11 approved groups:**
+  - **Video streaming:** Netflix, Disney+, HBO Max, Prime Video, Apple TV+, Hulu,
+    Paramount+, Peacock, Crunchyroll, Viaplay, TV 2 Play
+  - **Music streaming:** Spotify, Apple Music, YouTube Music, TIDAL, Deezer,
+    SoundCloud
+  - **AI assistants:** ChatGPT, Claude, Gemini, Perplexity, Mistral
+  - **AI coding assistants:** Cursor, GitHub Copilot
+  - **Cloud storage:** iCloud+, Google One, Dropbox, OneDrive, Proton Drive
+  - **Office suites:** Microsoft 365, Google Workspace
+  - **Note-taking:** Notion, Evernote, Obsidian
+  - **VPNs:** NordVPN, ExpressVPN, Proton VPN, Surfshark
+  - **Password managers:** 1Password, Bitwarden
+  - **Meditation:** Headspace, Calm
+  - **Audiobooks:** Storytel, Audible
+- **Deliberately ungrouped:** these are not substitutes, so they never overlap:
+  - YouTube Premium
+  - console subscriptions (platform-bound)
+  - Adobe Creative Cloud and Lightroom (one contains the other)
+  - fitness, design and learning services
+- **Rules:**
+  - Catalog services use their curated group; a catalog service without a group
+    never overlaps.
+  - Custom subscriptions keep the Phase 4 fallback by category: music,
+    entertainment and cloud storage join that category's main group.
+  - Two subscriptions in the same broad category but different groups (or none)
+    are **not** an overlap.
+- `SmartSuggestion.overlapGroup` carries the group, and `AnalyticsCopy` uses the
+  group's noun for groups beyond the Phase 4 categories.
 - Copy: "You have three video streaming subscriptions. Review whether all three are
   still useful to you."
 
@@ -534,7 +565,7 @@ Order:
 
 | Situation | Behavior |
 |---|---|
-| Catalog still loading | Insights that need `overlapGroup` wait; others show immediately (no full-screen spinner) |
+| Catalog still loading | No effect on insights: overlap groups are curated in the app, not loaded from the catalog asset |
 | No subscriptions | `EmptyStateCard` with "Add subscription" and "Explore sample data" |
 | Subscriptions but no insights | "Nothing needs your attention right now" with the budget prompt |
 | Rates missing or stale | Existing `ConversionNote` warnings; affected figures suppressed as specified |
@@ -957,7 +988,7 @@ Not in Phase 6:
 | Milestone | Content | Prerequisites |
 |---|---|---|
 | A0 Kickoff | Branch from merged `main`; update `CLAUDE.md` current phase | Section 3.1 items 1–2 |
-| A1 Domain | Insight model, evidence, ids and fingerprints, `InsightCopy`, engine wrapping `RuleBasedSuggestionEngine`, new rules, ranking; catalog `overlapGroup` (data only) | A0 |
+| A1 Domain | Insight model, evidence, ids and fingerprints, `InsightCopy`, engine wrapping `RuleBasedSuggestionEngine`, new rules, ranking; curated overlap groups (`CatalogOverlapGroups`) | A0 |
 | A2 Local state | Identity-scoped stores for budget, review and dismissal; providers following `activeLocalStoreProvider`; expiry and dismissal logic | A1 |
 | A3 Calculators | Savings scenarios and budget status | A1 |
 | A4 Screens | Insights, detail, scenario sheet, budget editor, routes; Analytics suggestions on the shared model | A2, A3 |
@@ -1010,7 +1041,7 @@ For each part, report:
 
 | Decision | Outcome |
 |---|---|
-| Overlap detection | Curated functional `overlapGroup` values in the catalog (section 6.1). The group list and assignments are proposed at A1 and reviewed with the A1 changes |
+| Overlap detection | Approved at A1: 11 curated `OverlapGroup`s in the app (`CatalogOverlapGroups`), not the generated catalog (a deviation from the original §6.1; see section 6.1) |
 | Priority thresholds | The initial values in section 10 are approved (tunable later in one place) |
 | Budget and review state | Local only (identity sembast); no sync in Phase 6 |
 | OpenAI model | Selected at milestone B0 and recorded in Appendix A |
@@ -1022,7 +1053,6 @@ For each part, report:
 
 | Decision | Needed before |
 |---|---|
-| Final `overlapGroup` list and service assignments | A1 review |
 | Model, pricing and retention (Appendix A) | B0 |
 | Consent copy legal wording and GDPR assessment | Before public release |
 | Whether budgets and review state sync in a later phase | Not needed for Phase 6 |

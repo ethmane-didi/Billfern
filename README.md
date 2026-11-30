@@ -87,9 +87,14 @@ The Analytics tab shows, in your display currency:
   subscriptions and a progress ring. Tap a category to see the subscriptions in it.
 - **Upcoming payments:** expected payments in the next 7, 30 or 90 days. Every payment
   in the window is counted, so a weekly plan can appear several times.
-- **Smart suggestions:** local rules flag possible duplicates, several music or
-  streaming services, annual renewals coming up and your largest subscription, with
-  potential monthly and yearly savings.
+- **Smart suggestions:** local rules flag possible duplicates, overlapping services,
+  annual renewals coming up and your largest subscription, with potential monthly
+  and yearly savings.
+  - Overlaps only count services with the same purpose, from a curated list: video
+    or music streaming, cloud storage, AI assistants, office suites, VPNs, password
+    managers and similar.
+  - Services that merely share a category aren't counted. For example, YouTube
+    Premium isn't treated as an alternative to Netflix.
 
 ### How spending is calculated
 

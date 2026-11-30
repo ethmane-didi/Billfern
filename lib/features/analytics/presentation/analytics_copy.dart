@@ -107,6 +107,7 @@ abstract final class AnalyticsCopy {
     SubscriptionCategory.music => 'music services',
     SubscriptionCategory.entertainment => 'streaming services',
     SubscriptionCategory.cloudStorage => 'cloud storage services',
+    _ when s.overlapGroup != null => '${s.overlapGroup!.noun} services',
     final category? => '${category.label.toLowerCase()} services',
     null => 'similar services',
   };
