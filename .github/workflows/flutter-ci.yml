@@ -1,0 +1,84 @@
+# Flutter regression CI: static analysis and the complete `test/` suite
+# (domain, providers, widgets, Analytics, Dashboard, Insights, accounts and
+# sync with mocked backends).
+#
+# Separate from backend-ci.yml: no Supabase stack, no Docker and no secrets.
+# The suite is hermetic (Google Fonts runtime fetching is disabled in
+# test/flutter_test_config.dart; sync tests use in-memory fakes or a loopback
+# server).
+name: Flutter CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - "tool/ci/check_test_report.py"
+      - ".github/workflows/flutter-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "analysis_options.yaml"
+      - "tool/ci/check_test_report.py"
+      - ".github/workflows/flutter-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.2"
+  # Phase 5 checkpoint (362) plus the A1 tests (47). Raise it when tests are
+  # added; the job fails if fewer pass, so missing tests can't go unnoticed.
+  MIN_TESTS: "409"
+
+jobs:
+  flutter:
+    name: Analyze and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Run the complete test suite
+        run: |
+          flutter test --concurrency=2 test \
+            --file-reporter "json:$RUNNER_TEMP/flutter-report.json"
+
+      - name: Verify every test ran and passed (no skips)
+        run: |
+          python3 tool/ci/check_test_report.py "$RUNNER_TEMP/flutter-report.json" \
+            --min-tests "$MIN_TESTS"
