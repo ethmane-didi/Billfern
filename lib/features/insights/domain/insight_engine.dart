@@ -11,7 +11,9 @@ import 'insight.dart';
 import 'insight_evidence.dart';
 import 'insight_identity.dart';
 import 'insight_math.dart';
+import 'insight_state.dart';
 import 'insight_ranking.dart';
+import 'insight_rules/budget_rule.dart';
 import 'insight_rules/price_change_rule.dart';
 import 'insight_rules/renewal_rules.dart';
 import 'insight_rules/spending_growth_rule.dart';
@@ -27,6 +29,7 @@ class InsightInput {
     required this.converter,
     required this.rateStateKey,
     this.reviewedSubscriptionIds = const {},
+    this.budget,
     this.isSample = false,
   });
 
@@ -46,6 +49,9 @@ class InsightInput {
   /// Subscriptions the user marked for review (identity-scoped state,
   /// stored in milestone A2).
   final Set<String> reviewedSubscriptionIds;
+
+  /// The identity's monthly budget, if set (stored in milestone A2).
+  final SubscriptionBudget? budget;
 
   final bool isSample;
 }
@@ -117,7 +123,12 @@ class InsightDraft {
 
 /// Produces ranked insights from local data.
 abstract interface class InsightEngine {
-  List<Insight> generate(InsightInput input);
+  /// Ranked insights, at most [limit] (`null` = every eligible insight).
+  ///
+  /// Callers that apply dismissals ask for every eligible insight and limit
+  /// what they display afterwards, so dismissed insights never take a
+  /// visible slot and dismissals of lower-ranked insights are not forgotten.
+  List<Insight> generate(InsightInput input, {int? limit});
 }
 
 /// The deterministic, offline insight engine.
@@ -131,18 +142,19 @@ abstract interface class InsightEngine {
 ///
 /// Pipeline: rules → priority, id and fingerprint → drop expired → merge
 /// renewal insights for the same payment → rank → one per (kind,
-/// subscription set) → at most [maxInsights].
+/// subscription set) → at most `limit` ([maxInsights] by default).
 class LocalInsightEngine implements InsightEngine {
   const LocalInsightEngine({
     this.suggestions = const RuleBasedSuggestionEngine(),
   });
 
+  /// The most insights shown at once.
   static const int maxInsights = 20;
 
   final SmartSuggestionEngine suggestions;
 
   @override
-  List<Insight> generate(InsightInput input) {
+  List<Insight> generate(InsightInput input, {int? limit = maxInsights}) {
     final context = InsightContext(input);
     final drafts = <InsightDraft>[
       ...SuggestionRules.drafts(context, suggestions),
@@ -151,6 +163,7 @@ class LocalInsightEngine implements InsightEngine {
       ...RenewalRules.cluster(context),
       ...RenewalRules.reviewReminders(context),
       ...SpendingGrowthRule.drafts(context),
+      ...BudgetRule.drafts(context),
     ];
 
     final built = [
@@ -165,7 +178,7 @@ class LocalInsightEngine implements InsightEngine {
       final sorted = [...insight.subscriptionIds]..sort();
       if (!seen.add('${insight.kind.name}:${sorted.join(',')}')) continue;
       result.add(insight);
-      if (result.length == maxInsights) break;
+      if (limit != null && result.length >= limit) break;
     }
     return result;
   }

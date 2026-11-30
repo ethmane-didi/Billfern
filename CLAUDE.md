@@ -64,7 +64,7 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0, A1 (domain and engine) and A2 (local state and providers) done |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A3 done (domain, engine, local state, providers, calculators) |
 | Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -488,9 +488,31 @@ source, and no local operation waits for the network.
 
 ### Insights (Phase 6A, `features/insights/`)
 
-Milestones A0, A1 and A2 are implemented: the domain, the engine, local state
-and providers. There's no UI yet; that comes in A4 and A5, and the budget
-calculator in A3. Each milestone needs its own approval.
+Milestones A0 to A3 are implemented: the domain, the engine, local state,
+providers and the calculators. There's no UI yet; that comes in A4 and A5, and
+each milestone needs its own approval.
+
+- **Calculators (A3):**
+  - `BudgetCalculator` (`domain/budget_status.dart`) returns a `BudgetStatus`:
+    - levels `none`, `incomplete`, `under`, `nearLimit` (90% or more),
+      `atLimit` (exactly equal) and `over`
+    - exact integer thresholds
+    - the budget keeps its own currency, converted only for the comparison
+    - `incomplete` when the budget or spending lacks a rate, with no percentage
+      or remaining figure
+  - `SavingsScenarioCalculator` (`domain/savings_scenario.dart`) returns a
+    `SavingsScenario`:
+    - cancel, or pause for 1–12 months
+    - monthly, annualized and avoidable payments kept separate
+    - each subscription once, with skips reported
+    - per-subscription conversion through `SpendingCalculator`
+    - the revised monthly cost is `null` when incomplete
+    - pure: it never modifies subscriptions
+  - `BudgetRule` produces `budgetNearLimit` (medium) and `budgetExceeded`
+    (high). `budgetStatusProvider` uses the dashboard hero total.
+- **Limits:** the engine returns every eligible insight to providers
+  (`limit: null`). `InsightFeed.compose` filters dismissals **before** applying
+  the 20-insight limit, and housekeeping sees every eligible insight.
 
 - **Local state (A2)** (`domain/insight_state.dart`,
   `data/insight_state_repository.dart`):

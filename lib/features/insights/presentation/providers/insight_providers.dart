@@ -8,7 +8,9 @@ import '../../../../shared/providers/clock_provider.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
+import '../../../dashboard/domain/spending_calculator.dart';
 import '../../data/insight_state_repository.dart';
+import '../../domain/budget_status.dart';
 import '../../domain/insight.dart';
 import '../../domain/insight_engine.dart';
 import '../../domain/insight_feed.dart';
@@ -134,16 +136,19 @@ final reviewedSubscriptionIdsProvider = Provider<Set<String>>(
       .toSet(),
 );
 
-/// All ranked insights for the current data, before dismissals.
+/// **Every** eligible ranked insight for the current data, before
+/// dismissals and before the visible limit (see [insightFeedProvider]).
 ///
 /// Recomputes when subscriptions, history, the date, the display currency
-/// or exchange rates (through the converter), review marks or the data mode
-/// change. Every figure comes from the engine's existing calculators.
+/// or exchange rates (through the converter), review marks, the budget or
+/// the data mode change. Every figure comes from the engine's existing
+/// calculators.
 final generatedInsightsProvider = Provider<List<Insight>>((ref) {
   final converter = ref.watch(moneyConverterProvider);
   final reviews = ref.watch(
     insightStateControllerProvider.select((s) => s.reviews),
   );
+  final budget = ref.watch(subscriptionBudgetProvider);
   return ref
       .watch(insightEngineProvider)
       .generate(
@@ -154,9 +159,26 @@ final generatedInsightsProvider = Provider<List<Insight>>((ref) {
           converter: converter,
           rateStateKey: InsightIdentity.rateStateKey(converter.rateState),
           reviewedSubscriptionIds: reviews.keys.toSet(),
+          budget: budget,
           isSample: ref.watch(dataModeProvider) == DataMode.sample,
         ),
+        limit: null,
       );
+});
+
+/// Current monthly recurring spending against the budget (the same
+/// spending total as the dashboard hero).
+final budgetStatusProvider = Provider<BudgetStatus>((ref) {
+  final converter = ref.watch(moneyConverterProvider);
+  return BudgetCalculator.status(
+    budget: ref.watch(subscriptionBudgetProvider),
+    spending: SpendingCalculator.totalForMonth(
+      ref.watch(subscriptionHistoryProvider),
+      ref.watch(todayProvider),
+      converter,
+    ),
+    converter: converter,
+  );
 });
 
 /// Runs housekeeping after insights are recomputed (stale and obsolete
@@ -183,7 +205,8 @@ final insightHousekeepingProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 });
 
-/// What the user sees: generated insights minus dismissed ones.
+/// What the user sees: eligible insights minus dismissed ones, limited to
+/// [InsightFeed.maxVisible] after filtering.
 final insightFeedProvider = Provider<InsightFeed>((ref) {
   ref.watch(insightHousekeepingProvider);
   return InsightFeed.compose(

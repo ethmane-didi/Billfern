@@ -4,6 +4,7 @@ import '../../../core/utils/date_labels.dart';
 import '../../../shared/models/billing_cycle.dart';
 import '../../../shared/models/subscription.dart';
 import '../../analytics/domain/analytics_models.dart';
+import '../domain/budget_status.dart';
 import '../domain/insight.dart';
 import '../domain/insight_evidence.dart';
 
@@ -44,6 +45,10 @@ abstract final class InsightCopy {
       '${subscription.name} is your largest subscription',
     final SpendingGrowthEvidence e =>
       'Recurring spending is ${e.isIncrease ? 'up' : 'down'}',
+    BudgetEvidence() =>
+      insight.kind == InsightKind.budgetExceeded
+          ? 'Over your monthly budget'
+          : 'Close to your monthly budget',
   };
 
   static String message(Insight insight) => switch (insight.evidence) {
@@ -57,6 +62,7 @@ abstract final class InsightCopy {
           'expenses (${_money(e.monthly, e.isEstimate)} a month). Worth '
           'checking that the plan still fits.',
     final SpendingGrowthEvidence e => _growth(e),
+    final BudgetEvidence e => _budget(e.status),
   };
 
   static String _overlap(OverlapEvidence e) {
@@ -164,6 +170,23 @@ abstract final class InsightCopy {
         : ' Contributing: ${drivers.join('; ')}.';
     return 'Over the last $period your estimated recurring spending was '
         '$current, $change.$because';
+  }
+
+  static String _budget(BudgetStatus status) {
+    final spending = _money(status.spending.total, status.spending.isConverted);
+    final saved = CurrencyFormatter.format(status.budget!.amount);
+    final budget = status.budgetIsConverted
+        ? '$saved (≈ ${CurrencyFormatter.format(status.budgetInDisplay!)})'
+        : saved;
+    final used = percent(status.usedBasisPoints!);
+    final detail = switch (status.level) {
+      BudgetLevel.over =>
+        'That\'s ${_money(status.overBy!, status.isEstimate)} over.',
+      BudgetLevel.atLimit => 'That\'s the full budget.',
+      _ => '${_money(status.remaining!, status.isEstimate)} is left.',
+    };
+    return 'Your estimated monthly recurring spending is $spending, $used of '
+        'your $budget budget. $detail';
   }
 
   /// Basis points as a percentage: "28%", "12.5%".

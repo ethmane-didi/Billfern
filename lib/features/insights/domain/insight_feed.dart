@@ -12,12 +12,19 @@ class InsightFeed {
 
   static const InsightFeed empty = InsightFeed(visible: [], dismissed: []);
 
-  /// Ranked, as generated.
+  /// The most insights shown at once (dismissed ones don't count).
+  static const int maxVisible = 20;
+
+  /// Ranked, at most [maxVisible].
   final List<Insight> visible;
+
+  /// Every dismissed insight that is still eligible, ranked.
   final List<Insight> dismissed;
 
-  /// Applies [dismissals] to ranked [generated] insights (specification
-  /// section 7.2).
+  /// Applies [dismissals] to every ranked eligible insight in [generated],
+  /// then keeps the first [limit] visible ones (specification sections 6.9
+  /// and 7.2). Filtering before limiting means dismissed insights never take
+  /// a visible slot.
   ///
   /// An insight stays hidden only while **both** hold:
   /// - its fingerprint equals the dismissed one (same evidence), and
@@ -27,15 +34,16 @@ class InsightFeed {
   /// suppressed. Expired insights are never generated, so never shown.
   static InsightFeed compose(
     List<Insight> generated,
-    Map<String, InsightDismissal> dismissals,
-  ) {
+    Map<String, InsightDismissal> dismissals, {
+    int limit = maxVisible,
+  }) {
     final visible = <Insight>[];
     final dismissed = <Insight>[];
     for (final insight in generated) {
       final dismissal = dismissals[insight.id];
       if (dismissal != null && hides(dismissal, insight)) {
         dismissed.add(insight);
-      } else {
+      } else if (visible.length < limit) {
         visible.add(insight);
       }
     }
@@ -76,6 +84,10 @@ class InsightHousekeeping {
       removeDismissals.isEmpty &&
       removeReviews.isEmpty;
 
+  /// [generated] must be **every** eligible insight (not just the visible
+  /// ones), so a dismissal is never forgotten just because its insight
+  /// ranks outside the visible limit.
+  ///
   /// Rules (specification section 7):
   /// - generated with **different evidence** → the dismissal is obsolete
   ///   (the insight is shown again; dismissing again records the new

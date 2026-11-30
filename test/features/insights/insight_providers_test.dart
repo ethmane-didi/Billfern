@@ -1,9 +1,12 @@
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/features/account/presentation/providers/account_providers.dart';
+import 'package:billfern/features/insights/domain/budget_status.dart';
 import 'package:billfern/features/insights/domain/insight.dart';
+import 'package:billfern/features/insights/domain/insight_feed.dart';
 import 'package:billfern/features/insights/domain/insight_state.dart';
 import 'package:billfern/features/insights/presentation/providers/insight_providers.dart';
 import 'package:billfern/shared/data/local_store.dart';
+import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
 import 'package:billfern/shared/providers/currency_providers.dart';
@@ -265,6 +268,95 @@ void main() {
       await _state(c).setBudget(const Money(5000, 'USD'));
       await _state(c).removeBudget();
       expect(c.read(subscriptionBudgetProvider), isNull);
+    });
+  });
+
+  group('A3: budget status and the visible limit', () {
+    test(
+      'budget status follows spending, budget and display currency',
+      () async {
+        final c = (await app()).container;
+        expect(c.read(budgetStatusProvider).level, BudgetLevel.none);
+        await c.read(subscriptionsProvider.notifier).add(fx.sub('a', 9500));
+        await _state(c).setBudget(const Money(10000, 'USD'));
+        expect(c.read(budgetStatusProvider).level, BudgetLevel.nearLimit);
+        expect(
+          c.read(generatedInsightsProvider).map((i) => i.kind),
+          contains(InsightKind.budgetNearLimit),
+        );
+
+        await c.read(preferredCurrencyProvider.notifier).select('EUR');
+        final status = c.read(budgetStatusProvider);
+        expect(status.budget!.amount, const Money(10000, 'USD'));
+        expect(status.budgetInDisplay!.currencyCode, 'EUR');
+        expect(
+          c.read(subscriptionBudgetProvider)!.amount,
+          const Money(10000, 'USD'),
+        );
+
+        await _state(c).removeBudget();
+        expect(c.read(budgetStatusProvider).level, BudgetLevel.none);
+        expect(
+          c.read(generatedInsightsProvider).map((i) => i.kind),
+          isNot(contains(InsightKind.budgetNearLimit)),
+        );
+      },
+    );
+
+    test(
+      'dismissed insights free their visible slots and are remembered',
+      () async {
+        final c = (await app()).container;
+        final keepAlive = c.listen(insightFeedProvider, (_, _) {});
+        addTearDown(keepAlive.close);
+        final notifier = c.read(subscriptionsProvider.notifier);
+        for (var i = 0; i < 25; i++) {
+          await notifier.add(
+            fx.sub(
+              'p${i.toString().padLeft(2, '0')}',
+              1000 + i,
+              priceHistory: [
+                PriceRevision(
+                  until: DateTime(2026, 11, 10),
+                  priceMinor: 900,
+                  currencyCode: 'USD',
+                  billingCycle: BillingCycle.monthly,
+                ),
+              ],
+            ),
+          );
+        }
+        final eligible = c.read(generatedInsightsProvider);
+        expect(eligible.length, greaterThan(InsightFeed.maxVisible));
+        for (final insight in eligible.take(3)) {
+          await _state(c).dismiss(insight);
+        }
+        await _state(c).dismiss(eligible.last);
+        await _settle();
+
+        final feed = c.read(insightFeedProvider);
+        expect(feed.visible, hasLength(InsightFeed.maxVisible));
+        expect(feed.dismissed, hasLength(4));
+        expect(
+          c.read(insightStateControllerProvider).dismissals.keys,
+          containsAll([eligible.last.id, eligible.first.id]),
+          reason: 'housekeeping sees every eligible insight',
+        );
+      },
+    );
+
+    test('a sample-mode budget never becomes the real budget', () async {
+      final c = (await app()).container;
+      await c.read(dataModeProvider.notifier).set(DataMode.sample);
+      await _state(c).setBudget(const Money(5000, 'USD'));
+      expect(c.read(budgetStatusProvider).hasBudget, isTrue);
+
+      await c.read(dataModeProvider.notifier).set(DataMode.personal);
+      expect(c.read(budgetStatusProvider).hasBudget, isFalse);
+      expect(
+        c.read(activeLocalStoreProvider)!.insightState.state.budget,
+        isNull,
+      );
     });
   });
 }

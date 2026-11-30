@@ -33,6 +33,10 @@ abstract final class InsightPriorities {
     switch (evidence) {
       case OverlapEvidence():
         return InsightPriority.medium;
+      case BudgetEvidence():
+        return kind == InsightKind.budgetExceeded
+            ? InsightPriority.high
+            : InsightPriority.medium;
       case RenewalClusterEvidence():
         return InsightPriority.medium;
       case TermsChangeEvidence():

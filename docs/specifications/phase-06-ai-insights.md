@@ -368,8 +368,15 @@ when it has a projected renewal within 14 days.
 
 ### 6.9 Volume limits
 
-- At most 20 local insights are generated; extra low-priority insights are dropped by
-  rank.
+- **Eligibility, dismissal and the visible limit are separate steps (A3):**
+  1. The engine produces every eligible insight, ranked.
+  2. Dismissals are applied.
+  3. The first 20 that remain are shown (`InsightFeed.maxVisible`).
+- Dismissed insights never take a visible slot.
+- Housekeeping sees every eligible insight, so a dismissal is never forgotten just
+  because its insight ranks below the visible 20.
+- `LocalInsightEngine.generate` still defaults to 20 for callers that don't apply
+  dismissals.
 - At most one insight per (kind, subscription set).
 
 ## 7. Expiry, Dismissal and Review
@@ -390,12 +397,20 @@ An expired insight is never shown, even if it is still cached.
 
 ### 7.2 Dismissal
 
-- Stored per identity as `(insightId, fingerprint, dismissedAt)`.
-- A dismissed insight stays hidden while its fingerprint is unchanged.
+- Stored per identity as `(insightId, fingerprint, priority, dismissedAt, lastSeenOn,
+  validUntil)`.
+- A dismissed insight stays hidden only while **both** hold:
+  - its fingerprint is unchanged, and
+  - its priority is not higher than when dismissed.
+- **Priority escalation (approved at A2):** the same evidence becoming more urgent,
+  for example a renewal entering the 7-day window, brings the insight back. This
+  way, dismissal never suppresses important new financial information.
 - If the fingerprint changes (evidence changed: price, members, currency, budget, rate
-  state), the insight returns, because it is a materially different observation.
-- Dismissals of expired insights, and of insights not generated for 30 days, are
-  removed on the next recomputation.
+  state), the insight returns, because it is a materially different observation. The
+  obsolete dismissal is removed.
+- Dismissals of expired insights, and of insights not generated for more than 30 days
+  (exactly 30 is kept), are removed on the next recomputation. `lastSeenOn` is
+  refreshed whenever the insight is still eligible, visible or not.
 - Users can restore dismissed insights from the expanded view ("Show dismissed").
 
 ### 7.3 Review state
@@ -430,6 +445,22 @@ local insight is shown alone, with "AI explanation outdated".
   in its own currency, show spending with the existing exclusion note, and **suppress**
   the percentage, remaining and exceeded figures, with an explanation.
 - Insights: `budgetNearLimit` at ≥ 90% used, `budgetExceeded` above 100%.
+- **Implemented semantics (A3, `BudgetCalculator`):**
+  - Levels: `none`, `incomplete`, `under`, `nearLimit`, `atLimit` and `over`.
+  - Comparisons use exact integers on minor units: near the limit when
+    spending × 10000 ≥ budget × 9000; at the limit when spending equals the budget
+    exactly; over when above it.
+  - Exactly 100% produces `budgetNearLimit` ("That's the full budget"), not
+    `budgetExceeded`.
+  - `budgetExceeded` is high priority; `budgetNearLimit` is medium.
+- **Incomplete comparisons:**
+  - These happen when the budget's currency has no rate, or spending excludes a
+    subscription.
+  - They produce `incomplete` with the limitation flagged (`budgetRateMissing`,
+    `spendingIncomplete`) and no percentage, remaining or exceeded figure.
+  - No budget insight is produced, rather than a misleading one.
+- Budget insights have the stable ids `budgetNearLimit::budget` and
+  `budgetExceeded::budget`, so dismissing "near" never hides "exceeded".
 
 ## 9. Savings Scenarios
 
@@ -454,6 +485,18 @@ A deterministic calculator. Scenario selections never modify subscriptions.
     be paid and savings start at the next renewal.
 - Annualized savings and avoidable payments are always shown as separate, labelled
   figures, never combined.
+- **Implemented semantics (A3, `SavingsScenarioCalculator`):**
+  - The avoidable-payment window runs from today up to, but not including, the same
+    date 12 months later (cancellations) or N months later (pauses). Pause
+    annualized savings are `monthlyCost × N`, with no extra rounding step.
+  - Each subscription counts once; later selections of the same id are skipped as
+    `duplicate`.
+  - Unknown, paused or ended subscriptions and pause lengths outside 1–12 are
+    skipped and reported (`ScenarioSkipReason`).
+  - Totals are converted per subscription, or per payment for avoidable payments,
+    with `SpendingCalculator.convertedSum`, so lines and totals agree.
+  - Missing rates are counted and reported, never mixed in. The revised monthly
+    cost is `null` whenever any figure is incomplete.
 - No refunds are claimed. Copy: "potential", "hypothetical".
 - Each selection links to its subscription details for any real action.
 
@@ -1048,6 +1091,8 @@ For each part, report:
 | Development AI budget | Application-enforced, $5 per calendar month (UTC), server-side (section 18) |
 | AI generation frequency | One successful generation per account per day initially; a lost cache cannot regenerate the same day |
 | Privacy, consent and GDPR | Review required before public release; development may proceed |
+| Dismissal priority escalation | Approved at A2: a dismissed insight returns when its priority rises, even with unchanged evidence (section 7.2) |
+| Visible limit | Approved at A3: dismissals are applied before the 20-insight limit; housekeeping uses every eligible insight (section 6.9) |
 
 ### 30.2 Still open
 

@@ -6,6 +6,7 @@ import '../../../shared/models/overlap_group.dart';
 import '../../../shared/models/subscription.dart';
 import '../../analytics/domain/analytics_models.dart';
 import '../../dashboard/domain/dashboard_models.dart';
+import 'budget_status.dart';
 
 /// Typed facts behind an insight. Every figure the UI shows comes from here,
 /// and every figure here comes from the existing calculators
@@ -306,4 +307,21 @@ final class SpendingGrowthEvidence extends InsightEvidence {
   @override
   Money? get monthlyImpact =>
       comparison.change?.abs().divideRounded(period.months);
+}
+
+/// Monthly recurring spending against the budget
+/// ([InsightKind.budgetNearLimit], [InsightKind.budgetExceeded]). Only
+/// produced from a complete comparison (no missing exchange rates).
+@immutable
+final class BudgetEvidence extends InsightEvidence {
+  const BudgetEvidence(this.status);
+
+  final BudgetStatus status;
+
+  @override
+  bool get isEstimate => status.isEstimate;
+
+  /// The amount over budget ranks exceeded budgets; otherwise none.
+  @override
+  Money? get monthlyImpact => status.overBy;
 }
