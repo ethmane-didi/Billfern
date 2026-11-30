@@ -64,7 +64,7 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 and A1 (domain and engine) |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0, A1 (domain and engine) and A2 (local state and providers) done |
 | Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -284,7 +284,8 @@ source, and no local operation waits for the network.
   `SupabaseSyncRemote` also caps each call at 20 s. Regression tests:
   `test/features/sync/sync_reconnect_test.dart`.
 - **Identity-scoped storage** (`shared/data/local_store.dart`): one sembast file per
-  identity. The guest uses `billfern.db` (unchanged, so existing installs keep their
+  identity, holding subscriptions, sync state (accounts) and Phase 6A insight
+  state. The guest uses `billfern.db` (unchanged, so existing installs keep their
   data). Each account uses `billfern_account_<userId>.db`.
   - `activeLocalStoreProvider` (`LocalStoreController`) opens the new file before
     swapping, serializes switches, and closes the old file.
@@ -487,8 +488,49 @@ source, and no local operation waits for the network.
 
 ### Insights (Phase 6A, `features/insights/`)
 
-Milestones A0 and A1 are implemented: the domain and the engine. There are no
-providers, persistence or UI yet; those come in A2 to A5, each needing approval.
+Milestones A0, A1 and A2 are implemented: the domain, the engine, local state
+and providers. There's no UI yet; that comes in A4 and A5, and the budget
+calculator in A3. Each milestone needs its own approval.
+
+- **Local state (A2)** (`domain/insight_state.dart`,
+  `data/insight_state_repository.dart`):
+  - `InsightState` holds `SubscriptionBudget` (`Money` in its own currency,
+    validated: above 0 and at most 1,000,000 major units), `ReviewMark`s and
+    `InsightDismissal`s (fingerprint, priority, `dismissedAt`, `lastSeenOn`,
+    `validUntil`).
+  - `SembastInsightStateRepository` uses three stores (`insight_budget`,
+    `insight_reviews`, `insight_dismissals`) in **the identity's own database
+    file**, opened with `LocalStore.insightState`. No parallel database, no
+    sync, no migration.
+  - Erasing this device and account deletion remove it with the file.
+  - It loads once and writes through; corrupt records are skipped, not
+    deleted.
+  - `InMemoryInsightStateRepository` covers sample mode (a fresh one per sample
+    session, so nothing is ever persisted) and widget tests without a store.
+  - Guest state is never transferred to an account.
+- **Providers (A2)** (`presentation/providers/insight_providers.dart`):
+  - `insightStateRepositoryProvider` follows `dataModeProvider` and
+    `activeLocalStoreProvider`.
+  - `InsightStateController` handles the budget, review marks, dismiss,
+    restore and reconcile. Each action captures its repository before awaiting
+    and publishes only if that repository is still current, so an action that
+    outlives an identity switch writes to the old (closed) database or is
+    dropped, never into another identity.
+  - `generatedInsightsProvider` runs `LocalInsightEngine` on subscriptions,
+    history, today, the converter (display currency and rates) and review
+    marks.
+  - `insightFeedProvider` applies dismissals.
+  - `insightHousekeepingProvider` reconciles in a microtask after
+    recomputation, never inside a build.
+- **Dismissal rules** (`domain/insight_feed.dart`):
+  - An insight stays hidden only while its fingerprint is unchanged **and** its
+    priority hasn't risen.
+  - Housekeeping:
+    - drops a dismissal whose evidence changed, whose `validUntil` has passed,
+      or that hasn't been generated for more than 30 days
+    - otherwise refreshes `lastSeenOn`
+    - drops review marks of subscriptions that are gone or ended, checked
+      against the repository's **own** identity's subscriptions
 
 - **`LocalInsightEngine`** (pure, offline) **extends Phase 4**:
   - Duplicate, overlap, annual-renewal and largest-subscription insights come from
@@ -531,8 +573,10 @@ providers, persistence or UI yet; those come in A2 to A5, each needing approval.
   Tests ban usage claims, guarantees, refunds, pressure and "accidental".
   Duplicates acknowledge separate accounts.
 - **Tests:**
-  - `test/features/insights/`: identity, engine and copy, sharing
-    `insight_fixtures.dart`
+  - `test/features/insights/`: identity, engine, copy, state rules,
+    repository persistence and providers (identity switching, sign-out,
+    deletion, erase, sample isolation, writes during switches, recomputation,
+    housekeeping), sharing `insight_fixtures.dart`
   - `test/shared/data/catalog_overlap_groups_test.dart`
   - curated-group regressions in `smart_suggestion_engine_test.dart`
 
