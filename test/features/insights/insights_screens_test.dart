@@ -112,6 +112,17 @@ Future<void> _scrollToEnd(WidgetTester tester, Type screen) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _scrollToStart(WidgetTester tester, Type screen) async {
+  final list = find
+      .descendant(of: find.byType(screen), matching: find.byType(Scrollable))
+      .first;
+  for (var i = 0; i < 25; i++) {
+    await tester.drag(list, const Offset(0, 500));
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
 Future<void> _editBudget(WidgetTester tester, String amount) async {
   final open = find.text('Edit budget').evaluate().isNotEmpty
       ? find.text('Edit budget')
@@ -340,8 +351,18 @@ void main() {
       await tapVisible(tester, find.bySemanticsLabel('Longer pause'));
       await tapVisible(tester, find.bySemanticsLabel('Longer pause'));
       expect(find.text('Pause for 3 months'), findsOneWidget);
-      // 999 × 12 + 1549 × 3.
-      expect(find.text('\$166.35'), findsOneWidget);
+      // Cancelling Disney+ and pausing Netflix for three months: 999 × 12 +
+      // 1549 × 3 a year, and the same 15 payments avoided as cash.
+      expect(
+        find.bySemanticsLabel('Annualized potential savings: \$166.35'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Scheduled payments avoided (cash, not recurring): \$166.35',
+        ),
+        findsOneWidget,
+      );
       // Nothing was changed.
       expect(_container(tester).read(subscriptionsProvider), [
         _netflix,
@@ -411,7 +432,8 @@ void main() {
       await _go(tester, AppRoutes.budgetEditor);
       expect(tester.takeException(), isNull);
       await _go(tester, AppRoutes.insights);
-      await tapVisible(tester, find.text('Explore scenarios'));
+      await _scrollToStart(tester, InsightsScreen);
+      await _tapIn(tester, InsightsScreen, find.text('Explore scenarios'));
       await _scrollToEnd(tester, SavingsScenarioSheet);
       expect(tester.takeException(), isNull);
     });
@@ -476,12 +498,27 @@ void main() {
       return container;
     }
 
+    /// Runs [action] in the test zone, as a tap would, letting real I/O
+    /// and fake timers progress until it completes. Awaiting it inside
+    /// `runAsync` would wait on fake-zone work that never advances.
+    Future<void> drive(WidgetTester tester, Future<void> action) async {
+      var done = false;
+      action.whenComplete(() => done = true).ignore();
+      for (var i = 0; i < 20 && !done; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+      }
+      expect(done, isTrue, reason: 'the auth action never completed');
+      await action;
+    }
+
     Future<void> signInAlex(WidgetTester tester, ProviderContainer c) async {
-      await tester.runAsync(() async {
-        final auth = c.read(authControllerProvider.notifier);
-        await auth.requestCode('alex@example.test', createAccount: false);
-        await auth.verifyCode('alex@example.test', '123456');
-      });
+      final auth = c.read(authControllerProvider.notifier);
+      await drive(
+        tester,
+        auth.requestCode('alex@example.test', createAccount: false),
+      );
+      await drive(tester, auth.verifyCode('alex@example.test', '123456'));
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await tester.pumpAndSettle();
