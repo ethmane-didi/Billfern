@@ -30,6 +30,16 @@ class ScenarioSelection {
 
   /// 1–12 for [ScenarioAction.pause]; 0 for [ScenarioAction.cancel].
   final int pauseMonths;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScenarioSelection &&
+      other.subscriptionId == subscriptionId &&
+      other.action == action &&
+      other.pauseMonths == pauseMonths;
+
+  @override
+  int get hashCode => Object.hash(subscriptionId, action, pauseMonths);
 }
 
 /// Why a selection was left out of the scenario.

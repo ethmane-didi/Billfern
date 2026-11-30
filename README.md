@@ -87,6 +87,19 @@ The Analytics tab shows, in your display currency:
   subscriptions and a progress ring. Tap a category to see the subscriptions in it.
 - **Upcoming payments:** expected payments in the next 7, 30 or 90 days. Every payment
   in the window is counted, so a weekly plan can appear several times.
+- **Insights** (Analytics → See all insights):
+  - **Prioritized insights:** overlaps, price and terms changes, renewals,
+    spending growth and your largest subscription, each with its evidence.
+  - **Actions:** dismiss an insight (it returns if the evidence changes or it
+    becomes more urgent), restore it, or mark a subscription for review.
+  - **Savings scenarios:** pick subscriptions to cancel or pause hypothetically.
+    You see monthly and annualized potential savings, plus the scheduled
+    payments that would be avoided, kept separate. Nothing is changed.
+  - **Monthly budget:** set it in any currency; it keeps that currency. You see
+    how much is used, left or over, and when a missing exchange rate makes the
+    comparison unavailable.
+  - Everything stays on the device and is separate for each account. Nothing
+    from sample data is saved.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.

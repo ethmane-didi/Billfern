@@ -64,7 +64,7 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A3 done (domain, engine, local state, providers, calculators) |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A4 done (domain, engine, local state, providers, calculators, Insights screens) |
 | Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -488,9 +488,52 @@ source, and no local operation waits for the network.
 
 ### Insights (Phase 6A, `features/insights/`)
 
-Milestones A0 to A3 are implemented: the domain, the engine, local state,
-providers and the calculators. There's no UI yet; that comes in A4 and A5, and
-each milestone needs its own approval.
+Milestones A0 to A4 are implemented: the domain, the engine, local state,
+providers, the calculators and the Insights screens. A5 (the dashboard preview
+card replacing `AiInsightCard`) needs its own approval.
+
+- **Screens (A4)** (`presentation/screens/`, `presentation/widgets/`):
+  - `InsightsScreen` (`/analytics/insights`, inside the Analytics branch). It
+    shows:
+    - the `SavingsOverviewCard` (midnight; the top overlap or largest-subscription
+      scenario, with annualized and avoidable payments kept separate)
+    - the top 5 priority recommendations
+    - spending patterns, with category concentration from
+      `categoryBreakdownProvider`
+    - upcoming renewals
+    - the `BudgetOverviewCard`
+    - dismissed insights with "Show dismissed"
+    - the empty and sample states
+  - `InsightDetailScreen` (`/analytics/insights/:id`) shows `EvidenceFacts`,
+    related subscriptions (which open their details), mark or clear review,
+    dismiss or restore, and "Explore scenario". An unknown or other-identity id
+    shows "no longer current".
+  - `BudgetEditorScreen` (`/analytics/insights/budget`, root navigator):
+    - input goes through `MoneyParser`, with a live preview and a currency picker
+      that preserves the budget's currency
+    - remove asks for confirmation
+    - it remembers the repository it opened for and refuses to save after an
+      identity or data-mode switch
+  - `showSavingsScenarioSheet` (root navigator, `DraggableScrollableSheet`):
+    - each active subscription offers Keep, Cancel or Pause (1–12 months)
+    - selections are ephemeral sheet state, reset on identity or mode changes
+    - figures come from `savingsScenarioProvider(ScenarioRequest)`
+    - it shows prepaid-period warnings, missing-rate notes, skipped selections
+      and the "hypothetical" disclaimer
+  - Analytics' `SmartSuggestionsSection` previews the top 3 insights from
+    `insightFeedProvider` (same ranking and wording) and adds "See all
+    insights". The Phase 4 combined potential-savings card stays.
+  - `insight_presentation.dart` holds icons, **text** priority and budget-level
+    labels (never colour alone), `BudgetCopy` and `ScenarioCopy`.
+  - Tappable cards put `onTap` on their excluding `Semantics` so screen readers
+    can activate them.
+  - The app is light-only (`ThemeMode.light`); a dark system setting keeps the
+    light design.
+  - `AppRoutes.insights`, `insightDetails(id)` and `budgetEditor`.
+- **UI providers** (`insight_ui_providers.dart`): `insightByIdProvider`
+  (visible or dismissed, current identity only), `scenarioSelectionsFor` /
+  `offersScenario`, `ScenarioRequest` + `savingsScenarioProvider`, and
+  `featuredSavingsProvider`.
 
 - **Calculators (A3):**
   - `BudgetCalculator` (`domain/budget_status.dart`) returns a `BudgetStatus`:
@@ -595,6 +638,13 @@ each milestone needs its own approval.
   Tests ban usage claims, guarantees, refunds, pressure and "accidental".
   Duplicates acknowledge separate accounts.
 - **Tests:**
+  - `insights_screens_test.dart`: overview states, Analytics link, details,
+    dismiss, restore, review, all budget levels, validation, currency
+    preservation, missing rates, the scenario sheet (pre-selection, pause
+    stepper, prepaid and missing-rate warnings), sample mode, small screens and
+    large text, tap targets, dark system setting, and identity switches with an
+    open editor or detail screen
+  - `insight_ui_providers_test.dart`
   - `test/features/insights/`: identity, engine, copy, state rules,
     repository persistence and providers (identity switching, sign-out,
     deletion, erase, sample isolation, writes during switches, recomputation,
