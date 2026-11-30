@@ -342,6 +342,10 @@ CI. Migrations and Edge Functions are deployed manually, after approval.
 
 ### Validation status (Phase 5 checkpoint)
 
+**Phase 5 is development-ready, not production-ready.** It's validated on a
+disposable local stack in CI and partly by hand against the dev project. The hosted
+and device checks below are still required before any release.
+
 **Verified manually against the dev project:**
 
 - Email-code sign-in, with emails delivered through Resend and 8-digit codes.
@@ -350,21 +354,28 @@ CI. Migrations and Edge Functions are deployed manually, after approval.
 - Recovery after a token refresh or request that hung while offline (15-second
   HTTP timeout).
 
-**Covered by isolated CI** (Track 1, once the workflow is committed and green):
-migrations from scratch, all 40 pgTAP checks, cross-account isolation, sync, offline
-recovery, conflicts, guest migration, display currency, and end-to-end account
-deletion on a disposable local stack.
+**Passed in isolated CI** (Track 1, run 46061426204 at commit `5147392`, on a
+disposable local stack; **this is not dev-project validation**):
+
+- 95 mocked sync and account tests
+- 3 of 3 migrations applied from scratch
+- 40 of 40 pgTAP checks
+- 11 of 11 live-suite tests: cross-account isolation, sync, offline recovery and
+  duplicate delivery, conflicts, tombstones, guest migration, display currency, and
+  end-to-end account deletion
+
+**Migration drift checked** on 30 Nov 2026 against `billfern-dev`:
+`supabase migration list` shows all 3 migrations applied locally and remotely, and
+`supabase db push --dry-run` reports the remote database up to date.
 
 **Still required before release (dev project, synthetic data only):**
 
-- [ ] A first green Track 1 run on GitHub Actions.
 - [ ] Activate and run Track 2 (non-destructive) against the dev project, once
       approved and configured.
 - [ ] Delete an account end to end on the dev project (Track 2's destructive job or
       by hand), and confirm that the gateway JWT setting works with the project's API
       keys.
-- [ ] Check migration drift by hand: `supabase migration list` and
-      `supabase db push --dry-run`.
+- [ ] Repeat the migration drift check before each future migration or release.
 - [ ] Sync between two real devices, including resolving a conflict in the UI.
 - [ ] Check the display currency syncs both ways between two devices.
 - [ ] Import guest data into an account that already has cloud data.
