@@ -40,9 +40,9 @@ class BudgetEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
-  late final InsightStateRepository _openedFor = ref.read(
-    insightStateRepositoryProvider,
-  );
+  /// The repository this editor was opened for. Captured in [initState]
+  /// (not lazily), so a later identity switch is always detected.
+  late final InsightStateRepository _openedFor;
   late final SubscriptionBudget? _initial = ref.read(
     subscriptionBudgetProvider,
   );
@@ -54,6 +54,12 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
   String? _error;
   bool _saving = false;
   bool _stale = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _openedFor = ref.read(insightStateRepositoryProvider);
+  }
 
   @override
   void dispose() {
