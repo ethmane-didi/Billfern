@@ -1,5 +1,8 @@
 import 'package:billfern/app.dart';
-import 'package:billfern/features/dashboard/presentation/widgets/ai_insight_card.dart';
+import 'package:billfern/features/dashboard/presentation/widgets/spending_overview.dart';
+import 'package:billfern/features/insights/presentation/insight_copy.dart';
+import 'package:billfern/features/insights/presentation/providers/insight_providers.dart';
+import 'package:billfern/features/insights/presentation/widgets/insight_preview_card.dart';
 import 'package:billfern/features/subscriptions/presentation/screens/add_subscription_screen.dart';
 import 'package:billfern/features/dashboard/presentation/widgets/category_breakdown_card.dart';
 import 'package:billfern/features/dashboard/presentation/widgets/recently_added_section.dart';
@@ -83,7 +86,13 @@ void main() {
       find.text(r'Total monthly spending · ≈ $1,972 a year'),
       findsOneWidget,
     );
-    expect(find.text('Estimate · mock exchange rates'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SpendingOverview),
+        matching: find.text('Estimate · mock exchange rates'),
+      ),
+      findsOneWidget,
+    );
     expect(
       find.bySemanticsLabel('Display currency, US Dollar. Change'),
       findsOneWidget,
@@ -98,9 +107,25 @@ void main() {
     expect(find.text('Entertainment'), findsOneWidget);
     expect(find.text('Other'), findsOneWidget);
 
-    await _scrollTo(tester, find.byType(AiInsightCard));
-    expect(find.text('Overlapping music services'), findsOneWidget);
-    expect(find.text('Smart tip · Sample data'), findsOneWidget);
+    // The real insight preview replaced the mock "Smart tip" card.
+    await _scrollTo(tester, find.byType(InsightPreviewCard));
+    final top = ProviderScope.containerOf(
+      tester.element(find.byType(BillfernApp)),
+    ).read(insightFeedProvider).visible.first;
+    final card = find.byType(InsightPreviewCard);
+    expect(
+      find.descendant(of: card, matching: find.text(InsightCopy.title(top))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('Sample data')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('See all insights')),
+      findsOneWidget,
+    );
+    expect(find.text('Smart tip · Sample data'), findsNothing);
 
     await _scrollTo(tester, find.byType(SpendingTrendCard));
     expect(

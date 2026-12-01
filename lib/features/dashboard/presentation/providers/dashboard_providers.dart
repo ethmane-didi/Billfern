@@ -6,7 +6,6 @@ import '../../../../shared/providers/clock_provider.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../domain/dashboard_models.dart';
-import '../../domain/savings_insight_engine.dart';
 import '../../domain/spending_calculator.dart';
 
 /// Number of months shown in the spending trend chart.
@@ -93,18 +92,4 @@ final recentlyAddedSubscriptionsProvider = Provider<List<Subscription>>((ref) {
       return byDate != 0 ? byDate : a.name.compareTo(b.name);
     });
   return List.unmodifiable(subs.take(recentlyAddedCount));
-});
-
-/// Mock engine today; swap for the OpenAI-backed engine later.
-final savingsInsightEngineProvider = Provider<SavingsInsightEngine>(
-  (ref) => const MockSavingsInsightEngine(),
-);
-
-final savingsInsightProvider = Provider<SavingsInsight?>((ref) {
-  return ref
-      .watch(savingsInsightEngineProvider)
-      .topInsight(
-        ref.watch(subscriptionsProvider),
-        ref.watch(moneyConverterProvider),
-      );
 });

@@ -13,12 +13,7 @@ enum SubscriptionCategory {
     icon: LucideIcons.tv,
     color: AppColors.chartYellow,
   ),
-  music(
-    label: 'Music',
-    icon: LucideIcons.music,
-    color: AppColors.chartMint,
-    isInterchangeable: true,
-  ),
+  music(label: 'Music', icon: LucideIcons.music, color: AppColors.chartMint),
   productivity(
     label: 'Productivity',
     icon: LucideIcons.briefcase,
@@ -34,7 +29,6 @@ enum SubscriptionCategory {
     label: 'Cloud storage',
     icon: LucideIcons.cloud,
     color: AppColors.chartLavender,
-    isInterchangeable: true,
   ),
   development(
     label: 'Development',
@@ -71,7 +65,6 @@ enum SubscriptionCategory {
     required this.label,
     required this.icon,
     required this.color,
-    this.isInterchangeable = false,
   });
 
   final String label;
@@ -79,10 +72,6 @@ enum SubscriptionCategory {
 
   /// Series colour in charts and legends, and the fallback brand colour.
   final Color color;
-
-  /// Whether services in this category usually overlap, so paying for more
-  /// than one is a savings opportunity (e.g. two music streaming services).
-  final bool isInterchangeable;
 
   /// Parses a catalog key, returning `null` for unknown values.
   static SubscriptionCategory? tryParse(String key) {

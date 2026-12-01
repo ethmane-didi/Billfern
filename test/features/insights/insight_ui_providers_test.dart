@@ -122,4 +122,38 @@ void main() {
       const Money(11988, 'USD'),
     );
   });
+
+  test('the dashboard preview follows the current identity', () async {
+    final c = (await app()).container;
+    expect(c.read(insightPreviewProvider).top, isNull);
+    final notifier = c.read(subscriptionsProvider.notifier);
+    await notifier.add(
+      fx.sub(
+        'netflix',
+        1549,
+        catalogId: 'netflix',
+        category: SubscriptionCategory.entertainment,
+      ),
+    );
+    await notifier.add(
+      fx.sub(
+        'disney',
+        999,
+        catalogId: 'disney-plus',
+        category: SubscriptionCategory.entertainment,
+      ),
+    );
+    final guestTop = c.read(insightPreviewProvider).top;
+    expect(guestTop, isNotNull);
+    expect(guestTop, c.read(insightFeedProvider).visible.first);
+
+    // Another identity never sees the guest's insight.
+    await signIn(c, alex);
+    expect(c.read(insightPreviewProvider).top, isNull);
+    expect(c.read(insightPreviewProvider).visibleCount, 0);
+
+    // Signing out shows the guest's own insight again.
+    await c.read(authControllerProvider.notifier).signOut();
+    expect(c.read(insightPreviewProvider).top, guestTop);
+  });
 }

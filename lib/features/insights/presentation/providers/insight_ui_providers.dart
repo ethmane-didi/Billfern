@@ -113,3 +113,21 @@ final featuredSavingsProvider =
       }
       return null;
     });
+
+/// What the dashboard preview shows: the top-ranked visible insight of the
+/// current identity (`null` when none) and how many insights are visible.
+///
+/// Built from selected fields of [insightFeedProvider], so the card rebuilds
+/// only when the top insight or the count changes, not on every
+/// recomputation.
+typedef InsightPreview = ({Insight? top, int visibleCount});
+
+final insightPreviewProvider = Provider<InsightPreview>((ref) {
+  final top = ref.watch(
+    insightFeedProvider.select((feed) => feed.visible.firstOrNull),
+  );
+  final count = ref.watch(
+    insightFeedProvider.select((feed) => feed.visible.length),
+  );
+  return (top: top, visibleCount: count);
+});

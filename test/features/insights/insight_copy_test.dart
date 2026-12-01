@@ -1,5 +1,6 @@
 import 'package:billfern/core/utils/currency_formatter.dart';
 import 'package:billfern/features/insights/domain/insight.dart';
+import 'package:billfern/features/insights/domain/insight_evidence.dart';
 import 'package:billfern/features/insights/presentation/insight_copy.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:billfern/shared/models/subscription.dart';
@@ -119,8 +120,10 @@ void main() {
     final insights = _everything();
     expect(insights, isNotEmpty);
     for (final insight in insights) {
+      final figure = InsightCopy.keyFigure(insight);
       final text =
-          '${InsightCopy.title(insight)} ${InsightCopy.message(insight)}'
+          '${InsightCopy.title(insight)} ${InsightCopy.message(insight)} '
+                  '${figure?.label ?? ''} ${figure?.value ?? ''}'
               .toLowerCase();
       for (final phrase in banned) {
         expect(text, isNot(contains(phrase)), reason: text);
@@ -232,6 +235,115 @@ void main() {
       ),
     ]).firstWhere((i) => i.kind == InsightKind.overlappingServices);
     expect(InsightCopy.message(insight), contains('≈ '));
+  });
+
+  group('key figures (dashboard preview)', () {
+    test('every insight kind in the scenario has a figure from its '
+        'evidence, in its own currency', () {
+      for (final insight in _everything()) {
+        final figure = InsightCopy.keyFigure(insight);
+        expect(figure, isNotNull, reason: insight.id);
+        expect(figure!.label, isNotEmpty);
+        expect(figure.isEstimate, isFalse, reason: 'all in USD');
+        expect(figure.value, isNot(contains('≈')));
+      }
+    });
+
+    test('overlaps show the annualized potential savings', () {
+      final insight = generate([
+        sub(
+          'netflix',
+          1549,
+          name: 'Netflix',
+          catalogId: 'netflix',
+          category: SubscriptionCategory.entertainment,
+        ),
+        sub(
+          'disney',
+          999,
+          name: 'Disney+',
+          catalogId: 'disney-plus',
+          category: SubscriptionCategory.entertainment,
+        ),
+      ]).firstWhere((i) => i.kind == InsightKind.overlappingServices);
+      final figure = InsightCopy.keyFigure(insight)!;
+      expect(figure.label, 'Potential savings');
+      expect(figure.value, '\$119.88 a year');
+    });
+
+    test('price changes show the signed annualized change', () {
+      final insight = generate([
+        sub(
+          'stream',
+          1599,
+          name: 'Stream',
+          priceHistory: [
+            PriceRevision(
+              until: DateTime(2026, 11, 10),
+              priceMinor: 1299,
+              currencyCode: 'USD',
+              billingCycle: BillingCycle.monthly,
+            ),
+          ],
+        ),
+      ]).firstWhere((i) => i.kind == InsightKind.priceChange);
+      final figure = InsightCopy.keyFigure(insight)!;
+      expect(figure.label, 'Change in annualized cost');
+      expect(figure.value, '+\$36.00');
+    });
+
+    test('converted figures are marked as estimates', () {
+      final insight = generate([
+        sub(
+          'netflix',
+          1549,
+          name: 'Netflix',
+          catalogId: 'netflix',
+          category: SubscriptionCategory.entertainment,
+        ),
+        sub(
+          'disney',
+          899,
+          name: 'Disney+',
+          currency: 'EUR',
+          catalogId: 'disney-plus',
+          category: SubscriptionCategory.entertainment,
+        ),
+      ]).firstWhere((i) => i.kind == InsightKind.overlappingServices);
+      final figure = InsightCopy.keyFigure(insight)!;
+      expect(figure.isEstimate, isTrue);
+      expect(figure.value, startsWith('≈ '));
+    });
+
+    test('a budget shows the share used', () {
+      final insight = generate(
+        [sub('a', 9500)],
+        budget: budgetOf(10000),
+      ).firstWhere((i) => i.kind == InsightKind.budgetNearLimit);
+      final figure = InsightCopy.keyFigure(insight)!;
+      expect(figure.label, 'Budget used');
+      expect(figure.value, '95%');
+    });
+
+    test('no figure when a total has unconvertible amounts', () {
+      final cluster = generate(
+        [
+          sub('a', 1000, name: 'A', anchor: DateTime(2026, 12, 1)),
+          sub('b', 1000, name: 'B', anchor: DateTime(2026, 12, 2)),
+          sub(
+            'y',
+            1000,
+            name: 'Y',
+            currency: 'JPY',
+            anchor: DateTime(2026, 12, 3),
+          ),
+        ],
+        unlimited: true,
+      ).singleWhere((i) => i.kind == InsightKind.renewalCluster);
+      final evidence = cluster.evidence as RenewalClusterEvidence;
+      expect(evidence.total.excludedCount, 1);
+      expect(InsightCopy.keyFigure(cluster), isNull);
+    });
   });
 
   test('percentages come from basis points', () {

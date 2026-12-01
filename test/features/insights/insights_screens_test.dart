@@ -8,6 +8,7 @@ import 'package:billfern/features/insights/presentation/providers/insight_provid
 import 'package:billfern/features/insights/presentation/screens/budget_editor_screen.dart';
 import 'package:billfern/features/insights/presentation/screens/insight_detail_screen.dart';
 import 'package:billfern/features/insights/presentation/screens/insights_screen.dart';
+import 'package:billfern/features/insights/presentation/widgets/budget_overview_card.dart';
 import 'package:billfern/features/insights/presentation/widgets/savings_scenario_sheet.dart';
 import 'package:billfern/features/sync/presentation/providers/sync_providers.dart';
 import 'package:billfern/shared/data/local_store.dart';
@@ -202,6 +203,14 @@ void main() {
       );
       expect(find.textContaining('unused'), findsNothing);
       expect(find.text('Explore scenario'), findsOneWidget);
+      // Nothing was converted, so no exchange-rate note.
+      expect(
+        find.descendant(
+          of: find.byType(InsightDetailScreen),
+          matching: find.textContaining('exchange rates'),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('dismissing hides an insight until it is restored', (
@@ -331,6 +340,71 @@ void main() {
       );
       expect(find.text('Comparison unavailable'), findsOneWidget);
       expect(find.textContaining('Percentages and remaining'), findsOneWidget);
+    });
+  });
+
+  group('mock exchange rates are disclosed', () {
+    Finder inBudgetCard(Finder finder) =>
+        find.descendant(of: find.byType(BudgetOverviewCard), matching: finder);
+
+    testWidgets('a converted budget says the rates are mock, in the overview '
+        'and the editor', (tester) async {
+      await _openInsights(tester, seed: [_netflix, _disney]);
+      await _editBudget(tester, '30');
+      await _scrollIn(tester, InsightsScreen, find.text('Within budget'));
+      // Same currency: nothing converted, no note.
+      expect(inBudgetCard(find.textContaining('exchange rates')), findsNothing);
+
+      await _container(tester)
+          .read(preferredCurrencyProvider.notifier)
+          .select('EUR');
+      await tester.pumpAndSettle();
+      await _scrollIn(tester, InsightsScreen, find.text('\$30.00 (≈ €27.60)'));
+      expect(
+        inBudgetCard(find.text('Estimate · mock exchange rates')),
+        findsOneWidget,
+      );
+
+      await _tapIn(tester, InsightsScreen, find.text('Edit budget'));
+      expect(find.byType(BudgetEditorScreen), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BudgetEditorScreen),
+          matching: inBudgetCard(find.text('Estimate · mock exchange rates')),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('converted evidence on the detail screen says the rates are '
+        'mock', (tester) async {
+      await _openInsights(
+        tester,
+        seed: [
+          _netflix,
+          fx.sub(
+            'disney',
+            899,
+            name: 'Disney+',
+            currency: 'EUR',
+            catalogId: 'disney-plus',
+            category: SubscriptionCategory.entertainment,
+          ),
+        ],
+      );
+      await _tapIn(
+        tester,
+        InsightsScreen,
+        find.text('2 video streaming services'),
+      );
+      expect(find.byType(InsightDetailScreen), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(InsightDetailScreen),
+          matching: find.text('Estimate · mock exchange rates'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

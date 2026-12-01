@@ -9,10 +9,12 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/subscription.dart';
+import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/section_header.dart';
@@ -168,6 +170,7 @@ class _InsightBody extends ConsumerWidget {
         const SectionHeader(title: 'Evidence'),
         const SizedBox(height: AppSpacing.sm),
         EvidenceFacts(evidence: insight.evidence),
+        _EvidenceConversionNote(evidence: insight.evidence),
         if (related.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xl),
           const SectionHeader(title: 'Related subscriptions'),
@@ -252,6 +255,41 @@ class _RelatedSubscription extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// How converted evidence figures were produced (mock rates are always
+/// labelled as mock), and which subscriptions a total leaves out. Renders
+/// nothing when no conversion is involved.
+class _EvidenceConversionNote extends ConsumerWidget {
+  const _EvidenceConversionNote({required this.evidence});
+
+  final InsightEvidence evidence;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rates = ref.watch(
+      moneyConverterProvider.select(
+        (c) => (mock: c.usesMockRates, stale: c.ratesAreStale),
+      ),
+    );
+    final total = switch (evidence) {
+      RenewalClusterEvidence(:final total) => total,
+      BudgetEvidence(:final status) => status.spending,
+      _ => null,
+    };
+    final excluded = total?.excludedCount ?? 0;
+    if (!evidence.isEstimate && excluded == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: ConversionNote(
+        isEstimate: evidence.isEstimate,
+        usesMockRates: rates.mock,
+        ratesAreStale: rates.stale,
+        excludedCount: excluded,
+        missingCurrencies: total?.missingCurrencies ?? const {},
       ),
     );
   }

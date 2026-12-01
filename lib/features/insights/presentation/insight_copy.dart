@@ -65,6 +65,72 @@ abstract final class InsightCopy {
     final BudgetEvidence e => _budget(e.status),
   };
 
+  /// The single figure that best summarises [insight] in a compact preview
+  /// (the dashboard card), or `null` when no reliable figure exists (for
+  /// example a renewal cluster with an unconvertible amount). Every value
+  /// comes from the evidence; converted values carry "≈".
+  static InsightFigure? keyFigure(Insight insight) {
+    switch (insight.evidence) {
+      case final OverlapEvidence e:
+        return InsightFigure(
+          label: 'Potential savings',
+          value: '${_money(e.annualSavings, e.isEstimate)} a year',
+          isEstimate: e.isEstimate,
+        );
+      case final RenewalEvidence e:
+        return InsightFigure(
+          label: 'Projected charge',
+          value: _charge(e),
+          isEstimate: e.isEstimate,
+        );
+      case final RenewalClusterEvidence e:
+        if (e.total.excludedCount > 0) return null;
+        return InsightFigure(
+          label: 'Projected charges',
+          value: _money(e.total.total, e.total.isConverted),
+          isEstimate: e.total.isConverted,
+        );
+      case final PriceChangeEvidence e:
+        return InsightFigure(
+          label: 'Change in annualized cost',
+          value: CurrencyFormatter.signed(e.annualChange),
+          isEstimate: false,
+        );
+      case final TermsChangeEvidence e:
+        return InsightFigure(
+          label: 'Billed now',
+          value: _terms(e.currentPrice, e.currentCycle),
+          isEstimate: false,
+        );
+      case final LargestSubscriptionEvidence e:
+        return InsightFigure(
+          label: 'Share of monthly spending',
+          value: percent(e.shareBasisPoints),
+          isEstimate: e.isEstimate,
+        );
+      case final SpendingGrowthEvidence e:
+        final points = e.changeBasisPoints;
+        if (points == null) {
+          return InsightFigure(
+            label: 'Last ${e.period.label} (estimated)',
+            value: _money(e.comparison.current, e.isEstimate),
+            isEstimate: e.isEstimate,
+          );
+        }
+        return InsightFigure(
+          label: 'Compared with the ${e.period.label} before',
+          value: '${e.isIncrease ? 'Up' : 'Down'} ${percent(points.abs())}',
+          isEstimate: e.isEstimate,
+        );
+      case final BudgetEvidence e:
+        return InsightFigure(
+          label: 'Budget used',
+          value: percent(e.status.usedBasisPoints!),
+          isEstimate: e.status.isEstimate,
+        );
+    }
+  }
+
   static String _overlap(OverlapEvidence e) {
     final savings =
         '${_money(e.monthlySavings, e.isEstimate)} a month '
@@ -221,4 +287,19 @@ abstract final class InsightCopy {
     if (names.length <= 1) return names.join();
     return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
   }
+}
+
+/// A labelled figure from an insight's evidence, already formatted.
+class InsightFigure {
+  const InsightFigure({
+    required this.label,
+    required this.value,
+    required this.isEstimate,
+  });
+
+  final String label;
+  final String value;
+
+  /// The value involves a currency conversion (shown with "≈").
+  final bool isEstimate;
 }

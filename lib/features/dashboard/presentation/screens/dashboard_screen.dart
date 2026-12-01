@@ -16,7 +16,7 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
 import '../../../../shared/widgets/section_header.dart';
-import '../widgets/ai_insight_card.dart';
+import '../../../insights/presentation/widgets/insight_preview_card.dart';
 import '../widgets/category_breakdown_card.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/recently_added_section.dart';
@@ -70,7 +70,7 @@ class DashboardScreen extends ConsumerWidget {
                   title: 'Start tracking',
                   message:
                       'Add your first subscription to see monthly spending, '
-                      'renewals and savings tips.',
+                      'renewals and insights.',
                   actions: [
                     PrimaryButton(
                       label: 'Add subscription',
@@ -99,9 +99,10 @@ class DashboardScreen extends ConsumerWidget {
               padded(const CategoryBreakdownCard()),
               const SizedBox(height: AppSpacing.md),
               padded(
-                AiInsightCard(
-                  onTap: () =>
-                      comingSoon('Personalised savings tips are coming soon.'),
+                InsightPreviewCard(
+                  onOpenInsight: (id) =>
+                      context.go(AppRoutes.insightDetails(id)),
+                  onSeeAll: () => context.go(AppRoutes.insights),
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),

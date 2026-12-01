@@ -21,7 +21,9 @@ The home screen shows:
 - Monthly spending, the change versus last month, the number of active subscriptions
   and a projected yearly total
 - Upcoming renewals for the next 30 days
-- An AI savings insight preview, using mock data
+- Your top insight with its key figure (for example potential savings or a projected
+  charge) and "See all insights". It's computed on the device by local rules, not AI,
+  and tagged "Sample data" when it comes from sample data
 - A six-month spending trend and a breakdown by category
 - Subscription cards and an "Add subscription" action
 
@@ -87,7 +89,7 @@ The Analytics tab shows, in your display currency:
   subscriptions and a progress ring. Tap a category to see the subscriptions in it.
 - **Upcoming payments:** expected payments in the next 7, 30 or 90 days. Every payment
   in the window is counted, so a weekly plan can appear several times.
-- **Insights** (Analytics → See all insights):
+- **Insights** (Analytics → See all insights, or the insight card on Home):
   - **Prioritized insights:** overlaps, price and terms changes, renewals,
     spending growth and your largest subscription, each with its evidence.
   - **Actions:** dismiss an insight (it returns if the evidence changes or it
@@ -98,6 +100,8 @@ The Analytics tab shows, in your display currency:
   - **Monthly budget:** set it in any currency; it keeps that currency. You see
     how much is used, left or over, and when a missing exchange rate makes the
     comparison unavailable.
+  - Converted amounts are marked "≈" and say they use mock exchange rates,
+    including on the budget and on insight details.
   - Everything stays on the device and is separate for each account. Nothing
     from sample data is saved.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,

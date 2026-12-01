@@ -3,7 +3,13 @@ import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/features/dashboard/domain/dashboard_models.dart';
 import 'package:billfern/features/dashboard/domain/spending_calculator.dart';
+import 'package:billfern/core/utils/date_math.dart';
 import 'package:billfern/features/dashboard/presentation/providers/dashboard_providers.dart';
+import 'package:billfern/features/insights/domain/insight_evidence.dart';
+import 'package:billfern/features/insights/presentation/insight_copy.dart';
+import 'package:billfern/features/insights/presentation/providers/insight_providers.dart';
+import 'package:billfern/features/insights/presentation/providers/insight_ui_providers.dart';
+import 'package:billfern/shared/models/overlap_group.dart';
 import 'package:billfern/shared/data/subscription_repository.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
@@ -266,24 +272,91 @@ void main() {
     expect(expected, const Money(3648, 'USD'));
   });
 
-  group('mock savings insight', () {
+  // Replaces the Phase 2 mock savings engine: the dashboard preview now
+  // reads the shared insight feed, so its figures come from the real engine.
+  group('dashboard insight preview', () {
+    test('shows the top-ranked visible insight of the shared feed', () {
+      final c = _container();
+      final feed = c.read(insightFeedProvider);
+      final preview = c.read(insightPreviewProvider);
+      expect(feed.visible, isNotEmpty);
+      expect(preview.top, feed.visible.first);
+      expect(preview.visibleCount, feed.visible.length);
+      expect(preview.top!.isSample, isTrue, reason: 'sample mode');
+    });
+
     test('flags overlapping music services in the display currency', () {
-      final insight = _container().read(savingsInsightProvider);
-      expect(insight, isNotNull);
-      expect(insight!.subscriptions.map((s) => s.id), [
+      final overlap = _container()
+          .read(insightFeedProvider)
+          .visible
+          .map((i) => i.evidence)
+          .whereType<OverlapEvidence>()
+          .singleWhere((e) => e.overlapGroup == OverlapGroup.musicStreaming);
+      expect(overlap.subscriptions.map((s) => s.id), [
         'spotify',
         'apple-music',
       ]);
-      expect(insight.annualSavings, const Money(13188, 'USD'));
-      expect(insight.isEstimate, isFalse);
+      expect(overlap.annualSavings, const Money(13188, 'USD'));
+      expect(overlap.isEstimate, isFalse);
     });
 
     test('converts savings when the display currency differs', () {
       final c = _container();
       c.read(preferredCurrencyProvider.notifier).select('NOK');
-      final insight = c.read(savingsInsightProvider)!;
-      expect(insight.annualSavings, const Money(142430, 'NOK'));
-      expect(insight.isEstimate, isTrue);
+      final overlap = c
+          .read(insightFeedProvider)
+          .visible
+          .map((i) => i.evidence)
+          .whereType<OverlapEvidence>()
+          .singleWhere((e) => e.overlapGroup == OverlapGroup.musicStreaming);
+      expect(overlap.annualSavings, const Money(142430, 'NOK'));
+      expect(overlap.isEstimate, isTrue);
+      final insight = c
+          .read(insightFeedProvider)
+          .visible
+          .firstWhere((i) => i.evidence == overlap);
+      final figure = InsightCopy.keyFigure(insight)!;
+      expect(figure.label, 'Potential savings');
+      expect(figure.isEstimate, isTrue);
+      expect(figure.value, startsWith('≈ '));
+    });
+
+    test('dismissing the top insight promotes the next one', () async {
+      final c = _container();
+      final before = c.read(insightFeedProvider).visible;
+      await c
+          .read(insightStateControllerProvider.notifier)
+          .dismiss(before.first);
+      final preview = c.read(insightPreviewProvider);
+      expect(preview.top, before[1]);
+      expect(preview.visibleCount, before.length - 1);
+    });
+
+    test('rebuilds only when the top insight or the count changes', () async {
+      final c = _container();
+      var feedChanges = 0;
+      var previewChanges = 0;
+      c.listen(insightFeedProvider, (_, _) => feedChanges++);
+      c.listen(insightPreviewProvider, (_, _) => previewChanges++);
+      final before = c.read(insightPreviewProvider);
+
+      // A review mark on a subscription that renews in more than 14 days
+      // recomputes the feed without producing a reminder.
+      final today = c.read(todayProvider);
+      final quiet = c.read(subscriptionsProvider).firstWhere((sub) {
+        final next = sub.nextRenewal(today);
+        return sub.isActive &&
+            next != null &&
+            DateMath.daysBetween(today, next) > 14;
+      });
+      await c
+          .read(insightStateControllerProvider.notifier)
+          .markForReview(quiet.id);
+      c.read(insightPreviewProvider);
+
+      expect(feedChanges, greaterThan(0));
+      expect(c.read(insightPreviewProvider), before);
+      expect(previewChanges, 0);
     });
   });
 

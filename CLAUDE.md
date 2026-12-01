@@ -64,13 +64,13 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A4 done (domain, engine, local state, providers, calculators, Insights screens) |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A5 done (domain, engine, local state, providers, calculators, Insights screens, dashboard preview); A6 hardening pending |
 | Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
-recent rows open subscription details. Notifications and the smart tip still show a
-"coming soon" snackbar (`showComingSoon`). Analytics is the `AnalyticsScreen` tab
-(see Analytics).
+recent rows open subscription details. The insight preview opens the top insight's
+details or the Insights overview. Notifications still show a "coming soon" snackbar
+(`showComingSoon`). Analytics is the `AnalyticsScreen` tab (see Analytics).
 
 **Design reference:** `docs/design/dashboard-reference.png` is the primary visual guide
 (dashboard, subscriptions list and analytics screens). Match its layout, proportions,
@@ -257,9 +257,9 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
 - Mock data is built relative to `today`. Tests use `appTestOverrides` from
   `test/helpers/fixed_clock.dart`: a fixed clock (Tue 24 Nov 2026, 09:00) and an
   en_US device locale, so the display currency is USD.
-- AI insights come from `MockSavingsInsightEngine` (local rules, no network) behind
-  `savingsInsightEngineProvider`. The UI presents them as a "Smart tip" tagged
-  *Sample data*, never as real AI analysis. Swap the provider to integrate OpenAI later.
+- The dashboard's insight preview (`InsightPreviewCard`) reads the shared insight
+  feed (see Insights). The Phase 2 mock engine and "Smart tip" card were removed in
+  A5.
 - Sample data (`buildMockSubscriptions`) is only ever served by
   `DemoSubscriptionRepository`; see Subscriptions and persistence.
 
@@ -488,9 +488,36 @@ source, and no local operation waits for the network.
 
 ### Insights (Phase 6A, `features/insights/`)
 
-Milestones A0 to A4 are implemented: the domain, the engine, local state,
-providers, the calculators and the Insights screens. A5 (the dashboard preview
-card replacing `AiInsightCard`) needs its own approval.
+Milestones A0 to A5 are implemented: the domain, the engine, local state,
+providers, the calculators, the Insights screens and the dashboard preview.
+A6 (hardening and the Billfern Simulator review) needs its own approval.
+
+- **Dashboard preview (A5)** (`presentation/widgets/insight_preview_card.dart`):
+  - `InsightPreviewCard` sits where the Phase 2 `AiInsightCard` was. It shows
+    the single top-ranked visible insight with "Top insight", its text
+    priority label, title, message, key figure and "See all insights".
+  - `insightPreviewProvider` selects only the top insight and the visible
+    count from `insightFeedProvider`, so the card rebuilds only when those
+    change. Same ranking, wording and dismissals as Analytics and the
+    Insights screen; identity-scoped like the feed.
+  - `InsightCopy.keyFigure` returns an `InsightFigure` (label, value,
+    `isEstimate`) from the evidence only: potential savings a year
+    (overlaps), projected charge (renewals), projected total (clusters;
+    `null` when an amount has no rate), signed annualized change (price),
+    current terms, share of monthly spending, growth, budget used.
+  - Converted figures carry "≈" and a `ConversionNote` (mock rates are
+    labelled as mock). Sample insights are tagged "Sample data".
+  - No visible insight: a quiet "No insights right now" line that opens the
+    overview. No subscriptions: nothing (the dashboard empty state remains).
+  - Tapping the insight goes to `insightDetails(id)` and "See all insights"
+    to `AppRoutes.insights` (both in the Analytics branch, so back leads to
+    Insights, then Analytics).
+  - Removed: `MockSavingsInsightEngine`, `savingsInsightEngineProvider`,
+    `savingsInsightProvider`, `SavingsInsight`, `AiInsightCard` and
+    `SubscriptionCategory.isInterchangeable`.
+- **Exchange-rate disclosure (A5):** `BudgetOverviewCard` (overview and
+  editor) and the detail screen's evidence show a `ConversionNote` whenever a
+  figure is converted or a total excludes subscriptions.
 
 - **Screens (A4)** (`presentation/screens/`, `presentation/widgets/`):
   - `InsightsScreen` (`/analytics/insights`, inside the Analytics branch). It
@@ -644,7 +671,11 @@ card replacing `AiInsightCard`) needs its own approval.
     stepper, prepaid and missing-rate warnings), sample mode, small screens and
     large text, tap targets, dark system setting, and identity switches with an
     open editor or detail screen
-  - `insight_ui_providers_test.dart`
+  - `insight_preview_card_test.dart`: the dashboard preview (key figure,
+    navigation and back, quiet line, empty dashboard, sample tag, mock-rate
+    note, dismiss and restore, semantics, small screens)
+  - `insight_ui_providers_test.dart` (including the preview following the
+    identity) and the preview group in `dashboard_providers_test.dart`
   - `test/features/insights/`: identity, engine, copy, state rules,
     repository persistence and providers (identity switching, sign-out,
     deletion, erase, sample isolation, writes during switches, recomputation,
@@ -878,7 +909,8 @@ In order:
 - `UpcomingRenewalsSection`: horizontal cards, two per width, with a plan tag.
 - `CategoryBreakdownCard`: "Where your money goes". A custom-painted donut with round
   caps and a hatched "Other" slice, plus a bar legend. Stacks below 290 px.
-- `AiInsightCard`: "Smart tip", tagged *Sample data*.
+- `InsightPreviewCard` (from `features/insights/`): the top insight with its key
+  figure and "See all insights".
 - `SpendingTrendCard`: a yellow `fl_chart` area line, with a mint marker on the
   current month.
 - `RecentlyAddedSection`: list rows.

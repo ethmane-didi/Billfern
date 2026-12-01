@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/conversion_note.dart';
 import '../../domain/budget_status.dart';
 import '../insight_presentation.dart';
 import '../providers/insight_providers.dart';
@@ -22,6 +24,15 @@ class BudgetOverviewCard extends ConsumerWidget {
     final level = BudgetCopy.levelLabel(status.level);
     final summary = BudgetCopy.summary(status);
     final amount = status.hasBudget ? BudgetCopy.budgetAmount(status) : null;
+    final rates = ref.watch(
+      moneyConverterProvider.select(
+        (c) => (mock: c.usesMockRates, stale: c.ratesAreStale),
+      ),
+    );
+    // Converted budgets or spending say how they were converted (mock rates
+    // are always labelled as mock), and excluded subscriptions are reported.
+    final showNote =
+        status.hasBudget && (status.isEstimate || status.spendingIncomplete);
 
     return AppCard(
       child: Column(
@@ -67,6 +78,16 @@ class BudgetOverviewCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (showNote) ...[
+            const SizedBox(height: AppSpacing.xs),
+            ConversionNote(
+              isEstimate: status.isEstimate,
+              usesMockRates: rates.mock,
+              ratesAreStale: rates.stale,
+              excludedCount: status.spending.excludedCount,
+              missingCurrencies: status.spending.missingCurrencies,
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           SecondaryButton(
             label: status.hasBudget ? 'Edit budget' : 'Set a monthly budget',
