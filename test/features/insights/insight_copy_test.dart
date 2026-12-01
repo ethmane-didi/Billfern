@@ -239,14 +239,24 @@ void main() {
 
   group('key figures (dashboard preview)', () {
     test('every insight kind in the scenario has a figure from its '
-        'evidence, in its own currency', () {
-      for (final insight in _everything()) {
+        'evidence, an estimate only when the evidence is', () {
+      final insights = _everything();
+      for (final insight in insights) {
         final figure = InsightCopy.keyFigure(insight);
         expect(figure, isNotNull, reason: insight.id);
         expect(figure!.label, isNotEmpty);
-        expect(figure.isEstimate, isFalse, reason: 'all in USD');
-        expect(figure.value, isNot(contains('≈')));
+        expect(figure.isEstimate, insight.evidence.isEstimate);
+        if (!figure.isEstimate) {
+          expect(figure.value, isNot(contains('≈')), reason: insight.id);
+        }
       }
+      // Nordic TV's NOK history makes the growth comparison an estimate.
+      expect(
+        insights
+            .where((i) => i.kind == InsightKind.spendingGrowth)
+            .map((i) => InsightCopy.keyFigure(i)!.isEstimate),
+        everyElement(isTrue),
+      );
     });
 
     test('overlaps show the annualized potential savings', () {
