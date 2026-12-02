@@ -18,6 +18,7 @@ import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/section_header.dart';
+import '../../../../shared/widgets/subscription_logo.dart';
 import '../../domain/insight.dart';
 import '../../domain/insight_evidence.dart';
 import '../insight_copy.dart';
@@ -243,6 +244,11 @@ class _RelatedSubscription extends StatelessWidget {
         onTap: () => context.go(AppRoutes.subscriptionDetails(subscription.id)),
         child: Row(
           children: [
+            UserSubscriptionLogo(
+              subscription: subscription,
+              size: SubscriptionLogoSize.small,
+            ),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(subscription.name, style: AppTypography.cardTitle),
             ),

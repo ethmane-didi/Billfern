@@ -248,6 +248,8 @@ void main() {
         expect(figure.isEstimate, insight.evidence.isEstimate);
         if (!figure.isEstimate) {
           expect(figure.value, isNot(contains('≈')), reason: insight.id);
+        } else {
+          expect(figure.value, contains('≈'), reason: insight.id);
         }
       }
       // Nordic TV's NOK history makes the growth comparison an estimate.
@@ -353,6 +355,57 @@ void main() {
       final evidence = cluster.evidence as RenewalClusterEvidence;
       expect(evidence.total.excludedCount, 1);
       expect(InsightCopy.keyFigure(cluster), isNull);
+    });
+  });
+
+  group('percentages from converted amounts are marked as estimates', () {
+    test('spending growth', () {
+      final insight = generate([
+        sub('a', 1000, startedOn: DateTime(2025, 11, 1)),
+        sub('b', 2000, currency: 'EUR', startedOn: DateTime(2026, 8, 15)),
+      ]).singleWhere((i) => i.kind == InsightKind.spendingGrowth);
+      final evidence = insight.evidence as SpendingGrowthEvidence;
+      expect(evidence.isEstimate, isTrue);
+      expect(evidence.changeBasisPoints, isNotNull);
+      final percent = InsightCopy.percent(evidence.changeBasisPoints!.abs());
+      expect(InsightCopy.keyFigure(insight)!.value, 'Up ≈ $percent');
+      expect(InsightCopy.message(insight), contains('≈ $percent more'));
+    });
+
+    test('spending growth without conversion stays exact', () {
+      final insight = generate([
+        sub('a', 1000, startedOn: DateTime(2025, 11, 1)),
+        sub('b', 2000, startedOn: DateTime(2026, 8, 15)),
+      ]).singleWhere((i) => i.kind == InsightKind.spendingGrowth);
+      expect(InsightCopy.keyFigure(insight)!.value, startsWith('Up '));
+      expect(InsightCopy.keyFigure(insight)!.value, isNot(contains('≈')));
+    });
+
+    test('share of monthly spending', () {
+      final insight = generate([
+        sub('a', 1000, name: 'A'),
+        sub('b', 1000, name: 'B'),
+        sub('big', 9000, name: 'Big', currency: 'EUR'),
+      ]).singleWhere((i) => i.kind == InsightKind.largestSubscription);
+      expect(insight.evidence.isEstimate, isTrue);
+      expect(InsightCopy.keyFigure(insight)!.value, startsWith('≈ '));
+      expect(InsightCopy.message(insight), contains('represents ≈ '));
+    });
+
+    test('budget used', () {
+      final insight = generate(
+        [sub('a', 20000)],
+        budget: budgetOf(10000, 'EUR'),
+      ).singleWhere((i) => i.kind == InsightKind.budgetExceeded);
+      final figure = InsightCopy.keyFigure(insight)!;
+      expect(figure.isEstimate, isTrue);
+      expect(figure.value, startsWith('≈ '));
+      expect(InsightCopy.message(insight), contains(', ≈ '));
+    });
+
+    test('estimatedPercent marks only estimates', () {
+      expect(InsightCopy.estimatedPercent(2800, isEstimate: false), '28%');
+      expect(InsightCopy.estimatedPercent(2800, isEstimate: true), '≈ 28%');
     });
   });
 

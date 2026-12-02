@@ -199,7 +199,11 @@ final insightHousekeepingProvider = Provider<void>((ref) {
               generated: generated,
               today: today,
               currentSubscriptionIds: ids,
-            ),
+            )
+            // Housekeeping is best effort: a storage failure must never
+            // stop insights from rendering, and the next recomputation
+            // tries again.
+            .catchError((Object _) {}),
       );
     });
   }, fireImmediately: true);

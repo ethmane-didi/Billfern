@@ -58,7 +58,8 @@ abstract final class InsightCopy {
     final PriceChangeEvidence e => _priceChange(e),
     final TermsChangeEvidence e => _termsChange(e),
     final LargestSubscriptionEvidence e =>
-      'It represents ${percent(e.shareBasisPoints)} of your monthly recurring '
+      'It represents ${estimatedPercent(e.shareBasisPoints, isEstimate: e.isEstimate)} '
+          'of your monthly recurring '
           'expenses (${_money(e.monthly, e.isEstimate)} a month). Worth '
           'checking that the plan still fits.',
     final SpendingGrowthEvidence e => _growth(e),
@@ -105,7 +106,7 @@ abstract final class InsightCopy {
       case final LargestSubscriptionEvidence e:
         return InsightFigure(
           label: 'Share of monthly spending',
-          value: percent(e.shareBasisPoints),
+          value: estimatedPercent(e.shareBasisPoints, isEstimate: e.isEstimate),
           isEstimate: e.isEstimate,
         );
       case final SpendingGrowthEvidence e:
@@ -119,13 +120,18 @@ abstract final class InsightCopy {
         }
         return InsightFigure(
           label: 'Compared with the ${e.period.label} before',
-          value: '${e.isIncrease ? 'Up' : 'Down'} ${percent(points.abs())}',
+          value:
+              '${e.isIncrease ? 'Up' : 'Down'} '
+              '${estimatedPercent(points.abs(), isEstimate: e.isEstimate)}',
           isEstimate: e.isEstimate,
         );
       case final BudgetEvidence e:
         return InsightFigure(
           label: 'Budget used',
-          value: percent(e.status.usedBasisPoints!),
+          value: estimatedPercent(
+            e.status.usedBasisPoints!,
+            isEstimate: e.status.isEstimate,
+          ),
           isEstimate: e.status.isEstimate,
         );
     }
@@ -157,7 +163,7 @@ abstract final class InsightCopy {
             'whether you still need it.',
       InsightKind.upcomingHighCostRenewal =>
         'A charge of $charge is projected on ${DateLabels.shortDate(e.date)}'
-            '${e.shareBasisPoints == null ? '' : ', about ${percent(e.shareBasisPoints!)} of your monthly recurring spending'}'
+            '${e.shareBasisPoints == null ? '' : ', about ${estimatedPercent(e.shareBasisPoints!, isEstimate: e.shareIsEstimate)} of your monthly recurring spending'}'
             '. Worth reviewing before it renews.',
       _ =>
         'A ${sub.billingCycle.label.toLowerCase()} charge of $charge is '
@@ -218,7 +224,7 @@ abstract final class InsightCopy {
     final change = switch (c.kind) {
       ComparisonKind.fromZero => 'up from nothing in the $period before',
       _ =>
-        '${e.changeBasisPoints == null ? '' : '${percent(e.changeBasisPoints!.abs())} '}'
+        '${e.changeBasisPoints == null ? '' : '${estimatedPercent(e.changeBasisPoints!.abs(), isEstimate: e.isEstimate)} '}'
             '${e.isIncrease ? 'more' : 'less'} than the $period before '
             '(${_money(c.previous!, e.isEstimate)})',
     };
@@ -244,7 +250,10 @@ abstract final class InsightCopy {
     final budget = status.budgetIsConverted
         ? '$saved (≈ ${CurrencyFormatter.format(status.budgetInDisplay!)})'
         : saved;
-    final used = percent(status.usedBasisPoints!);
+    final used = estimatedPercent(
+      status.usedBasisPoints!,
+      isEstimate: status.isEstimate,
+    );
     final detail = switch (status.level) {
       BudgetLevel.over =>
         'That\'s ${_money(status.overBy!, status.isEstimate)} over.',
@@ -263,6 +272,12 @@ abstract final class InsightCopy {
     final fraction = tenths % 10;
     return fraction == 0 ? '$sign$whole%' : '$sign$whole.$fraction%';
   }
+
+  /// [percent], marked "≈" when it is derived from converted amounts (the
+  /// same rule as money), so a converted share or growth figure is never
+  /// presented as exact.
+  static String estimatedPercent(int basisPoints, {required bool isEstimate}) =>
+      '${isEstimate ? '≈ ' : ''}${percent(basisPoints)}';
 
   static String _charge(RenewalEvidence e) {
     final original = CurrencyFormatter.format(e.payment);

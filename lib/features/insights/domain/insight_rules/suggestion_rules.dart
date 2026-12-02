@@ -62,6 +62,9 @@ abstract final class SuggestionRules {
             convertedPayment: converted,
             convertedMonthly: context.converter.convert(sub.monthlyCost),
             shareBasisPoints: context.shareOfMonthly(converted),
+            shareIsEstimate:
+                context.monthlyTotal.isConverted ||
+                converted?.currencyCode != sub.currencyCode,
           ),
           subscriptions: [sub],
           scope: InsightIdentity.dateKey(date),

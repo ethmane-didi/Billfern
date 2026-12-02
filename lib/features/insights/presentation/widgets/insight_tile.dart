@@ -6,7 +6,8 @@ import '../../domain/insight.dart';
 import '../insight_copy.dart';
 import '../insight_presentation.dart';
 
-/// One insight: icon, title, concise description and a text priority label.
+/// One insight: icon, title, concise description, its key figure (from
+/// the evidence, specification section 12) and a text priority label.
 /// Tapping opens its details.
 class InsightTile extends StatelessWidget {
   const InsightTile({super.key, required this.insight, required this.onTap});
@@ -19,10 +20,16 @@ class InsightTile extends StatelessWidget {
     final title = InsightCopy.title(insight);
     final message = InsightCopy.message(insight);
     final priority = InsightPresentation.priorityLabel(insight.priority);
+    final figure = InsightCopy.keyFigure(insight);
     return Semantics(
       container: true,
       button: true,
-      label: '$title. $priority. $message',
+      label: [
+        title,
+        priority,
+        if (figure != null) '${figure.label}: ${figure.value}',
+        message,
+      ].join('. '),
       hint: 'Opens details',
       onTap: onTap,
       excludeSemantics: true,
@@ -60,6 +67,10 @@ class InsightTile extends StatelessWidget {
                       color: AppColors.textMuted,
                     ),
                   ),
+                  if (figure != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    _TileFigure(figure: figure),
+                  ],
                   const SizedBox(height: AppSpacing.xs),
                   PriorityLabel(priority: insight.priority),
                 ],
@@ -68,6 +79,28 @@ class InsightTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The key figure as one compact line: "Potential savings  $119.88 a year".
+class _TileFigure extends StatelessWidget {
+  const _TileFigure({required this.figure});
+
+  final InsightFigure figure;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          figure.label,
+          style: AppTypography.caption.copyWith(color: AppColors.textMuted),
+        ),
+        Text(figure.value, style: AppTypography.labelLarge),
+      ],
     );
   }
 }

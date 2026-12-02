@@ -7,6 +7,7 @@ import 'package:billfern/shared/providers/subscription_providers.dart';
 import 'package:billfern/shared/widgets/floating_bottom_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fixed_clock.dart';
@@ -22,6 +23,7 @@ Future<InMemorySubscriptionRepository> pumpBillfern(
   bool onboarded = true,
   Size size = const Size(393, 1400),
   double textScale = 1,
+  List<Override> overrides = const [],
 }) async {
   tester.view
     ..physicalSize = size * _dpr
@@ -43,6 +45,7 @@ Future<InMemorySubscriptionRepository> pumpBillfern(
         subscriptionIdGeneratorProvider.overrideWithValue(
           () => 'sub-${++counter}',
         ),
+        ...overrides,
       ],
       child: const BillfernApp(),
     ),

@@ -51,6 +51,8 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
   late final TextEditingController _amount = TextEditingController(
     text: _initial == null ? '' : _plainAmount(_initial.amount),
   );
+  static const String _saveFailed = 'Couldn\'t save that change. Try again.';
+
   String? _error;
   bool _saving = false;
   bool _stale = false;
@@ -106,9 +108,21 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
           _saving = true;
           _error = null;
         });
-        final error = await ref
-            .read(insightStateControllerProvider.notifier)
-            .setBudget(money);
+        final BudgetError? error;
+        try {
+          error = await ref
+              .read(insightStateControllerProvider.notifier)
+              .setBudget(money);
+        } on Object {
+          // A storage failure must not block the editor (specification
+          // section 14): keep the input and let the user try again.
+          if (!mounted) return;
+          setState(() {
+            _saving = false;
+            _error = _saveFailed;
+          });
+          return;
+        }
         if (!mounted) return;
         setState(() {
           _saving = false;
@@ -130,7 +144,12 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
       destructive: true,
     );
     if (!confirmed || !mounted || _identityChanged) return;
-    await ref.read(insightStateControllerProvider.notifier).removeBudget();
+    try {
+      await ref.read(insightStateControllerProvider.notifier).removeBudget();
+    } on Object {
+      if (mounted) setState(() => _error = _saveFailed);
+      return;
+    }
     if (mounted) _close();
   }
 

@@ -56,6 +56,9 @@ abstract final class RenewalRules {
             convertedPayment: payment.convertedAmount,
             convertedMonthly: context.converter.convert(sub.monthlyCost),
             shareBasisPoints: share,
+            shareIsEstimate:
+                context.monthlyTotal.isConverted ||
+                payment.convertedAmount?.currencyCode != sub.currencyCode,
           ),
           subscriptions: [sub],
           scope: InsightIdentity.dateKey(payment.date),
@@ -145,6 +148,9 @@ abstract final class RenewalRules {
             convertedPayment: converted,
             convertedMonthly: context.converter.convert(sub.monthlyCost),
             shareBasisPoints: context.shareOfMonthly(converted),
+            shareIsEstimate:
+                context.monthlyTotal.isConverted ||
+                converted?.currencyCode != sub.currencyCode,
           ),
           subscriptions: [sub],
           scope: InsightIdentity.dateKey(date),

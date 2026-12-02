@@ -77,6 +77,7 @@ final class RenewalEvidence extends InsightEvidence {
     required this.convertedPayment,
     required this.convertedMonthly,
     this.shareBasisPoints,
+    this.shareIsEstimate = false,
   });
 
   final Subscription subscription;
@@ -95,6 +96,10 @@ final class RenewalEvidence extends InsightEvidence {
   /// The charge as a share of current monthly recurring spending, in basis
   /// points, or `null` when that total is incomplete (missing rates).
   final int? shareBasisPoints;
+
+  /// [shareBasisPoints] involves a conversion (the charge or the monthly
+  /// total), so it is shown with "≈".
+  final bool shareIsEstimate;
 
   @override
   bool get isEstimate {

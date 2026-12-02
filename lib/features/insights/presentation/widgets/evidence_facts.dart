@@ -68,6 +68,7 @@ class EvidenceFacts extends StatelessWidget {
         :final payment,
         :final convertedPayment,
         :final shareBasisPoints,
+        :final shareIsEstimate,
       ):
         return [
           (
@@ -86,7 +87,10 @@ class EvidenceFacts extends StatelessWidget {
           if (shareBasisPoints != null)
             (
               'Share of monthly spending',
-              InsightCopy.percent(shareBasisPoints),
+              InsightCopy.estimatedPercent(
+                shareBasisPoints,
+                isEstimate: shareIsEstimate,
+              ),
             ),
         ];
       case RenewalClusterEvidence(:final payments, :final total):
@@ -136,7 +140,13 @@ class EvidenceFacts extends StatelessWidget {
       ):
         return [
           ('Monthly equivalent', _money(monthly, estimate: isEstimate)),
-          ('Share of monthly spending', InsightCopy.percent(shareBasisPoints)),
+          (
+            'Share of monthly spending',
+            InsightCopy.estimatedPercent(
+              shareBasisPoints,
+              isEstimate: isEstimate,
+            ),
+          ),
           (
             'Monthly recurring spending',
             _money(monthlyTotal, estimate: isEstimate),
@@ -155,7 +165,13 @@ class EvidenceFacts extends StatelessWidget {
               _money(c.previous!, estimate: evidence.isEstimate),
             ),
           if (evidence.changeBasisPoints != null)
-            ('Change', InsightCopy.percent(evidence.changeBasisPoints!)),
+            (
+              'Change',
+              InsightCopy.estimatedPercent(
+                evidence.changeBasisPoints!,
+                isEstimate: evidence.isEstimate,
+              ),
+            ),
           if (c.kind == ComparisonKind.fromZero) ('Change', 'Up from nothing'),
           if (evidence.newSubscriptions.isNotEmpty)
             (
@@ -185,7 +201,13 @@ class EvidenceFacts extends StatelessWidget {
               estimate: status.spending.isConverted,
             ),
           ),
-          ('Used', InsightCopy.percent(status.usedBasisPoints!)),
+          (
+            'Used',
+            InsightCopy.estimatedPercent(
+              status.usedBasisPoints!,
+              isEstimate: status.isEstimate,
+            ),
+          ),
           if (status.level == BudgetLevel.over)
             ('Over by', _money(status.overBy!, estimate: status.isEstimate))
           else

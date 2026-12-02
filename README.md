@@ -100,7 +100,8 @@ The Analytics tab shows, in your display currency:
   - **Monthly budget:** set it in any currency; it keeps that currency. You see
     how much is used, left or over, and when a missing exchange rate makes the
     comparison unavailable.
-  - Converted amounts are marked "≈" and say they use mock exchange rates,
+  - Converted amounts, and percentages computed from them (shares, growth,
+    budget used), are marked "≈" and say they use mock exchange rates,
     including on the budget and on insight details.
   - Everything stays on the device and is separate for each account. Nothing
     from sample data is saved.

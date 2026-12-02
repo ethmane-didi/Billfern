@@ -84,13 +84,13 @@ abstract final class BudgetCopy {
             'incomplete. Percentages and remaining amounts are hidden.';
       case BudgetLevel.under:
       case BudgetLevel.nearLimit:
-        return '${InsightCopy.percent(status.usedBasisPoints!)} used · '
+        return '${InsightCopy.estimatedPercent(status.usedBasisPoints!, isEstimate: status.isEstimate)} used · '
             '${InsightPresentation.money(status.remaining!, estimate: status.isEstimate)} '
             'left this month';
       case BudgetLevel.atLimit:
         return '100% used · the full budget';
       case BudgetLevel.over:
-        return '${InsightCopy.percent(status.usedBasisPoints!)} used · '
+        return '${InsightCopy.estimatedPercent(status.usedBasisPoints!, isEstimate: status.isEstimate)} used · '
             '${InsightPresentation.money(status.overBy!, estimate: status.isEstimate)} '
             'over';
     }

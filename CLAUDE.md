@@ -64,7 +64,7 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A5 done (domain, engine, local state, providers, calculators, Insights screens, dashboard preview); A6 hardening pending |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A5 done (domain, engine, local state, providers, calculators, Insights screens, dashboard preview); A6 hardening in progress (audit fixes in; Billfern Simulator review pending) |
 | Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -490,7 +490,24 @@ source, and no local operation waits for the network.
 
 Milestones A0 to A5 are implemented: the domain, the engine, local state,
 providers, the calculators, the Insights screens and the dashboard preview.
-A6 (hardening and the Billfern Simulator review) needs its own approval.
+A6 (hardening) is in progress: the audit fixes below are in; the Billfern
+Simulator review is still pending.
+
+- **Hardening (A6):**
+  - **Converted percentages are estimates.** `InsightCopy.estimatedPercent`
+    prefixes "≈" whenever a share, growth or budget percentage comes from
+    converted amounts ("Up ≈ 12%", "represents ≈ 28%", "≈ 104% used"), in
+    copy, key figures, `EvidenceFacts` and `BudgetCopy`. Same-currency
+    figures stay exact. `RenewalEvidence.shareIsEstimate` records whether a
+    renewal's share involved a conversion (the charge or the monthly total).
+  - `InsightTile` shows the key figure (specification section 12.4) and
+    includes it in its semantics label.
+  - Related subscriptions on the detail screen show `UserSubscriptionLogo`.
+  - Storage failures never block: the budget editor keeps the input and
+    shows "Couldn't save that change. Try again." (the button stays usable),
+    the detail screen's actions show the same snackbar, and housekeeping is
+    best effort (a failed reconcile is ignored and retried on the next
+    recomputation).
 
 - **Dashboard preview (A5)** (`presentation/widgets/insight_preview_card.dart`):
   - `InsightPreviewCard` sits where the Phase 2 `AiInsightCard` was. It shows
@@ -674,6 +691,10 @@ A6 (hardening and the Billfern Simulator review) needs its own approval.
   - `insight_preview_card_test.dart`: the dashboard preview (key figure,
     navigation and back, quiet line, empty dashboard, sample tag, mock-rate
     note, dismiss and restore, semantics, small screens)
+  - `insight_hardening_test.dart` (A6): tile key figure and semantics,
+    related-subscription logos, budget save and dismissal storage failures
+    (a failing `InsightStateRepository`); converted-percentage estimates in
+    `insight_copy_test.dart`
   - `insight_ui_providers_test.dart` (including the preview following the
     identity) and the preview group in `dashboard_providers_test.dart`
   - `test/features/insights/`: identity, engine, copy, state rules,
@@ -949,8 +970,9 @@ flutter test
 ```
 
 - `test/flutter_test_config.dart` disables Google Fonts runtime fetching so tests stay hermetic.
-- `test/helpers/app_harness.dart`: `pumpBillfern(seed:, mode:, size:, textScale:)` pumps
-  the whole app with an in-memory personal repository (returned for assertions). It
+- `test/helpers/app_harness.dart`: `pumpBillfern(seed:, mode:, size:, textScale:,
+  overrides:)` pumps the whole app with an in-memory personal repository (returned for
+  assertions); `overrides` are applied last. It
   also provides `openTab`, `tapVisible` (scrolls lazy lists and centres targets away
   from the floating nav), `enterField`, `scrollToTop`, `tapBack` and `pickDay`.
 - `test/helpers/fixed_clock.dart`: `emptyAppTestOverrides` (first launch) and
