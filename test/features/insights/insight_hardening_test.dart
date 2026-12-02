@@ -23,12 +23,17 @@ import 'insight_fixtures.dart' as fx;
 /// subscription logos on the detail screen, and non-blocking storage
 /// failures (specification sections 12 and 14).
 
+// Renewals three weeks away, so the overlap is the only (and top) insight:
+// no high-cost renewal within 14 days, no cluster.
+final DateTime _anchor = DateTime(2026, 12, 15);
+
 final Subscription _netflix = fx.sub(
   'netflix',
   1549,
   name: 'Netflix',
   catalogId: 'netflix',
   category: SubscriptionCategory.entertainment,
+  anchor: _anchor,
 );
 final Subscription _disney = fx.sub(
   'disney',
@@ -36,6 +41,7 @@ final Subscription _disney = fx.sub(
   name: 'Disney+',
   catalogId: 'disney-plus',
   category: SubscriptionCategory.entertainment,
+  anchor: _anchor,
 );
 
 const String _saveFailed = "Couldn't save that change. Try again.";
@@ -93,7 +99,9 @@ Future<void> _scrollIn(WidgetTester tester, Type screen, Finder finder) async {
 }
 
 Future<String> _openTopInsight(WidgetTester tester) async {
-  final id = _container(tester).read(insightFeedProvider).visible.first.id;
+  final top = _container(tester).read(insightFeedProvider).visible.first;
+  expect(top.kind, InsightKind.overlappingServices);
+  final id = top.id;
   await _go(tester, AppRoutes.insightDetails(id));
   expect(find.byType(InsightDetailScreen), findsOneWidget);
   return id;
