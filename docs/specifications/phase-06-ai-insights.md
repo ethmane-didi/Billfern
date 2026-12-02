@@ -1102,6 +1102,38 @@ For each part, report:
 | Consent copy legal wording and GDPR assessment | Before public release |
 | Whether budgets and review state sync in a later phase | Not needed for Phase 6 |
 
+## 31. Phase 6A Status (A6, 2026-12-02)
+
+Added after A6; the requirements above are unchanged.
+
+- **Milestones:** A0 to A5 are complete. For A6, the audit fixes are complete
+  and CI-validated; the Billfern Simulator review is outstanding.
+- **Confirmed defects fixed in A6:**
+  1. Percentages derived from converted amounts (spending growth, share of
+     monthly spending, budget used) were shown without "≈". They are now
+     marked as estimates in copy, key figures, evidence facts and the budget
+     summary (sections 6.5 and 11).
+  2. Priority recommendation rows lacked the key figure (section 12.4).
+  3. Related subscriptions on the detail screen lacked logos (section 12.1).
+  4. A storage failure could leave the budget editor stuck saving; the
+     editor, detail actions and housekeeping now fail without blocking
+     (section 14).
+- **Automated validation:** Flutter CI run 46862110145 on `62b80b9`: format
+  unchanged, `flutter analyze` clean, 530 tests passed, 0 failed, 0 skipped.
+  An earlier run (46861536108 on `cf9b0cc`) failed two new A6 tests because
+  of a test fixture: an unanchored renewal outranked the overlap they
+  expected. The fixture was fixed; no assertion was weakened.
+- **Visual validation:** not performed. The development Mac had 2.0 GiB, then
+  840 MiB, of free disk space (15 GiB required), with warning-level memory
+  pressure and about 17 GB of swap.
+- **Known limitations:** exchange rates are mock; growth has no exchange-rate
+  attribution; the dashboard shows only the top insight; insight state is
+  local only (no sync); no usage data.
+- **Remaining blockers:** before a development merge, the Billfern Simulator
+  review. Before any release, the Phase 5 hosted and device validation (README
+  "Validation status") and real exchange rates. Phase 6B stays blocked by
+  section 3.2.
+
 ## Appendix A — OpenAI Verification Record
 
 To be completed at milestone B0. Not filled in until verified against official

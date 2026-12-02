@@ -64,7 +64,7 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A5 done (domain, engine, local state, providers, calculators, Insights screens, dashboard preview); A6 hardening in progress (audit fixes in; Billfern Simulator review pending) |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A5 done (domain, engine, local state, providers, calculators, Insights screens, dashboard preview); A6 hardening: audit fixes in and CI green (530 tests, run 46862110145); Billfern Simulator review blocked by low disk space, still pending |
 | Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -490,8 +490,11 @@ source, and no local operation waits for the network.
 
 Milestones A0 to A5 are implemented: the domain, the engine, local state,
 providers, the calculators, the Insights screens and the dashboard preview.
-A6 (hardening) is in progress: the audit fixes below are in; the Billfern
-Simulator review is still pending.
+A6 (hardening): the audit fixes below are in and the full suite passes in CI
+(530 tests, 0 skipped; run 46862110145 on `62b80b9`). The Billfern Simulator
+review has not happened: it was blocked by free disk space (2.0 GiB, then
+840 MiB, against the 15 GiB minimum). Do not describe 6A as visually
+validated until it has been done.
 
 - **Hardening (A6):**
   - **Converted percentages are estimates.** `InsightCopy.estimatedPercent`

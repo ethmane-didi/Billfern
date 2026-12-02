@@ -105,6 +105,11 @@ The Analytics tab shows, in your display currency:
     including on the budget and on insight details.
   - Everything stays on the device and is separate for each account. Nothing
     from sample data is saved.
+  - **Validation status (Phase 6A):** development-only. The full automated suite
+    (530 tests) and `flutter analyze` pass in GitHub Actions. The Billfern
+    Simulator visual review has **not** happened yet: it was blocked by low free
+    disk space on the development Mac. Insights are computed locally by rules, not
+    AI, and send nothing to any server.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.
