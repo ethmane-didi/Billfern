@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:billfern/app.dart';
 import 'package:billfern/core/router/app_router.dart';
 import 'package:billfern/features/insights/domain/savings_scenario.dart';
@@ -66,21 +68,47 @@ Future<void> _openSheet(
   expect(find.byType(SavingsScenarioSheet), findsOneWidget);
 }
 
-Finder _card(String name) => find
-    .descendant(
-      of: find.byType(SavingsScenarioSheet),
-      matching: find.widgetWithText(AppCard, name),
-    )
-    .last;
+Finder _cards(String name) => find.descendant(
+  of: find.byType(SavingsScenarioSheet),
+  matching: find.widgetWithText(AppCard, name),
+);
 
-Finder _pill(String name, String option) =>
-    find.descendant(of: _card(name), matching: find.text(option));
+/// [name]'s card. Call [_reveal] first: the sheet's list builds lazily.
+Finder _card(String name) => _cards(name).last;
 
-Future<void> _choose(WidgetTester tester, String name, String option) =>
-    tapVisible(tester, _pill(name, option));
+/// Scrolls the sheet until [name]'s card is built and centred.
+Future<void> _reveal(WidgetTester tester, String name) async {
+  final position = _sheetPosition(tester);
+  var offset = 0.0;
+  position.jumpTo(0);
+  await tester.pump();
+  while (_cards(name).evaluate().isEmpty && offset < position.maxScrollExtent) {
+    offset = math.min(offset + 120, position.maxScrollExtent);
+    position.jumpTo(offset);
+    await tester.pump();
+  }
+  await Scrollable.ensureVisible(
+    tester.element(_cards(name).last),
+    alignment: 0.5,
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _choose(WidgetTester tester, String name, String option) async {
+  await _reveal(tester, name);
+  await tapVisible(
+    tester,
+    find.descendant(of: _card(name), matching: find.text(option)),
+  );
+}
 
 /// Expects [option] to be the selected pill on [name]'s card.
-void _expectSelected(WidgetTester tester, String name, String option) {
+Future<void> _expectSelected(
+  WidgetTester tester,
+  String name,
+  String option,
+) async {
+  await _reveal(tester, name);
   expect(
     tester.getSemantics(
       find.descendant(of: _card(name), matching: find.bySemanticsLabel(option)),
@@ -90,8 +118,17 @@ void _expectSelected(WidgetTester tester, String name, String option) {
   );
 }
 
-Finder _summary(String label, String value) =>
-    find.bySemanticsLabel('$label: $value');
+/// Expects the summary row "[label]: [value]" (at the top of the sheet).
+Future<void> _expectSummary(
+  WidgetTester tester,
+  String label,
+  String value,
+  Matcher matcher,
+) async {
+  _sheetPosition(tester).jumpTo(0);
+  await tester.pumpAndSettle();
+  expect(find.bySemanticsLabel('$label: $value'), matcher);
+}
 
 ScrollPosition _sheetPosition(WidgetTester tester) => tester
     .state<ScrollableState>(
@@ -110,21 +147,48 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await _openSheet(tester);
-    expect(_summary('Monthly recurring savings', '\$0.00'), findsOneWidget);
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      '\$0.00',
+      findsOneWidget,
+    );
 
     await _choose(tester, 'Spotify', 'Cancel');
 
-    _expectSelected(tester, 'Spotify', 'Cancel');
-    _expectSelected(tester, 'Netflix', 'Keep');
-    expect(_summary('Monthly recurring savings', '\$10.99'), findsOneWidget);
-    expect(_summary('Hypothetical monthly cost', '\$15.99'), findsOneWidget);
-    expect(
-      _summary('Annualized potential savings', '\$131.88'),
+    await _expectSelected(tester, 'Spotify', 'Cancel');
+    await _expectSelected(tester, 'Netflix', 'Keep');
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      '\$10.99',
+      findsOneWidget,
+    );
+    await _expectSummary(
+      tester,
+      'Hypothetical monthly cost',
+      '\$15.99',
+      findsOneWidget,
+    );
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$131.88',
       findsOneWidget,
     );
     // Never Netflix's figures.
-    expect(_summary('Monthly recurring savings', '\$15.99'), findsNothing);
-    expect(_summary('Annualized potential savings', '\$191.88'), findsNothing);
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      '\$15.99',
+      findsNothing,
+    );
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$191.88',
+      findsNothing,
+    );
     // The per-line detail sits on Spotify's card only.
     expect(
       find.descendant(
@@ -156,15 +220,32 @@ void main() {
 
     await _choose(tester, 'Netflix', 'Cancel');
 
-    _expectSelected(tester, 'Netflix', 'Cancel');
-    _expectSelected(tester, 'Spotify', 'Keep');
-    expect(_summary('Monthly recurring savings', '\$15.99'), findsOneWidget);
-    expect(_summary('Hypothetical monthly cost', '\$10.99'), findsOneWidget);
-    expect(
-      _summary('Annualized potential savings', '\$191.88'),
+    await _expectSelected(tester, 'Netflix', 'Cancel');
+    await _expectSelected(tester, 'Spotify', 'Keep');
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      '\$15.99',
       findsOneWidget,
     );
-    expect(_summary('Monthly recurring savings', '\$10.99'), findsNothing);
+    await _expectSummary(
+      tester,
+      'Hypothetical monthly cost',
+      '\$10.99',
+      findsOneWidget,
+    );
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$191.88',
+      findsOneWidget,
+    );
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      '\$10.99',
+      findsNothing,
+    );
     expect(
       find.descendant(
         of: _card('Spotify'),
@@ -183,17 +264,24 @@ void main() {
 
     await _choose(tester, 'Spotify', 'Cancel');
     await _choose(tester, 'Spotify', 'Pause');
-    _expectSelected(tester, 'Spotify', 'Pause');
-    _expectSelected(tester, 'Netflix', 'Keep');
+    await _expectSelected(tester, 'Spotify', 'Pause');
+    await _expectSelected(tester, 'Netflix', 'Keep');
     // Pausing Spotify for one month: 1099 × 1.
-    expect(_summary('Annualized potential savings', '\$10.99'), findsOneWidget);
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$10.99',
+      findsOneWidget,
+    );
 
     await _choose(tester, 'Netflix', 'Cancel');
-    _expectSelected(tester, 'Netflix', 'Cancel');
-    _expectSelected(tester, 'Spotify', 'Pause');
+    await _expectSelected(tester, 'Netflix', 'Cancel');
+    await _expectSelected(tester, 'Spotify', 'Pause');
     // 1099 (one month of Spotify) + 1599 × 12 (Netflix).
-    expect(
-      _summary('Annualized potential savings', '\$202.87'),
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$202.87',
       findsOneWidget,
     );
 
@@ -204,20 +292,29 @@ void main() {
     await tester.pumpAndSettle();
     position.jumpTo(0);
     await tester.pumpAndSettle();
-    _expectSelected(tester, 'Netflix', 'Cancel');
-    _expectSelected(tester, 'Spotify', 'Pause');
-    expect(
-      _summary('Annualized potential savings', '\$202.87'),
+    await _expectSelected(tester, 'Netflix', 'Cancel');
+    await _expectSelected(tester, 'Spotify', 'Pause');
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$202.87',
       findsOneWidget,
     );
 
     // Back to Keep on Spotify: Netflix alone remains.
     await _choose(tester, 'Spotify', 'Keep');
-    _expectSelected(tester, 'Spotify', 'Keep');
-    _expectSelected(tester, 'Netflix', 'Cancel');
-    expect(_summary('Monthly recurring savings', '\$15.99'), findsOneWidget);
-    expect(
-      _summary('Annualized potential savings', '\$191.88'),
+    await _expectSelected(tester, 'Spotify', 'Keep');
+    await _expectSelected(tester, 'Netflix', 'Cancel');
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      '\$15.99',
+      findsOneWidget,
+    );
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      '\$191.88',
       findsOneWidget,
     );
     handle.dispose();
@@ -250,19 +347,25 @@ void main() {
 
     await _choose(tester, 'Spotify', 'Cancel');
 
-    _expectSelected(tester, 'Spotify', 'Cancel');
-    _expectSelected(tester, 'Netflix', 'Keep');
+    await _expectSelected(tester, 'Spotify', 'Cancel');
+    await _expectSelected(tester, 'Netflix', 'Keep');
     expect(money(spotifyOnly, false), startsWith('≈ €'));
-    expect(
-      _summary('Monthly recurring savings', money(spotifyOnly, false)),
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      money(spotifyOnly, false),
       findsOneWidget,
     );
-    expect(
-      _summary('Annualized potential savings', money(spotifyOnly, true)),
+    await _expectSummary(
+      tester,
+      'Annualized potential savings',
+      money(spotifyOnly, true),
       findsOneWidget,
     );
-    expect(
-      _summary('Monthly recurring savings', money(netflixOnly, false)),
+    await _expectSummary(
+      tester,
+      'Monthly recurring savings',
+      money(netflixOnly, false),
       findsNothing,
     );
     handle.dispose();
