@@ -2,6 +2,10 @@
 
 ## 1. Starting Point and Approval Gates
 
+**Status: N0 specification-approved (2026-12-03).** Every decision in section
+22 is approved. Implementation (N1 onwards) has **not** started and needs its
+own approval.
+
 Billfern is an offline-first Flutter subscription tracker. Phase 6A (Local Smart
 Insights) is implemented on `feat/ai-insights` and CI-validated (530 tests, run
 46862110145).
@@ -31,6 +35,7 @@ the installed Flutter SDK (3.47.2).
 | Revision | Date | Change |
 |---|---|---|
 | 1 | 2026-12-02 | Initial specification (N0 draft) |
+| 3 | 2026-12-03 | Final approval: D2, D7, D12–D16, Q1 and Q2 approved; isolation must be restored before a new identity is scheduled; time-zone deferral instead of approximation; replenishment notice can't displace earlier reminders; preferences documented as device-local; N0 specification-approved |
 | 2 | 2026-12-03 | Review refinements: approved decisions recorded; native IANA time zone; explicit DST rules; 48-notification cap on both platforms; payload schedule fingerprint; partial-failure recovery; serialized operations and identity generations; strict payload validation; legacy reminder mapping; new defaults; renewal reminders confirmed as a free feature; verified platform requirements |
 
 ## 2. Product Objective and Scope
@@ -85,8 +90,8 @@ renewal reminders. Reminders:
 | Flutter / Dart | Flutter ≥ 3.44, Dart ≥ 3.12 (plugin `pubspec.yaml`). Billfern uses Flutter 3.47.2 and Dart ^3.13: **compatible** |
 | iOS deployment target | 13.0 (podspec). Billfern targets **15.0**: compatible. Swift Package Manager is supported (`ios/flutter_local_notifications/Package.swift`); Billfern has no Podfile |
 | Android `minSdk` | 24 (plugin `build.gradle.kts`). Billfern uses `flutter.minSdkVersion` = **24** (Flutter SDK `FlutterExtension.kt`): compatible |
-| Android `compileSdk` | The app **must** set `compileSdk` to **37** at a minimum (plugin README). Billfern uses `flutter.compileSdkVersion`, which is **36** in Flutter 3.47.2 (`FlutterExtension.kt`). **Change required:** `compileSdk = 37` in `android/app/build.gradle.kts`, and Android SDK platform 37 in CI |
-| AGP | The plugin uses AGP **9.1.1** and asks apps to use at least that version (README). Billfern declares `com.android.application` **9.1.0** (`android/settings.gradle.kts`). **Bump to 9.1.1 recommended; needs approval (D14)** |
+| Android `compileSdk` | The app **must** set `compileSdk` to **37** at a minimum (plugin README). Billfern uses `flutter.compileSdkVersion`, which is **36** in Flutter 3.47.2 (`FlutterExtension.kt`). **Approved for N2 (D15):** `compileSdk = 37` in `android/app/build.gradle.kts`, and Android SDK platform 37 in CI after verifying it's available and compatible |
+| AGP | The plugin uses AGP **9.1.1** and asks apps to use at least that version (README). Billfern declares `com.android.application` **9.1.0** (`android/settings.gradle.kts`). **Approved for N2 (D14): upgrade to 9.1.1 if the N2 compatibility check confirms it's necessary** |
 | Kotlin | AGP 9 uses built-in Kotlin. Billfern's app module doesn't apply `kotlin-android` and already uses `kotlin { compilerOptions { … } }`. `settings.gradle.kts` still declares `org.jetbrains.kotlin.android` 2.4.0 with `apply false`; N2 confirms this is harmless |
 | Desugaring | Required: `isCoreLibraryDesugaringEnabled = true` and `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")` (README). Billfern has **neither** today |
 | Android manifest | Since v16 the plugin's own manifest declares only `POST_NOTIFICATIONS` and `VIBRATE` (verified in its `AndroidManifest.xml`). For scheduling, the **app** must add `RECEIVE_BOOT_COMPLETED`, the `ScheduledNotificationReceiver`, and the `ScheduledNotificationBootReceiver` with `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `QUICKBOOT_POWERON` and `com.htc.intent.action.QUICKBOOT_POWERON` filters |
@@ -101,7 +106,7 @@ renewal reminders. Reminders:
 
 | Package | Version | Use |
 |---|---|---|
-| `timezone` | 0.11.2 (latest; already resolved **transitively**) | Promote to a **direct** dependency. Bundled IANA database: `latest_all` (441 KB) is recommended over `latest` (258 KB) and `latest_10y` (67 KB), so legacy aliases reported by devices (for example `Asia/Calcutta`) always resolve (D16) |
+| `timezone` | 0.11.2 (latest; already resolved **transitively**) | Promote to a **direct** dependency. Bundled IANA database: **`latest_all` (441 KB), approved (D16)**, rather than `latest` (258 KB) or `latest_10y` (67 KB), so legacy aliases reported by devices (for example `Asia/Calcutta`) always resolve |
 | `flutter_timezone` | 5.1.1 | **Not used.** The device's IANA identifier comes from Billfern's own approved native channel (section 10.1), which avoids a new dependency |
 
 ### 3.3 Dependency and build changes (N2, after approval)
@@ -110,8 +115,8 @@ renewal reminders. Reminders:
 |---|---|---|
 | `timezone: ^0.11.2` | Transitive → direct | Same version already in `pubspec.lock`; no new download |
 | `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")` and `isCoreLibraryDesugaringEnabled = true` | Android Gradle | Required by the plugin |
-| `compileSdk = 37` | Android Gradle | Required by the plugin; CI must install platform 37 |
-| AGP 9.1.0 → 9.1.1 | Build tool upgrade | **Needs approval (D14)** |
+| `compileSdk = 37` | Android Gradle | Approved for N2 (D15); CI installs platform 37 after verifying availability |
+| AGP 9.1.0 → 9.1.1 | Build tool upgrade | Approved for N2 (D14), only if the compatibility check confirms it's necessary |
 | Native channel `com.billfern.app/device` | Native code, about 30 lines each in `AppDelegate.swift` and `MainActivity.kt` | Approved (D6) |
 
 No new pub package is introduced. The Flutter SDK and other dependencies are
@@ -218,7 +223,7 @@ migrated. Erasing the device and deleting the account remove it with the file.
 | `legacySeedVersion` | int | 0 | Records that legacy reminder choices were imported (5.3) |
 | `schema` | int | 1 | Versioned codec. Corrupt records fall back to defaults and are left in place, never deleted |
 
-All defaults can be changed by the user.
+All defaults (approved decision D12) can be changed by the user.
 
 ### 5.2 `ReminderOverride` (store `notification_overrides`, keyed by subscription id)
 
@@ -255,7 +260,7 @@ Rules:
   | `sameDay` | `custom` {renewal day} |
   | `threeDaysBefore` | `custom` {3} |
   | `oneWeekBefore` | `custom` {7} |
-  | `oneDayBefore` | **Q1, unresolved** (section 22.2). It is the form's default, so it can't be told apart from an explicit choice. Options: `custom` {1}, which never replaces a possibly explicit choice, or `inherit`, which honours the 1-day reminder because the new default {1, 3} contains it, and adds 3 days |
+  | `oneDayBefore` | `custom` {1} (approved Q1). It's the old form's default, so it may or may not have been chosen explicitly; it is preserved either way. The user can switch to **Default** explicitly |
 
 - Explicit legacy choices are **never** silently replaced by the global
   default.
@@ -263,7 +268,14 @@ Rules:
   were kept. Change them per subscription at any time."
 - The form's legacy "Reminder" chip row is replaced by the new control (section
   14.3).
-- Writing back to the legacy field is Q2 (section 22.2).
+- **No write-back (approved Q2).** The synced `Subscription.reminder` field is
+  never changed by Phase 7: new local preferences aren't written to it. It's
+  only read for seeding.
+- **Notification preferences are device-local.** Global preferences and
+  per-subscription overrides live in this device's identity file and aren't
+  synced. A second device seeds from the legacy field and keeps its own
+  settings. The README, the settings screen footnote and the per-subscription
+  control say so: "Reminder settings are saved on this device."
 
 ### 5.4 `PlannedReminder` (computed, never stored)
 
@@ -321,8 +333,8 @@ Dropped offsets are shown with a caption in the per-subscription control.
   consistent.
 - **Priority:** the **nearest** fire times first; ties break by subscription
   name, then key (a total order).
-- If the plan is truncated (more reminders than the cap, or reminders beyond the
-  window), the replenishment notice (6.7) takes one of the 48 slots.
+- **The 48 cap includes the replenishment notice** (approved D13). When the
+  notice is needed it uses one slot, chosen by the non-displacement rule in 6.7.
 - Window, cap and margin are constants in one place, with tests.
 
 ### 6.6 Content and payload minimization
@@ -351,10 +363,18 @@ Rules:
 ### 6.7 Replenishment notice (approved decision D4)
 
 - At most **one** pending at any time (id derived from key
-  `replenish|<scopeId>`).
-- Scheduled **only when the plan is truncated**: the day after the last
-  scheduled reminder, at the reminder time. It is never scheduled when every
-  reminder in the window fits.
+  `replenish|<scopeId>`), counted within the 48 cap.
+- **Needed only when something won't be scheduled:** at least one planned
+  reminder is dropped by the cap, or the 90-day lookahead contains a reminder
+  that fires after the 60-day window. Otherwise no notice.
+- **Fire time:** `T = min(fireAt of the earliest reminder that won't be
+  scheduled, end of the window at the reminder time)`.
+- **Non-displacement rule:** every renewal reminder that fires **before `T`** is
+  always scheduled. The notice can only take the slot of a reminder at or after
+  `T`, never a more urgent one.
+  - Concretely, when the cap is reached, the 47 nearest reminders are kept and
+    the notice fires at the 48th reminder's time.
+  - If fewer than 48 reminders exist, nothing is displaced.
 - Text: "Open Billfern to keep your renewal reminders up to date." No names or
   amounts.
 - Every reconcile moves or removes it. It never repeats on its own: once
@@ -421,14 +441,34 @@ version replaces it.
 
   Anything an aborted operation scheduled before stopping is removed by step 2.
 
+- **Isolation must be restored before scheduling.** If step 2 fails (the
+  plugin throws, or a verify read still finds requests whose `scope` isn't the
+  new identity's):
+  - the controller enters **`isolationPending`**
+  - **no notification is scheduled for the new identity** while it lasts
+  - every later trigger (resume, data change, midnight timer, manual retry)
+    first retries cancellation (`cancelAll`, then cancelling each remaining
+    foreign id) and re-verifies with `pending()`
+  - only when `pending()` succeeds and shows no foreign-scope request is
+    `isolationPending` cleared and the new identity reconciled
+  - the settings status card shows "Reminders are paused while notifications
+    from the previous session are cleared."
+- **OS limits (documented):** cancellation goes through the operating system.
+  Billfern can't guarantee that every previous notification disappears
+  immediately: for example, a delivered notification may stay visible if the OS
+  call fails, or until the OS processes the removal. Billfern never schedules
+  for the new identity until verified isolation, and tapping any leftover is
+  harmless (12.3: wrong scope → Home, nothing shown).
+
 ### 8.2 Reconcile algorithm
 
 ```
 reconcile(reason):                                   # runs inside the queue; single-flight
   gen = currentGeneration; identity = active store identity
+  if isolationPending: retry cancellation + verify (8.1); if still pending: return
   if unsupported platform or !prefs.enabled or permission != granted:
       cancel every Billfern pending request; record status; return
-  zone = deviceGateway.timeZoneId() → tz Location (fallback rules, 10.4)
+  zone = resolve zone (10.1, 10.4); if unresolved: defer (no changes), record recoverable error; return
   desired = ReminderPlanner.plan(personal subscriptions, prefs, overrides, now, zone)  # ≤ 48
   pending = gateway.pending() → parse payloads
   if gen != currentGeneration: return                 # identity changed
@@ -467,9 +507,12 @@ Properties:
 - If `pending()` itself fails, the run makes **no changes** (it can't compute a
   safe diff) and reports "reminders couldn't be updated" in the status card
   until a later run succeeds.
-- If `cancelAll` fails during an identity switch, the new identity's reconcile
-  still cancels every request whose `scope` isn't its own (8.2 stale rule), so
-  old reminders can't survive a successful reconcile.
+- If `cancelAll` fails during an identity switch, the controller enters
+  `isolationPending` (8.1) and schedules nothing for the new identity until
+  cancellation is verified.
+- If the time zone can't be resolved reliably (10.4), the run is **deferred**: no
+  cancellations or schedules, a recoverable error in the status card, and a
+  retry on the next trigger.
 
 ### 8.4 Lifecycle
 
@@ -484,7 +527,7 @@ Properties:
 | Resumed | Scheduled from the next renewal on |
 | Ended or deleted | Cancelled; the override is removed by housekeeping |
 | Cloud sync pull (`applyRemote`) | Personal-data change → reconcile. Records with conflicts keep their local version until resolved |
-| Account switch (sign-in, guest → account) | Generation++ → `cancelAll` → switch store → reconcile for the new identity |
+| Account switch (sign-in, guest → account) | Generation++ → `cancelAll` (verified; otherwise `isolationPending`) → switch store → reconcile for the new identity |
 | Sign-out or session expiry | Generation++ → `cancelAll` → guest store → reconcile for the guest |
 | Account deletion | Generation++ → `cancelAll` before the file is destroyed → guest reconcile |
 | Erase this device | Generation++ → `cancelAll` → new `scopeId` → reconcile |
@@ -503,7 +546,8 @@ Properties:
 - Only the **active identity** has scheduled reminders.
 - All operations are serialized and generation-checked (8.1).
 - Previous identities' pending and delivered notifications are removed on every
-  identity change, and any survivor is removed as stale by the next reconcile.
+  identity change. If removal fails, the new identity isn't scheduled until
+  removal is verified (`isolationPending`), within the OS limits in 8.1.
 - Payloads carry the random `scopeId`, never a user id, email or credential.
 - Taps are validated against the active identity before anything is shown
   (12.3).
@@ -561,6 +605,8 @@ can delay or silence them."
 - Each subscription's reminder row shows "Blocked".
 - If the last reconcile couldn't update the schedule (8.3), the status card says
   "Reminders couldn't be updated. Billfern will try again."
+- `isolationPending` (8.1) and time-zone deferral (10.4) have their own status
+  lines.
 
 ### 9.5 Duplicates and stale notifications
 
@@ -624,15 +670,30 @@ behaviour, so results are identical everywhere and fully testable.
 
 ### 10.4 Fallbacks and database staleness
 
-- If the native id is unavailable or unknown to the database, Billfern uses the
-  device's local-time conversion (`DateTime` local constructor) for that run,
-  records a non-identifying "zone fallback" status, and retries the native id on
-  the next resume.
+Billfern **never approximates future DST transitions with the current UTC
+offset or abbreviation.** Resolution order:
+
+1. **Primary:** the native IANA id (10.1), resolved in the bundled `latest_all`
+   database, with the rules in 10.2.
+2. **Verified platform fallback:** used only when the native id is unavailable
+   or unknown to the database, or when the database disagrees with the OS (see
+   staleness below). Dart's local-time conversion uses the operating system's
+   own zone rules **for each individual date** (`DateTime(y, m, d, h, min)` in
+   local time); it doesn't project today's offset. Each result is verified by
+   converting it back to local time. Gaps and overlaps detected that way follow
+   the 10.2 rules, using the OS-reported offsets of the instants either side.
+3. **Deferral:** if neither (1) nor a verified (2) is available, affected
+   scheduling is **deferred**. The reconcile makes no changes (existing pending
+   requests stay as they are), the status card shows "Reminder times couldn't be
+   confirmed. Billfern will try again.", and the next trigger retries. This
+   recoverable error never blocks the UI.
+
 - **Database staleness:** if a government changes its DST rules after the
   bundled database was built, Billfern's calculation could differ from the OS.
-  At each reconcile, the database's current offset for the zone is compared with
-  `DateTime.now().timeZoneOffset`. On mismatch, the run uses the local-time
-  fallback and the status is recorded. Updating `timezone` follows the normal
+  At each reconcile, the database's offset for the zone at the current instant
+  **and** at each planned `fireAt` is compared with the OS's offset for the same
+  instants. On any mismatch the run uses the verified platform fallback (2) and
+  records a non-identifying status. Updating `timezone` follows the normal
   dependency-approval process.
 
 ## 11. Permissions Flow
@@ -697,7 +758,8 @@ during reconciliation. Payload contents are never logged.
 
 ### 13.1 Rules
 
-- Preferences, overrides, `scopeId` and `lastZoneId` are **identity-scoped**.
+- Preferences, overrides, `scopeId` and `lastZoneId` are **identity-scoped and
+  device-local** (never synced; approved Q2).
 - Only the active identity's reminders are scheduled; previous identities'
   notifications are removed (8.1, 8.5).
 - Sample subscriptions never schedule OS notifications (4.4).
@@ -764,8 +826,8 @@ There are no hard-coded values and no default Material switches.
    "A subscription"), and "N more scheduled". Labelled "Not scheduled" when
    blocked.
 9. **One-time note** after legacy seeding (5.3).
-10. **Footnote:** delivery limitations (9) and the time-zone limitation (10.3),
-    in `textMuted`.
+10. **Footnote:** delivery limitations (9), the time-zone limitation (10.3), and
+    "Reminder settings are saved on this device", in `textMuted`.
 
 ### 14.3 Per-subscription control
 
@@ -826,7 +888,8 @@ Each gets a widget test.
 - `android/app/build.gradle.kts`: `compileSdk = 37`,
   `isCoreLibraryDesugaringEnabled = true`, and
   `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")`.
-- `android/settings.gradle.kts`: AGP 9.1.1, only if D14 is approved.
+- `android/settings.gradle.kts`: AGP 9.1.1, only if the N2 compatibility check
+  confirms it's necessary (D14).
 - **Small icon:** a neutral monochrome bell vector drawable
   (`res/drawable/ic_stat_reminder.xml`, white on transparent; approved decision
   D8), not derived from the Billfern logo.
@@ -866,12 +929,16 @@ en_US).
 - **Planner:**
   - the defaults {1, 3}, 09:00, annual extra on and renewal day off
   - each offset, the renewal day, and the annual-extra merge with 30
-  - override modes and legacy seeding (each mapping, including the Q1 choice)
+  - override modes and legacy seeding (each mapping)
   - the cycle clamp (weekly, monthly, quarterly, yearly, custom)
   - never in the past (at the 60-second margin)
   - the window edge (day 60 included, day 61 excluded)
-  - the **48 cap with nearest-first priority** and the replenishment notice
-    (only when truncated, at most one)
+  - the **48 cap with nearest-first priority, including the replenishment
+    notice**; the notice only when something won't be scheduled; at most one;
+    **never displacing a reminder that fires before it** (cap reached → 47 + the
+    notice at the 48th reminder's time; window-only truncation → no
+    displacement)
+  - legacy `oneDayBefore` → custom {1}; no write-back to `Subscription.reminder`
   - paused and ended subscriptions
 - **Billing boundaries:** month-end anchors (31 Jan → 28/29 Feb → 31 Mar), 29
   February anchors, leap years, year boundaries. Dates come from
@@ -891,8 +958,10 @@ en_US).
   - a zone without DST
   - nonexistent times shift forward by the gap; ambiguous times take the
     earlier instant
-  - zone change → recalculation; unknown id → fallback; database/OS offset
-    mismatch → fallback
+  - zone change → recalculation; unknown id → verified platform fallback;
+    database/OS offset mismatch at a planned `fireAt` → fallback; neither
+    available → deferral (no changes, recoverable status); no code path uses
+    only the current UTC offset
 
 ### 16.2 Queue and reconciler (fake gateways, fake clock)
 
@@ -902,8 +971,9 @@ en_US).
 - Every lifecycle row in 8.4.
 - **Partial failures:** a schedule failing midway (the rest continue, the next
   reconcile completes it); `pending()` failing (no changes, status shown);
-  `cancelAll` failing during a switch (the next reconcile removes foreign-scope
-  requests).
+  `cancelAll` failing during a switch (`isolationPending`: nothing scheduled
+  for the new identity; later retries clear it only after `pending()` shows no
+  foreign scope).
 - **Identity:**
   - the generation increments before `cancelAll`
   - an in-flight reconcile for the old identity stops at its next check and
@@ -964,9 +1034,9 @@ documentation. **None starts before Phase 6A is validated and merged.**
 
 | Milestone | Content | Acceptance |
 |---|---|---|
-| **N0 — Specification and architecture** | This document; decisions | User approval of the specification and every decision in section 22 |
+| **N0 — Specification and architecture** ✅ | This document; decisions | **Specification-approved 2026-12-03**; every decision in section 22 approved |
 | **N1 — Notification domain and preferences** | Preferences, overrides, legacy seeding, identity-scoped stores, `ReminderPlanner`, `WallClock` (DST rules), `ReminderCopy`, payload codec and validation, ids and fingerprints; `timezone` promoted to direct | Pure Dart: no UI, no native code, nothing scheduled. Tests 16.1 and 16.4. Existing tests unchanged |
-| **N2 — Native notification integration** | Gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37`, desugaring, AGP (if D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
+| **N2 — Native notification integration** | Gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
 | **N3 — Scheduling and reconciliation** | Operation queue, identity generations, reconciler, failure recovery, triggers (data, resume, midnight, zone, permission), identity hooks in `LocalStoreController` and `AuthController`, cap, replenishment notice | Tests 16.2 |
 | **N4 — Notification settings UI** | Settings screen, Settings row, deliberate permission flow, denied and delivery status, preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet` | Widget, accessibility and overflow tests |
 | **N5 — Subscription integration and deep links** | Per-subscription control (replacing the legacy chip row), validated `NotificationRouter`, warm and cold launches | Deep-link and form tests; no change to `Subscription`, codec or SQL |
@@ -984,9 +1054,10 @@ documentation. **None starts before Phase 6A is validated and merged.**
 | The pending API lacks the scheduled time | Undetected stale schedules | Versioned schedule fingerprint in the payload; verify step |
 | Partial plugin failures | Missing or extra reminders | Isolated operations, verify step, retry on the next reconcile, status card |
 | Race between identity switch and scheduling | Old account's reminders scheduled | Serial queue, generation checks before each schedule, cancel-all, foreign-scope cleanup |
-| Bundled tz database older than OS rules | An hour off after a rule change | Offset cross-check with fallback; dependency updates when approved |
+| Bundled tz database older than OS rules | An hour off after a rule change | Per-instant offset cross-check; verified platform fallback; deferral if unresolved |
 | Traveller doesn't open the app | Reminder at an odd local hour | Recalculate on resume; documented |
-| Legacy `oneDayBefore` ambiguity | Over- or under-applying the new default | Q1 decided before N1; one-time note |
+| Legacy `oneDayBefore` preserved as custom {1} | Those subscriptions don't follow the new defaults until the user switches | Approved Q1; one-time note explains how to switch to Default |
+| OS cancellation failure on identity change | Old notifications briefly visible | `isolationPending` blocks new scheduling until verified; documented OS limits; harmless taps |
 | 8 GB development Mac | Simulator and emulator can't run together | Sequential validation; resource checks; CI build |
 
 ## 20. Scope Restrictions
@@ -1018,34 +1089,27 @@ Not in Phase 7 (initial implementation):
 
 ## 22. Decisions
 
-### 22.1 Approved (review of 2026-12-03)
+All decisions are approved (2026-12-03). **N0 is specification-approved.**
 
 | # | Decision | Outcome |
 |---|---|---|
-| D1 | Legacy reminder field | Local per-subscription preferences are the source of truth; explicit legacy choices are preserved where an equivalent exists; "No reminder" → Off; never silently replaced by the global default (5.3; `oneDayBefore` is Q1) |
+| D1 | Legacy reminder field | Local per-subscription preferences are the source of truth. Explicit legacy choices are preserved where an equivalent exists; "No reminder" → Off; never silently replaced by the global default (5.3) |
+| D2 | Time zones | Native IANA identifier, bundled database, explicit DST rules (10.2), verified platform fallback or deferral (10.4); never the current offset alone |
 | D3 | Android alarms | Approximate (`inexactAllowWhileIdle`); no exact-alarm permissions |
-| D4 | Replenishment notice | One quiet notice, only when the plan is truncated, never repeating (6.7) |
+| D4 | Replenishment notice | One quiet notice, only when something won't be scheduled, never repeating, never displacing an earlier reminder (6.7) |
 | D5 | Sample browsing | Real reminders stay active; sample subscriptions never schedule |
-| D6 | System settings | Small native platform channel (also used for the IANA zone id) |
+| D6 | System settings | Small native platform channel (also provides the IANA zone id) |
+| D7 | Permission | Always after a deliberate user action; no provisional authorization; never at first launch |
 | D8 | Android small icon | A neutral monochrome bell |
 | D9 | Free-trial reminders | Deferred to a separate specification |
 | D10 | Old empty specification | Kept, with a reference to this file |
 | D11 | Android validation | Debug APK build in GitHub Actions |
-| — | Product | Renewal reminders are a core free feature; defaults 1 and 3 days, 09:00, annual 30-day extra on, renewal day off, all configurable |
-| — | Time zones | Native IANA id; explicit DST rules; reconcile on zone change; documented travel limitation (replaces draft D2) |
-| — | Cap | 48 pending, nearest first (refines draft D13) |
-| — | Permission | Only after a deliberate user action, never at first launch (refines draft D7) |
-
-### 22.2 Still open (needed before N0 is fully approved)
-
-| # | Decision | Recommendation |
-|---|---|---|
-| D2 | Time-zone mechanism | Native IANA id + bundled `timezone` database + Billfern's wall-clock rules (10.2), with the fallback in 10.4. Confirm |
-| D7 | iOS provisional authorization (quiet delivery without a prompt) | Don't use it: permission is always an explicit, deliberate prompt |
-| D12 | Defaults | Now set by the review (1 and 3 days, 09:00, annual extra on, renewal day off). Confirm, together with `hideDetails` off by default |
-| D13 | Window and cap | 60-day window, 48 cap on **both** platforms (the draft's Android 100 is withdrawn). Confirm the window |
-| D14 | AGP 9.1.0 → 9.1.1 | Approve the bump in N2 (the plugin asks for at least 9.1.1) |
-| D15 | `compileSdk = 37` and Android SDK platform 37 in CI | Approve (required by the plugin; Flutter 3.47.2 defaults to 36) |
-| D16 | Bundled tz database | `latest_all` (441 KB) for full alias coverage |
-| Q1 | Legacy `oneDayBefore` (the form's default) | Either `custom {1}` (never replaces a possibly explicit choice) or Default (keeps the 1-day reminder and adds 3 days). Needs the user's choice |
-| Q2 | Write back to the synced legacy field when an override changes | Only when exactly representable (Off → `none`; a single 0, 1, 3 or 7 → the matching value), so other devices and older builds stay close. Otherwise leave it unchanged |
+| D12 | Defaults | 1 and 3 days before, 09:00 local, extra 30-day reminder for annual plans, renewal day off, "Hide names and prices" off; all configurable |
+| D13 | Window and cap | 60-day window; at most 48 pending on both platforms, including the replenishment notice |
+| D14 | AGP | Upgrade 9.1.0 → 9.1.1 in N2 only if the compatibility check confirms it's necessary |
+| D15 | `compileSdk` | Set to 37 in N2, with Android SDK platform 37 in CI after verifying availability and compatibility |
+| D16 | Time-zone database | Bundle `latest_all` |
+| Q1 | Legacy `oneDayBefore` | Preserved as `custom` {1}; the user can switch to Default explicitly |
+| Q2 | Legacy field write-back | None: `Subscription.reminder` stays unchanged; notification preferences are device-local and documented as such |
+| — | Product | Renewal reminders are a core free feature |
+| — | Isolation safety | No scheduling for a new identity until previous-identity cancellation is verified (`isolationPending`); OS cancellation limits documented (8.1) |
