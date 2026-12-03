@@ -105,11 +105,15 @@ The Analytics tab shows, in your display currency:
     including on the budget and on insight details.
   - Everything stays on the device and is separate for each account. Nothing
     from sample data is saved.
-  - **Validation status (Phase 6A):** development-only. The full automated suite
-    (530 tests) and `flutter analyze` pass in GitHub Actions. The Billfern
-    Simulator visual review has **not** happened yet: it was blocked by low free
-    disk space on the development Mac. Insights are computed locally by rules, not
-    AI, and send nothing to any server.
+  - **Validation status (Phase 6A):** development-ready, not production-ready.
+    The full automated suite (534 tests) and `flutter analyze` pass in GitHub
+    Actions, and the app builds and runs on the iOS Simulator. Only a partial
+    visual review has been done. Before release, these remain outstanding: the
+    complete manual Smart Insights review, manual savings scenario checks,
+    budget editor validation, dismissal and restoration, sample mode, manual
+    accessibility and responsive-layout checks, real exchange rates, and the
+    Phase 5 hosted backend and device validation. Insights are computed
+    locally by rules, not AI, and send nothing to any server.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.

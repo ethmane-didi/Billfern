@@ -64,8 +64,9 @@ approved are in scope; each later milestone needs its own approval.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | 🚧 In progress: A0 to A5 done (domain, engine, local state, providers, calculators, Insights screens, dashboard preview); A6 hardening: audit fixes in and CI green (530 tests, run 46862110145); Billfern Simulator review blocked by low disk space, still pending |
-| Later | AI insights (6B), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 📝 N0 specification-approved; implementation (N1 onwards) not started and needs approval |
+| Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
 recent rows open subscription details. The insight preview opens the top insight's
@@ -491,10 +492,12 @@ source, and no local operation waits for the network.
 Milestones A0 to A5 are implemented: the domain, the engine, local state,
 providers, the calculators, the Insights screens and the dashboard preview.
 A6 (hardening): the audit fixes below are in and the full suite passes in CI
-(530 tests, 0 skipped; run 46862110145 on `62b80b9`). The Billfern Simulator
-review has not happened: it was blocked by free disk space (2.0 GiB, then
-840 MiB, against the 15 GiB minimum). Do not describe 6A as visually
-validated until it has been done.
+(534 tests, 0 skipped; run 47087831857 on `3dee53c`). Phase 6A is
+**development-ready, not production-ready**. The full manual review was
+deferred until before release under an explicitly approved development-only
+exception; the outstanding release requirements are listed in section 31 of the
+Phase 6 specification. Do not describe 6A as manually validated until that
+review has been done.
 
 - **Hardening (A6):**
   - **Converted percentages are estimates.** `InsightCopy.estimatedPercent`
@@ -694,6 +697,9 @@ validated until it has been done.
   - `insight_preview_card_test.dart`: the dashboard preview (key figure,
     navigation and back, quiet line, empty dashboard, sample tag, mock-rate
     note, dismiss and restore, semantics, small screens)
+  - `scenario_selection_test.dart` (A6): per-row scenario selections (Spotify
+    alone, Netflix alone, option changes, scrolling, converted display
+    currency)
   - `insight_hardening_test.dart` (A6): tile key figure and semantics,
     related-subscription logos, budget save and dismissal storage failures
     (a failing `InsightStateRepository`); converted-percentage estimates in

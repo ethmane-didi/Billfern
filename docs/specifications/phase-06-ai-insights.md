@@ -1102,12 +1102,15 @@ For each part, report:
 | Consent copy legal wording and GDPR assessment | Before public release |
 | Whether budgets and review state sync in a later phase | Not needed for Phase 6 |
 
-## 31. Phase 6A Status (A6, 2026-12-02)
+## 31. Phase 6A Status (A6, updated 2026-12-03)
 
 Added after A6; the requirements above are unchanged.
 
-- **Milestones:** A0 to A5 are complete. For A6, the audit fixes are complete
-  and CI-validated; the Billfern Simulator review is outstanding.
+**Phase 6A is development-ready, not production-ready.**
+
+- **Milestones:** A0 to A5 are complete. For A6, the audit fixes and
+  regression tests are complete and CI-validated. The full manual review is
+  deferred until before release (see the merge gate below).
 - **Confirmed defects fixed in A6:**
   1. Percentages derived from converted amounts (spending growth, share of
      monthly spending, budget used) were shown without "≈". They are now
@@ -1123,16 +1126,63 @@ Added after A6; the requirements above are unchanged.
   An earlier run (46861536108 on `cf9b0cc`) failed two new A6 tests because
   of a test fixture: an unanchored renewal outranked the overlap they
   expected. The fixture was fixed; no assertion was weakened.
-- **Visual validation:** not performed. The development Mac had 2.0 GiB, then
-  840 MiB, of free disk space (15 GiB required), with warning-level memory
-  pressure and about 17 GB of swap.
+- **Latest automated validation:** Flutter CI run 47087831857 on `3dee53c`:
+  format unchanged, `flutter analyze` clean, **534 tests passed**, 0 failed, 0
+  skipped.
+- **iOS build:** after a Mac restart freed disk space, a debug build on the
+  Billfern Simulator succeeded (Xcode build 46 s, existing artifacts reused,
+  `flutter run -d "Billfern Simulator" --dart-define-from-file=config/supabase.json`).
+  The session was later stopped by the resource watchdog at critical memory
+  pressure.
+- **Partial visual validation (2026-12-02), with the developer's own account
+  data (Netflix and Spotify):**
+  - Reviewed: the dashboard (hero with "≈" and the mock-rate note; the insight
+    card's quiet "No insights right now" line, which is correct because the two
+    services don't overlap and neither renews within 14 days), the Insights
+    overview (savings card, "Nothing needs your attention right now", category
+    concentration, budget prompt), and the scenario sheet (hypothetical
+    disclaimer, "≈" figures, mock-rate note, annualized savings separate from
+    avoidable payments).
+  - Taps were sent through the Flutter debug connection, because macOS
+    Accessibility permission wasn't available. They proved unreliable, and the
+    session was stopped before a stray tap could reach account controls.
+- **Scenario selection observation:** during that session, choosing Cancel on
+  Spotify appeared to show Netflix's savings.
+  - Source inspection found no path for that: each row's choices are built from
+    that row's own subscription id, `PressableScale` invokes the current
+    callback, and the calculator works by id.
+  - Regression tests (`test/features/insights/scenario_selection_test.dart`)
+    confirm that Spotify alone and Netflix alone compute only their own savings
+    (USD, and EUR display as observed), and that selections stay with their
+    subscription across option changes and scrolling.
+  - No defect was found. The observation is attributed to an unreliable
+    synthetic tap, but it **hasn't been re-checked manually**; it stays on the
+    manual checklist.
 - **Known limitations:** exchange rates are mock; growth has no exchange-rate
   attribution; the dashboard shows only the top insight; insight state is
   local only (no sync); no usage data.
-- **Remaining blockers:** before a development merge, the Billfern Simulator
-  review. Before any release, the Phase 5 hosted and device validation (README
-  "Validation status") and real exchange rates. Phase 6B stays blocked by
-  section 3.2.
+- **Merge gate (approved development-only exception, 2026-12-03):** the user
+  explicitly approved merging Phase 6A into `main` for continued development
+  **before** the manual review, because of recurring hardware limits on the
+  development Mac. This exception covers development only. It doesn't make
+  Phase 6A production-ready, and it doesn't remove any requirement below.
+- **Outstanding release requirements (all must be completed before any
+  release):**
+  1. Complete manual Smart Insights visual review (dashboard preview, Analytics
+     recommendations, overview, detail screens with related-subscription
+     logos).
+  2. Manual savings scenario interaction checks (cancel and pause, per-row
+     selection, including re-checking the Spotify/Netflix observation).
+  3. Budget editor validation (create, edit, remove, currency, validation
+     messages).
+  4. Dismissal and restoration.
+  5. Sample-mode validation.
+  6. Manual accessibility and responsive-layout checks (screen reader, large
+     text, small screens).
+  7. Real exchange rates (mock rates are development only).
+  8. Phase 5 hosted backend and device validation (README "Validation
+     status").
+- Phase 6B stays blocked by section 3.2.
 
 ## Appendix A — OpenAI Verification Record
 
