@@ -330,6 +330,10 @@ void main() {
       await enterField(tester, 'Notes', 'Family plan');
       await tapVisible(tester, find.text('Save changes'));
       expect(ui.records.containsKey(uid(3)), isFalse);
+      // Let the save's snackbar expire: it would cover the next form's
+      // button.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       ui.container
           .read(appRouterProvider)
@@ -342,8 +346,6 @@ void main() {
       await ui.tapInSheet('Off');
       await ui.tapInSheet('Done');
       expect(find.bySemanticsLabel('Reminders, Off'), findsOneWidget);
-      // Scroll down the form the way the first save did.
-      await enterField(tester, 'Notes', 'Family plan, shared');
       await tapVisible(tester, find.text('Save changes'));
       expect(ui.records[uid(3)], ReminderOverride.off(uid(3)));
     });

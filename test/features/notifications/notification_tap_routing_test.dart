@@ -238,24 +238,62 @@ void main() {
 
   testWidgets('a tap during an identity change is checked against the new '
       'identity', (tester) async {
-    final ui = await _pump(tester);
-    final payload = _payload(ui.activeScope);
-    final container = ui.container;
-    final scheduling = container.read(reminderSchedulingProvider.notifier);
-    // The switch replaces the identity's settings (a new, unscoped session).
-    // The container is captured first: the switch runs while the tester
-    // is pumping.
-    final change = scheduling.changeIdentity(
-      () async => container.invalidate(notificationSettingsProvider),
+    final identity = _Identity(scope);
+    final os = FakeNotificationGateway(now: () => fixedNow);
+    await pumpBillfern(
+      tester,
+      seed: [rsub(1, name: 'Netflix', anchor: DateTime(2026, 12, 10))],
+      overrides: [
+        notificationGatewayProvider.overrideWithValue(os),
+        notificationSettingsProvider.overrideWith(
+          () => _SwitchableSettings(identity),
+        ),
+      ],
     );
-    ui.os.tap(31, payload);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BillfernApp)),
+    );
+    final scheduling = container.read(reminderSchedulingProvider.notifier);
+    // The switch gives the app another identity (another scope). The tap
+    // arrives while it is queued, so it must be checked afterwards.
+    final change = scheduling.changeIdentity(() async {
+      identity.scope = otherScope;
+      container.invalidate(notificationSettingsProvider);
+    });
+    os.tap(31, _payload(scope));
     await tester.pumpAndSettle();
     await change;
     await tester.pumpAndSettle();
     expect(find.byType(SubscriptionDetailsScreen), findsNothing);
-    expect(ui.path, '/');
+    expect(
+      container
+          .read(appRouterProvider)
+          .routerDelegate
+          .currentConfiguration
+          .uri
+          .path,
+      '/',
+    );
     expect(find.text(NotificationTapResolver.otherAccount), findsOneWidget);
   });
+}
+
+/// The active identity's scope, changed by a simulated identity switch.
+class _Identity {
+  _Identity(this.scope);
+
+  String scope;
+}
+
+/// Session settings whose scope follows [identity].
+class _SwitchableSettings extends NotificationSettingsController {
+  _SwitchableSettings(this.identity);
+
+  final _Identity identity;
+
+  @override
+  NotificationPreferences build() =>
+      super.build().copyWith(scopeId: identity.scope);
 }
 
 /// Session settings that already carry [scope] (a restored identity).
