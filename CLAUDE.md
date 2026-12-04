@@ -43,14 +43,18 @@ premium plans.
 
 Phase 7: **Renewal Notifications** on `feat/renewal-notifications` (from `main`
 at `d6ed413`, after the Phase 6A merge), following
-`docs/specifications/phase-07-renewal-notifications.md` (revision 4). Only the
+`docs/specifications/phase-07-renewal-notifications.md` (revision 5). Only the
 milestones the user has approved are in scope; each later milestone needs its
-own approval. N1 (pure domain, preferences and planner) is implemented; N2
-(native integration) has not started.
+own approval. N1 (pure domain, preferences and planner) is implemented. N2
+(native integration) is implementation-complete, with native runtime
+validation (delivery, taps, simulator zone id) outstanding. N3 has not
+started.
 
-- **N1 is pure Dart:** no native code, no notification plugin calls, no
-  permission requests, nothing scheduled, no UI, no dependency changes
-  (`timezone` is promoted in N2).
+- **Nothing schedules, initializes the plugin at start-up, or requests
+  permission yet.** The N2 adapter exists but isn't connected; scheduling and
+  reconciliation are N3, the settings UI N4, deep links N5.
+- Never request notification permission automatically (only after a
+  deliberate user action, from N4).
 - Renewal dates come only from `Subscription.billingDatesBetween`. Never add a
   second renewal engine.
 - **Do not integrate** OpenAI or any AI service (Phase 6B), RevenueCat,
@@ -71,7 +75,7 @@ own approval. N1 (pure domain, preferences and planner) is implemented; N2
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
-| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 onwards needs approval |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 onwards needs approval |
 | Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -95,7 +99,7 @@ weights and chart styling, using Billfern's tokens and brand.
 | Formatting | `intl` |
 | Local storage | `sembast` (pure-Dart document DB: subscriptions) and `shared_preferences` (small settings), plus `path_provider` |
 | Backend | `supabase_flutter` (auth, RPC, Edge Functions), `flutter_secure_storage` (session in Keychain / Keystore), `http` (request-timeout client), `connectivity_plus` (reconnect signal) |
-| Future work | `flutter_local_notifications` (installed, not wired yet) |
+| Notifications | `flutter_local_notifications` 23.0.4 (adapter only, not connected yet) and `timezone` 0.11.2 (direct; bundled `latest_all` IANA database) |
 
 Identifiers: Dart package `billfern` (`package:billfern/…` imports), bundle ID / application ID
 `com.billfern.app` (iOS, Android, macOS, Linux), display name **Billfern**. Android's
@@ -721,8 +725,9 @@ review has been done.
 
 ### Renewal notifications (Phase 7, `features/notifications/`)
 
-N1 only: the pure domain. Nothing here schedules a notification, requests a
-permission or calls native code yet.
+N1 (pure domain) and N2 (native adapter). Nothing schedules a notification,
+initializes the plugin at start-up or requests permission yet: the adapter is
+only reachable through providers that nothing reads until N3.
 
 - **Preferences** (`domain/notification_preferences.dart`):
   `NotificationPreferences` per identity, device-local and never synced.
@@ -768,16 +773,73 @@ permission or calls native code yet.
   `ZoneRules` interface; `WallClock.resolve` applies section 10.2 (ambiguous →
   earlier, nonexistent → shifted forward by the gap). Tests use rule fixtures
   in `test/features/notifications/notification_fixtures.dart`, never
-  production code. The IANA adapter comes in N2.
+  production code.
 - **Storage** (`data/notification_preferences_repository.dart`): stores
   `notification_preferences` and `notification_overrides` in the identity's
   own file (`LocalStore.notificationSettings`); corrupt records are skipped and
   left in place. `InMemoryNotificationPreferencesRepository` for sample
   sessions and tests.
-- **Interfaces only:** `NotificationGateway` and `DeviceGateway` (`data/`),
-  `TimeZoneResolver`. Implementations arrive in N2 and N3.
+- **Time zones (N2)** (`data/time_zone_database.dart`,
+  `data/device_time_zone_resolver.dart`):
+  - `BundledTimeZones` loads `timezone`'s `latest_all` once (IANA 2026e), so
+    legacy aliases (`Asia/Calcutta`, `US/Eastern`, `Europe/Kiev`) resolve;
+    `UTC`/`GMT`/`Z` map to UTC. `DatabaseZoneRules` wraps a `Location`.
+  - `PlatformZoneRules` asks the OS for **each instant**
+    (`systemLocalOffset` = `toLocal().timeZoneOffset`), never today's offset
+    projected forward.
+  - `DeviceTimeZoneResolver`: native id in the database, accepted only if it
+    agrees with the OS now → else verified platform rules (plausible offsets,
+    with a `ZoneFallbackReason`: `idUnavailable`, `idUnknown`,
+    `databaseMismatch`) → else `ZoneDeferred` (never throws).
+    `agreesWithPlatform` is the per-`fireAt` staleness check N3 runs.
+  - `platformOffsetsProvider` is `null` by default (tests, desktop: no
+    platform fallback); `main` sets it on iOS and Android.
+- **Native channel** `com.billfern.app/device` (`MethodChannelDeviceGateway`;
+  `MainActivity.kt`, `DeviceChannel` in `AppDelegate.swift`): `timeZoneId`
+  (iOS resets the cached system zone first) and `openNotificationSettings`
+  (iOS 16+ notification settings, else app settings; Android 8+ app
+  notification settings, else app details). No arguments; native rejects
+  any. Malformed ids and every failure give `null`/`false`.
+- **Plugin adapter** (`data/plugin_notification_gateway.dart`):
+  - `initialize` is memoized (concurrent callers share it; a failure is
+    retried), sets every Darwin `request*Permission` flag to false, and
+    creates the Android channel `renewal_reminders` (no badge).
+  - Schedules the absolute `fireAt` as a **UTC** `TZDateTime` (zone name
+    `UTC`), so the native side never re-applies its own DST rules;
+    `AndroidScheduleMode.inexactAllowWhileIdle`; small icon
+    `ic_stat_reminder`; category reminder; `NotificationVisibility.private`
+    (the plugin has no `publicVersion`, so Android shows its own redacted
+    lock-screen text); iOS thread `renewals`, no badge.
+  - Re-checks the lead time with the injected clock, validates the id and
+    round-trips the payload before calling the plugin.
+  - Permission: neither platform tells "never asked" from "refused", so a
+    disabled state is `notDetermined` until a request in this session is
+    refused (N4 may persist this). iOS asks for alerts and sounds only.
+  - `taps` (broadcast; selected notifications only, never actions or
+    dismissals) and `takeLaunchTap` (once) decode payloads strictly into
+    `NotificationTap`; malformed payloads arrive as `isMalformed`.
+  - Every failure is a `NotificationGatewayException(operation, failure)`
+    with no platform message, text or payload.
+  - `NoopNotificationGateway` is the provider default (tests, desktop);
+    `platformNotificationOverrides()` swaps in the plugin on iOS and Android.
+- **Native configuration:** Android `compileSdk = 37`, core library
+  desugaring (`desugar_jdk_libs` 2.1.4), `RECEIVE_BOOT_COMPLETED`, the
+  scheduled and boot receivers, a monochrome bell
+  (`res/drawable/ic_stat_reminder.xml`, kept by `res/raw/keep.xml`); AGP stays
+  9.1.0 (the CI build passes without 9.1.1); min and target SDK unchanged. No
+  exact-alarm or full-screen permissions. iOS sets the
+  `UNUserNotificationCenter` delegate in `didFinishLaunchingWithOptions` and
+  registers the channel in `didInitializeImplicitFlutterEngine`; no
+  `setPluginRegistrantCallback` (no background actions), no push entitlement.
 - **Tests** (`test/features/notifications/`): planner, wall clock, payload,
-  identity, copy, preferences and overrides, and persistence (114 tests).
+  identity, copy, preferences and overrides, and persistence (114, N1); the
+  real time-zone database, the resolver, the device channel, the plugin
+  adapter over a mocked `dexterous.com/flutter/local_notifications` channel
+  (Android and iOS argument mapping), and providers (79, N2).
+- **CI:** `.github/workflows/android-build.yml` installs Android platform 37
+  (published as `platforms;android-37.0`; there is no `android-37` package),
+  builds the debug APK (no secrets, no uploads) and checks the merged
+  manifest and the packaged icon. A build is not proof of delivery.
 
 ### Multi-currency
 

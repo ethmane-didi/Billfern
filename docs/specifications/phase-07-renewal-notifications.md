@@ -2,10 +2,15 @@
 
 ## 1. Starting Point and Approval Gates
 
-**Status: N1 implemented (2026-12-04) on `feat/renewal-notifications`.** N0
-was specification-approved on 2026-12-03 and every decision in section 22 is
-approved. N1 (the pure domain, preferences and planner) is in place; N2 onwards
-has not started and each milestone needs its own approval. Phase 6A was merged
+**Status: N2 implementation-complete (2026-12-04) on
+`feat/renewal-notifications`, with native runtime validation outstanding.**
+N0 was specification-approved on 2026-12-03 and every decision in section 22
+is approved. N1 (the pure domain, preferences and planner) and N2 (the native
+adapter, time zones and platform configuration) are in place. The N2 spike
+(one notification shown and tapped in the simulator, zone id read on a
+device) has **not** been performed; it stays outstanding until a safe
+platform-testing environment is available. N3 onwards has not started and
+each milestone needs its own approval. Phase 6A was merged
 into `main` (`d6ed413`) before N1 began.
 
 Billfern is an offline-first Flutter subscription tracker. Phase 6A (Local Smart
@@ -39,6 +44,7 @@ the installed Flutter SDK (3.47.2).
 | 1 | 2026-12-02 | Initial specification (N0 draft) |
 | 3 | 2026-12-03 | Final approval: D2, D7, D12–D16, Q1 and Q2 approved; isolation must be restored before a new identity is scheduled; time-zone deferral instead of approximation; replenishment notice can't displace earlier reminders; preferences documented as device-local; N0 specification-approved |
 | 4 | 2026-12-04 | N1 refinements (approved): `timezone` promotion and the IANA integration move to N2 (N1 defines a `ZoneRules`/`TimeZoneResolver` interface tested with fixtures); Default is an explicit stored record, so "no record" means only "legacy choice not imported yet"; the replenishment payload uses the sentinel `sub` `"-"` with offset 0 and opens notification settings |
+| 5 | 2026-12-04 | N2 implementation notes: the plugin exposes no Android `publicVersion`, so full-detail notifications use `NotificationVisibility.private` with the system's redacted lock-screen text (13.2); reminders are handed to the plugin as UTC instants (15.4); permission "not determined" vs "denied" is tracked per session (15.4); AGP stays 9.1.0 because the CI APK build passes (D14) |
 | 2 | 2026-12-03 | Review refinements: approved decisions recorded; native IANA time zone; explicit DST rules; 48-notification cap on both platforms; payload schedule fingerprint; partial-failure recovery; serialized operations and identity generations; strict payload validation; legacy reminder mapping; new defaults; renewal reminders confirmed as a free feature; verified platform requirements |
 
 ## 2. Product Objective and Scope
@@ -814,9 +820,11 @@ during reconciliation. Payload contents are never logged.
 - **On:** title and body never include the service name, price or date, on any
   platform. The preview and upcoming list reflect it.
 - **Android:** full-detail notifications always use
-  `NotificationVisibility.private` with a redacted `publicVersion` ("A
-  subscription renews soon"), so the lock screen is redacted even with
-  `hideDetails` off on secure lock screens. With `hideDetails` on, all text is
+  `NotificationVisibility.private`, so the lock screen is redacted even with
+  `hideDetails` off on secure lock screens. **Revision 5:**
+  `flutter_local_notifications` 23.0.4 has no `publicVersion` option, so the
+  system's own redacted text ("Contents hidden" or similar) is shown instead
+  of a custom "A subscription renews soon". With `hideDetails` on, all text is
   generic.
 - **iOS:** there's no per-app lock-screen-only redaction. `hideDetails` changes
   the text everywhere, and the system "Show Previews" setting also applies. The
@@ -911,7 +919,7 @@ Each gets a widget test.
 - Overflow sweep on iPhone SE, 13 mini, 16 and 16 Pro Max at 1.0× and 1.35×
   text.
 
-## 15. Native Configuration (N2, planned only)
+## 15. Native Configuration (N2, implemented)
 
 ### 15.1 Android
 
@@ -954,6 +962,29 @@ Each gets a widget test.
 - The existing Flutter CI suite and `MIN_TESTS` are raised with the new tests.
 
 Platform folders change only in N2 and N5, as listed here.
+
+### 15.4 N2 implementation notes (revision 5)
+
+- **AGP:** stays 9.1.0. The CI debug APK build (compileSdk 37, desugaring)
+  passes, so the 9.1.1 upgrade isn't necessary (D14).
+- **Scheduling instant:** `fireAt` (computed with the rules in 10.2) is
+  passed to `zonedSchedule` as a `TZDateTime` in the `UTC` location. iOS
+  (`NSTimeZone`) and Android (`ZoneId`) then fire at that exact instant and
+  never re-apply their own zone database to Billfern's times. A zone change
+  is handled by recalculating (10.3).
+- **Permission state:** neither platform's plugin API tells "never asked"
+  from "refused". The gateway reports a disabled state as `notDetermined`
+  until a request in the current session is refused, then `denied`. A
+  request after an earlier refusal returns immediately without a prompt.
+  N4 may persist the "asked before" flag.
+- **Opening settings:** through the approved native channel (D6), not the
+  plugin's `openAppNotificationSettings`.
+- **iOS:** no `setPluginRegistrantCallback`; it is only needed for background
+  notification actions, which Phase 7 doesn't use.
+- **Fake gateway:** deferred to N3, where the queue and reconciler tests
+  use it; N2's adapter tests drive the real plugin over a mocked channel.
+- **Not yet performed:** the simulator spike (18, N2 acceptance), any
+  delivery or tap test, and reading the zone id on a device.
 
 ## 16. Testing Strategy
 
@@ -1073,7 +1104,7 @@ documentation. **None starts before Phase 6A is validated and merged.**
 |---|---|---|
 | **N0 — Specification and architecture** ✅ | This document; decisions | **Specification-approved 2026-12-03**; every decision in section 22 approved |
 | **N1 — Notification domain and preferences** ✅ | Preferences, overrides (explicit Default), legacy import, identity-scoped stores, `ReminderPlanner`, `WallClock` (DST rules) over the `ZoneRules` interface, `ReminderCopy`, payload codec and validation, ids and fingerprints, gateway and resolver interfaces | Pure Dart: no UI, no native code, no dependency change, nothing scheduled. Tests 16.1 (time zones with fixtures) and 16.4. Existing tests unchanged |
-| **N2 — Native notification integration** | `timezone` promoted to direct with the bundled `latest_all` database and its `ZoneRules` adapter (moved from N1, revision 4), the verified platform fallback, IANA validation on the simulator; gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
+| **N2 — Native notification integration** 🟡 implementation-complete; runtime validation outstanding | `timezone` promoted to direct with the bundled `latest_all` database and its `ZoneRules` adapter (moved from N1, revision 4), the verified platform fallback, IANA validation on the simulator; gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
 | **N3 — Scheduling and reconciliation** | Operation queue, identity generations, reconciler, failure recovery, triggers (data, resume, midnight, zone, permission), identity hooks in `LocalStoreController` and `AuthController`, cap, replenishment notice | Tests 16.2 |
 | **N4 — Notification settings UI** | Settings screen, Settings row, deliberate permission flow, denied and delivery status, preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet` | Widget, accessibility and overflow tests |
 | **N5 — Subscription integration and deep links** | Per-subscription control (replacing the legacy chip row), validated `NotificationRouter`, warm and cold launches | Deep-link and form tests; no change to `Subscription`, codec or SQL |
