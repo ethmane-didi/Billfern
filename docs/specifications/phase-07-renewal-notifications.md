@@ -2,9 +2,11 @@
 
 ## 1. Starting Point and Approval Gates
 
-**Status: N0 specification-approved (2026-12-03).** Every decision in section
-22 is approved. Implementation (N1 onwards) has **not** started and needs its
-own approval.
+**Status: N1 implemented (2026-12-04) on `feat/renewal-notifications`.** N0
+was specification-approved on 2026-12-03 and every decision in section 22 is
+approved. N1 (the pure domain, preferences and planner) is in place; N2 onwards
+has not started and each milestone needs its own approval. Phase 6A was merged
+into `main` (`d6ed413`) before N1 began.
 
 Billfern is an offline-first Flutter subscription tracker. Phase 6A (Local Smart
 Insights) is implemented on `feat/ai-insights` and CI-validated (530 tests, run
@@ -36,6 +38,7 @@ the installed Flutter SDK (3.47.2).
 |---|---|---|
 | 1 | 2026-12-02 | Initial specification (N0 draft) |
 | 3 | 2026-12-03 | Final approval: D2, D7, D12–D16, Q1 and Q2 approved; isolation must be restored before a new identity is scheduled; time-zone deferral instead of approximation; replenishment notice can't displace earlier reminders; preferences documented as device-local; N0 specification-approved |
+| 4 | 2026-12-04 | N1 refinements (approved): `timezone` promotion and the IANA integration move to N2 (N1 defines a `ZoneRules`/`TimeZoneResolver` interface tested with fixtures); Default is an explicit stored record, so "no record" means only "legacy choice not imported yet"; the replenishment payload uses the sentinel `sub` `"-"` with offset 0 and opens notification settings |
 | 2 | 2026-12-03 | Review refinements: approved decisions recorded; native IANA time zone; explicit DST rules; 48-notification cap on both platforms; payload schedule fingerprint; partial-failure recovery; serialized operations and identity generations; strict payload validation; legacy reminder mapping; new defaults; renewal reminders confirmed as a free feature; verified platform requirements |
 
 ## 2. Product Objective and Scope
@@ -106,10 +109,14 @@ renewal reminders. Reminders:
 
 | Package | Version | Use |
 |---|---|---|
-| `timezone` | 0.11.2 (latest; already resolved **transitively**) | Promote to a **direct** dependency. Bundled IANA database: **`latest_all` (441 KB), approved (D16)**, rather than `latest` (258 KB) or `latest_10y` (67 KB), so legacy aliases reported by devices (for example `Asia/Calcutta`) always resolve |
+| `timezone` | 0.11.2 (latest; already resolved **transitively**) | Promote to a **direct** dependency **in N2** (refinement, revision 4). Bundled IANA database: **`latest_all` (441 KB), approved (D16)**, rather than `latest` (258 KB) or `latest_10y` (67 KB), so legacy aliases reported by devices (for example `Asia/Calcutta`) always resolve |
 | `flutter_timezone` | 5.1.1 | **Not used.** The device's IANA identifier comes from Billfern's own approved native channel (section 10.1), which avoids a new dependency |
 
 ### 3.3 Dependency and build changes (N2, after approval)
+
+All of these belong to N2. N1 changes no dependency: `pubspec.yaml` and
+`pubspec.lock` stay unchanged, and N1's time-zone logic runs against the
+`ZoneRules` interface (section 10.5).
 
 | Change | Type | Status |
 |---|---|---|
@@ -167,7 +174,10 @@ lib/features/notifications/
 │   ├── reminder_planner.dart          # subscriptions + prefs + clock + location → desired reminders
 │   ├── planned_reminder.dart          # key, id, fire instant, content, payload, fingerprint
 │   ├── reminder_payload.dart          # versioned, strictly validated JSON payload codec
-│   ├── wall_clock.dart                # local date + time in an IANA zone → UTC instant (DST rules)
+│   ├── reminder_rules.dart            # effective offsets, annual extra, cycle clamp
+│   ├── reminder_identity.dart         # notification ids (collision-free) and fingerprints
+│   ├── time_zone.dart                 # ZoneRules, ZoneResolution, TimeZoneResolver (interfaces; IANA in N2)
+│   ├── wall_clock.dart                # local date + time in a zone → UTC instant (DST rules)
 │   └── reminder_copy.dart             # all notification wording
 ├── data/
 │   ├── notification_preferences_repository.dart  # sembast stores in the identity file
@@ -227,11 +237,18 @@ All defaults (approved decision D12) can be changed by the user.
 
 ### 5.2 `ReminderOverride` (store `notification_overrides`, keyed by subscription id)
 
-| Mode | Meaning |
+| State | Meaning |
 |---|---|
-| `inherit` | Use the global preferences (no record stored) |
+| No record | The legacy choice hasn't been imported yet (5.3); it is interpreted from the legacy field until then |
+| `inherit` (**Default**) | An explicit stored record: use the global preferences |
 | `off` | No reminders for this subscription |
 | `custom` | Its own `offsetsDays` and `renewalDay`. Time, annual extra and privacy stay global |
+
+**Refinement (revision 4, approved):** Default is persisted as an explicit
+`inherit` record. Otherwise choosing Default would delete the record and the
+next import would bring the legacy choice back. Once any record exists, the
+legacy synced field never overrides it; switching from Custom or Off to
+Default persists across restarts and reconciliation. Import is idempotent.
 
 Each record also stores `origin` (`user` or `legacy`). Housekeeping removes
 overrides for subscriptions that no longer exist or have ended, checked against
@@ -364,6 +381,8 @@ Rules:
 
 - At most **one** pending at any time (id derived from key
   `replenish|<scopeId>`), counted within the 48 cap.
+- Payload (revision 4): kind `replenish`, `sub` is the sentinel `"-"`,
+  `offset` is 0 and `date` is its local fire date (12.1).
 - **Needed only when something won't be scheduled:** at least one planned
   reminder is dropped by the cap, or the 90-day lookahead contains a reminder
   that fires after the 60-day window. Otherwise no notice.
@@ -696,6 +715,16 @@ offset or abbreviation.** Resolution order:
   records a non-identifying status. Updating `timezone` follows the normal
   dependency-approval process.
 
+### 10.5 N1 interface (revision 4)
+
+N1 defines `ZoneRules` (zone id plus the UTC offset at an instant),
+`ZoneResolution` (`ZoneResolved` with its source, or `ZoneDeferred`) and
+`TimeZoneResolver`. `WallClock` and the planner depend only on `ZoneRules`.
+N1's tests use hand-written rule **fixtures** (Oslo, New York, Lord Howe,
+Tokyo, UTC) that live in the test folder and are never used by production
+code. The real IANA database adapter and platform validation are mandatory in
+N2.
+
 ## 11. Permissions Flow
 
 1. The user taps **"Turn on reminders"** in Settings, or turns on reminders for
@@ -722,6 +751,11 @@ offset or abbreviation.** Resolution order:
 It holds no name, price, currency, email, user id or token. The subscription id
 stays on the device.
 
+**Replenishment notice (revision 4, approved):** `kind` is `replenish`, `sub`
+is the sentinel `"-"`, `offset` is 0 and `date` is the notice's local fire
+date. The sentinel is never interpreted as a subscription id: it is valid only
+for `replenish`, and rejected for `renewal` and `annualExtra`.
+
 ### 12.2 Strict validation (taps and reconciliation)
 
 A payload is accepted only if **all** hold:
@@ -732,6 +766,9 @@ A payload is accepted only if **all** hold:
   or legacy `sub_…`) and is at most 64 characters
 - `kind` ∈ {`renewal`, `annualExtra`, `replenish`}; `date` is a valid
   `yyyy-mm-dd`; `offset` ∈ {0, 1, 3, 7, 14, 30}; `fp` is 16 lowercase hex
+- per kind: `renewal` needs a subscription id and any listed offset;
+  `annualExtra` needs a subscription id and offset 30; `replenish` needs
+  `sub == "-"` and offset 0
 
 Anything else is **malformed**: ignored for navigation and cancelled as stale
 during reconciliation. Payload contents are never logged.
@@ -749,7 +786,7 @@ during reconciliation. Payload contents are never logged.
 | Onboarding incomplete | Finish onboarding; the payload is discarded |
 | Malformed payload | Open Home; nothing else |
 | `scope` ≠ active identity's `scopeId` (stale or other account) | Open Home with "This reminder was for a different account." Nothing about that identity is shown or looked up |
-| `kind == replenish` | Open Home (the launch itself reconciles) |
+| `kind == replenish` | Open notification settings (`/settings/notifications`); the launch itself reconciles. The sentinel `sub` is never looked up |
 | Sample mode active | Open Subscriptions with a banner: "This reminder is for your own subscriptions. Exit sample data to see it." Sample data is never searched |
 | `sub` exists in the active personal repository | `AppRoutes.subscriptionDetails(id)` (Subscriptions branch, so back returns to the list). Paused or ended subscriptions show their status |
 | `sub` not found | Open Subscriptions with "This subscription is no longer in your list." |
@@ -920,7 +957,7 @@ Platform folders change only in N2 and N5, as listed here.
 
 ## 16. Testing Strategy
 
-All **530** existing tests are preserved. New tests use the existing helpers
+All **534** existing tests are preserved. New tests use the existing helpers
 (`appTestOverrides`, `pumpBillfern`, the fixed clock on Tue 24 Nov 2026 09:00,
 en_US).
 
@@ -1035,8 +1072,8 @@ documentation. **None starts before Phase 6A is validated and merged.**
 | Milestone | Content | Acceptance |
 |---|---|---|
 | **N0 — Specification and architecture** ✅ | This document; decisions | **Specification-approved 2026-12-03**; every decision in section 22 approved |
-| **N1 — Notification domain and preferences** | Preferences, overrides, legacy seeding, identity-scoped stores, `ReminderPlanner`, `WallClock` (DST rules), `ReminderCopy`, payload codec and validation, ids and fingerprints; `timezone` promoted to direct | Pure Dart: no UI, no native code, nothing scheduled. Tests 16.1 and 16.4. Existing tests unchanged |
-| **N2 — Native notification integration** | Gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
+| **N1 — Notification domain and preferences** ✅ | Preferences, overrides (explicit Default), legacy import, identity-scoped stores, `ReminderPlanner`, `WallClock` (DST rules) over the `ZoneRules` interface, `ReminderCopy`, payload codec and validation, ids and fingerprints, gateway and resolver interfaces | Pure Dart: no UI, no native code, no dependency change, nothing scheduled. Tests 16.1 (time zones with fixtures) and 16.4. Existing tests unchanged |
+| **N2 — Native notification integration** | `timezone` promoted to direct with the bundled `latest_all` database and its `ZoneRules` adapter (moved from N1, revision 4), the verified platform fallback, IANA validation on the simulator; gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
 | **N3 — Scheduling and reconciliation** | Operation queue, identity generations, reconciler, failure recovery, triggers (data, resume, midnight, zone, permission), identity hooks in `LocalStoreController` and `AuthController`, cap, replenishment notice | Tests 16.2 |
 | **N4 — Notification settings UI** | Settings screen, Settings row, deliberate permission flow, denied and delivery status, preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet` | Widget, accessibility and overflow tests |
 | **N5 — Subscription integration and deep links** | Per-subscription control (replacing the legacy chip row), validated `NotificationRouter`, warm and cold launches | Deep-link and form tests; no change to `Subscription`, codec or SQL |

@@ -41,18 +41,24 @@ premium plans.
 
 ### Current phase
 
-Phase 6A: **Local Smart Insights** on `feat/ai-insights`, following
-`docs/specifications/phase-06-ai-insights.md`. Only the milestones the user has
-approved are in scope; each later milestone needs its own approval.
+Phase 7: **Renewal Notifications** on `feat/renewal-notifications` (from `main`
+at `d6ed413`, after the Phase 6A merge), following
+`docs/specifications/phase-07-renewal-notifications.md` (revision 4). Only the
+milestones the user has approved are in scope; each later milestone needs its
+own approval. N1 (pure domain, preferences and planner) is implemented; N2
+(native integration) has not started.
 
-- **Local insights only:** deterministic Dart, offline, for guests and accounts.
-- **Do not integrate** OpenAI or any AI service (that's Phase 6B, still blocked by
-  hosted Phase 5 validation), RevenueCat, payments, banking, exchange-rate APIs or
-  notification scheduling until asked.
-- Phase 6A adds no backend, Supabase changes, migrations or dependencies.
-- Insight figures come only from the existing calculators (`SpendingCalculator`,
-  `AnalyticsCalculator`, `Money`). Never add a second financial engine.
-- Preserve every Phase 5 rule (offline-first, identity isolation, sync, security).
+- **N1 is pure Dart:** no native code, no notification plugin calls, no
+  permission requests, nothing scheduled, no UI, no dependency changes
+  (`timezone` is promoted in N2).
+- Renewal dates come only from `Subscription.billingDatesBetween`. Never add a
+  second renewal engine.
+- **Do not integrate** OpenAI or any AI service (Phase 6B), RevenueCat,
+  payments, banking or exchange-rate APIs until asked.
+- No Supabase changes or migrations; never change `Subscription`,
+  `SubscriptionCodec` or the synced `reminder` field.
+- Preserve every Phase 5 and 6A rule (offline-first, identity isolation, sync,
+  security).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -65,7 +71,7 @@ approved are in scope; each later milestone needs its own approval.
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
-| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 📝 N0 specification-approved; implementation (N1 onwards) not started and needs approval |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 onwards needs approval |
 | Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -712,6 +718,66 @@ review has been done.
     housekeeping), sharing `insight_fixtures.dart`
   - `test/shared/data/catalog_overlap_groups_test.dart`
   - curated-group regressions in `smart_suggestion_engine_test.dart`
+
+### Renewal notifications (Phase 7, `features/notifications/`)
+
+N1 only: the pure domain. Nothing here schedules a notification, requests a
+permission or calls native code yet.
+
+- **Preferences** (`domain/notification_preferences.dart`):
+  `NotificationPreferences` per identity, device-local and never synced.
+  Defaults (D12): off, 1 and 3 days before, 09:00, annual extra on, renewal day
+  off, hide details off. Times are 15-minute steps. `ReminderScope` is a random
+  128-bit hex id used in payloads instead of any account identifier.
+- **Per-subscription records** (`domain/reminder_override.dart`):
+  - no record = legacy choice not imported yet (interpreted from
+    `Subscription.reminder` via `LegacyReminders.seedFor`)
+  - `inherit` (**Default**, an explicit stored record), `off`, `custom`
+  - legacy mapping: none → Off; same day → Custom {0}; 1, 3 and 7 days →
+    Custom {1}, {3}, {7}
+  - `LegacyReminders.toImport` is idempotent and never imports over an
+    existing or unreadable record; the synced field is **only read, never
+    written back**
+- **Rules** (`domain/reminder_rules.dart`): inactive → none; override; renewal
+  day adds 0; long cycles (`RuleBasedSuggestionEngine.isLongCycle`) add a
+  30-day `annualExtra` (merged with a regular 30); offsets must be shorter than
+  `minimumCycleDays` (weekly 7, monthly 28, quarterly 89, yearly 365).
+- **Planner** (`domain/reminder_planner.dart`, pure): personal subscriptions +
+  preferences + records + now + `ZoneRules` → `ReminderPlan`.
+  - `ReminderLimits`: 60-day window (day 60 in, 61 out), 90-day lookahead, cap
+    48 **including** the replenishment notice, lead time > 60 s; never
+    back-filled.
+  - Nearest first; ties by name (case-insensitive), then key.
+  - Replenishment notice only when something won't be scheduled: over the cap
+    → 47 nearest + notice at the 48th reminder's time; otherwise beyond-window
+    → notice at the window end. It never displaces an earlier reminder.
+  - Subscriptions whose id isn't a UUID v4 or legacy `sub_…` id are skipped
+    (so demo data can't produce payloads).
+- **Ids and fingerprints** (`domain/reminder_identity.dart`): FNV-1a 32 of
+  `scope|key` masked to 31 bits (never 0); keys sorted, collisions take the
+  next free id. Fingerprint v1 = FNV-1a 64 of key, UTC fire time, zone,
+  title, body, channel, privacy flag and formatter locale. `FnvHash`
+  (`core/utils/fnv_hash.dart`) is shared with `InsightIdentity`.
+- **Payload** (`domain/reminder_payload.dart`): schema 1, ≤ 512 bytes, exactly
+  nine keys, strict `decode` returning `null` for anything malformed. The
+  replenishment notice uses `sub` `"-"` and offset 0 (rejected for other
+  kinds); its tap opens notification settings (N5).
+- **Copy** (`domain/reminder_copy.dart`): neutral "Expected charge" in the
+  original currency; `hideDetails` removes names, prices and dates.
+- **Time zones** (`domain/time_zone.dart`, `domain/wall_clock.dart`):
+  `ZoneRules` interface; `WallClock.resolve` applies section 10.2 (ambiguous →
+  earlier, nonexistent → shifted forward by the gap). Tests use rule fixtures
+  in `test/features/notifications/notification_fixtures.dart`, never
+  production code. The IANA adapter comes in N2.
+- **Storage** (`data/notification_preferences_repository.dart`): stores
+  `notification_preferences` and `notification_overrides` in the identity's
+  own file (`LocalStore.notificationSettings`); corrupt records are skipped and
+  left in place. `InMemoryNotificationPreferencesRepository` for sample
+  sessions and tests.
+- **Interfaces only:** `NotificationGateway` and `DeviceGateway` (`data/`),
+  `TimeZoneResolver`. Implementations arrive in N2 and N3.
+- **Tests** (`test/features/notifications/`): planner, wall clock, payload,
+  identity, copy, preferences and overrides, and persistence (114 tests).
 
 ### Multi-currency
 

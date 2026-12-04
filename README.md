@@ -114,6 +114,16 @@ The Analytics tab shows, in your display currency:
     accessibility and responsive-layout checks, real exchange rates, and the
     Phase 5 hosted backend and device validation. Insights are computed
     locally by rules, not AI, and send nothing to any server.
+- **Renewal reminders (Phase 7, in development):** a free feature that will
+  remind you before renewals with local notifications on your phone, offline
+  and without an account. Defaults: 1 and 3 days before at 09:00, an extra
+  reminder 30 days before yearly plans, renewal-day reminder off, and an option
+  to hide names and prices on the lock screen.
+  - **Status:** only the planning logic exists so far (milestone N1): settings,
+    per-subscription choices (Default, Off or Custom; your existing reminder
+    choices are kept), and a deterministic planner (60-day window, at most 48
+    notifications). No notification is scheduled yet and no permission is
+    requested. Reminder settings are saved on this device and aren't synced.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.
