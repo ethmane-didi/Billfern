@@ -86,4 +86,9 @@ abstract interface class TimeZoneResolver {
   /// platform offers no zone rules to compare with (desktop, tests) there is
   /// nothing to disagree with, and the answer is `true`.
   Future<bool> agreesWithPlatform(ZoneRules rules, Iterable<DateTime> instants);
+
+  /// The verified platform rules (section 10.4, step 2), used when the
+  /// bundled database disagrees with the operating system at a planned
+  /// fire time. [ZoneDeferred] when no verified platform rules exist.
+  Future<ZoneResolution> platformFallback();
 }

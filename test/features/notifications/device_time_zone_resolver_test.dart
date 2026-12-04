@@ -237,6 +237,45 @@ void main() {
     });
   });
 
+  group('platform fallback (stale database at a fire time)', () {
+    test('verified platform rules, flagged as a database mismatch', () async {
+      final result =
+          await resolver('Europe/Oslo', platform: osOslo).platformFallback()
+              as ZoneResolved;
+      expect(result.source, ZoneSource.platform);
+      expect(result.fallbackReason, ZoneFallbackReason.databaseMismatch);
+      expect(result.rules, isA<PlatformZoneRules>());
+      expect(result.rules.id, 'Europe/Oslo');
+      // The OS is asked per instant: summer and winter differ.
+      expect(
+        result.rules.offsetAt(DateTime.utc(2027, 7, 1)),
+        const Duration(hours: 2),
+      );
+      expect(result.rules.offsetAt(now), const Duration(hours: 1));
+    });
+
+    test('defers without platform rules', () async {
+      expect(
+        await resolver('Europe/Oslo').platformFallback(),
+        isA<ZoneDeferred>().having(
+          (d) => d.reason,
+          'reason',
+          ZoneDeferralReason.unverified,
+        ),
+      );
+    });
+
+    test('defers when the platform answers are implausible', () async {
+      expect(
+        await resolver(
+          'Europe/Oslo',
+          platform: (_) => const Duration(hours: 30),
+        ).platformFallback(),
+        isA<ZoneDeferred>(),
+      );
+    });
+  });
+
   test('the device is asked again on every resolve (zone changes)', () async {
     final device = _Device('Europe/Oslo');
     final r = DeviceTimeZoneResolver(device: device, now: () => now);

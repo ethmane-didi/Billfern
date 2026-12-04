@@ -83,6 +83,20 @@ class DeviceTimeZoneResolver implements TimeZoneResolver {
     }
   }
 
+  @override
+  Future<ZoneResolution> platformFallback() async {
+    final id = await _zoneId();
+    final platform = _verifiedPlatformRules(id, _now());
+    if (platform == null) {
+      return const ZoneDeferred(ZoneDeferralReason.unverified);
+    }
+    return ZoneResolved(
+      platform,
+      ZoneSource.platform,
+      fallbackReason: ZoneFallbackReason.databaseMismatch,
+    );
+  }
+
   Future<String?> _zoneId() async {
     try {
       return await _device.timeZoneId();

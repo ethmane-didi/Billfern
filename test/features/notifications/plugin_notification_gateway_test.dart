@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billfern/features/notifications/data/noop_notification_gateway.dart';
+import 'package:billfern/features/notifications/data/notification_device_state.dart';
 import 'package:billfern/features/notifications/data/notification_gateway.dart';
 import 'package:billfern/features/notifications/data/plugin_notification_gateway.dart';
 import 'package:billfern/features/notifications/domain/planned_reminder.dart';
@@ -205,6 +206,72 @@ void main() {
           NotificationPermission.denied,
         );
         expect(await gateway.permission(), NotificationPermission.denied);
+      });
+
+      group('history across restarts (device level)', () {
+        late InMemoryNotificationDeviceState history;
+
+        PluginNotificationGateway restarted() {
+          final next = PluginNotificationGateway(
+            now: () => now,
+            plugin: FlutterLocalNotificationsPlugin(),
+            permissionHistory: history,
+          );
+          addTearDown(next.dispose);
+          return next;
+        }
+
+        setUp(() => history = InMemoryNotificationDeviceState());
+
+        test('a refusal is still denied after a restart', () async {
+          replies['areNotificationsEnabled'] = (_) => false;
+          replies['requestNotificationsPermission'] = (_) => false;
+          final first = restarted();
+          expect(
+            await first.permission(),
+            NotificationPermission.notDetermined,
+          );
+          expect(
+            await first.requestPermission(),
+            NotificationPermission.denied,
+          );
+          expect(history.hasRequested, isTrue);
+          expect(await restarted().permission(), NotificationPermission.denied);
+        });
+
+        test('granted, then turned off in Settings: denied', () async {
+          replies['requestNotificationsPermission'] = (_) => true;
+          expect(
+            await restarted().requestPermission(),
+            NotificationPermission.granted,
+          );
+          replies['areNotificationsEnabled'] = (_) => false;
+          expect(await restarted().permission(), NotificationPermission.denied);
+        });
+
+        test('the operating system stays the source of truth', () async {
+          await history.recordRequest();
+          replies['areNotificationsEnabled'] = (_) => true;
+          expect(
+            await restarted().permission(),
+            NotificationPermission.granted,
+          );
+        });
+
+        test('failed or unanswered requests are not recorded', () async {
+          replies['requestNotificationsPermission'] = (_) =>
+              throw PlatformException(code: 'x');
+          await expectLater(
+            restarted().requestPermission(),
+            throwsA(isA<NotificationGatewayException>()),
+          );
+          replies['requestNotificationsPermission'] = (_) => null;
+          expect(
+            await restarted().requestPermission(),
+            NotificationPermission.unsupported,
+          );
+          expect(history.hasRequested, isFalse);
+        });
       });
 
       test('never requests exact-alarm or full-screen permissions', () async {
@@ -449,6 +516,59 @@ void main() {
         expect(taps, isEmpty);
       });
 
+      test(
+        'taps before anyone listens are buffered, then delivered once',
+        () async {
+          await gateway.initialize();
+          await nativeCalls(
+            'didReceiveNotificationResponse',
+            response(payload.encode()),
+          );
+          // The same response reported twice is delivered once.
+          await nativeCalls(
+            'didReceiveNotificationResponse',
+            response(payload.encode()),
+          );
+          final taps = <NotificationTap>[];
+          final subscription = gateway.taps.listen(taps.add);
+          await pumpEventQueue();
+          await subscription.cancel();
+          expect(taps, hasLength(1));
+          expect(taps.single.payload, payload);
+        },
+      );
+
+      test('an identity change drops undelivered taps', () async {
+        await gateway.initialize();
+        await nativeCalls(
+          'didReceiveNotificationResponse',
+          response(payload.encode()),
+        );
+        gateway.discardPendingTaps();
+        final taps = <NotificationTap>[];
+        final subscription = gateway.taps.listen(taps.add);
+        await pumpEventQueue();
+        await subscription.cancel();
+        expect(taps, isEmpty);
+      });
+
+      test('the launch tap is not delivered again as a warm tap', () async {
+        replies['getNotificationAppLaunchDetails'] = (_) => {
+          'notificationLaunchedApp': true,
+          'notificationResponse': response(payload.encode()),
+        };
+        expect((await gateway.takeLaunchTap())!.payload, payload);
+        await nativeCalls(
+          'didReceiveNotificationResponse',
+          response(payload.encode()),
+        );
+        final taps = <NotificationTap>[];
+        final subscription = gateway.taps.listen(taps.add);
+        await pumpEventQueue();
+        await subscription.cancel();
+        expect(taps, isEmpty);
+      });
+
       test('the launch tap is validated and returned once', () async {
         replies['getNotificationAppLaunchDetails'] = (_) => {
           'notificationLaunchedApp': true,
@@ -578,6 +698,8 @@ void main() {
     const noop = NoopNotificationGateway();
 
     test('is unsupported, empty and inert', () async {
+      expect(noop.isSupported, isFalse);
+      noop.discardPendingTaps();
       expect(await noop.initialize(), isFalse);
       expect(await noop.permission(), NotificationPermission.unsupported);
       expect(

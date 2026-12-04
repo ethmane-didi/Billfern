@@ -7,7 +7,9 @@ import '../domain/planned_reminder.dart';
 import '../domain/reminder_identity.dart';
 import '../domain/reminder_payload.dart';
 import '../domain/reminder_planner.dart';
+import 'notification_device_state.dart';
 import 'notification_gateway.dart';
+import 'notification_tap_buffer.dart';
 import 'time_zone_database.dart';
 
 /// [NotificationGateway] over `flutter_local_notifications` 23.0.4 on iOS
@@ -22,16 +24,27 @@ import 'time_zone_database.dart';
 ///   ([AndroidScheduleMode.inexactAllowWhileIdle]; approved decision D3)
 ///   and private lock-screen visibility (section 13.2).
 /// - Payloads are validated before scheduling and decoded strictly on taps.
+///   Taps are buffered until someone listens ([NotificationTapBuffer]).
+/// - Whether permission was ever requested is kept in a device-level
+///   [PermissionRequestHistory], so a refusal still reads as `denied` after
+///   a restart. The operating system stays the source of truth for the
+///   current authorization.
 /// - Platform errors become [NotificationGatewayException]s without any
 ///   platform message, text or payload. Nothing is logged.
 class PluginNotificationGateway implements NotificationGateway {
   PluginNotificationGateway({
     required this._now,
     FlutterLocalNotificationsPlugin? plugin,
-  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    PermissionRequestHistory? permissionHistory,
+    NotificationTapBuffer? taps,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+       _history = permissionHistory ?? InMemoryNotificationDeviceState(),
+       _taps = taps ?? NotificationTapBuffer();
 
   final DateTime Function() _now;
   final FlutterLocalNotificationsPlugin _plugin;
+  final PermissionRequestHistory _history;
+  final NotificationTapBuffer _taps;
 
   /// Android small icon: the neutral monochrome bell (approved decision D8,
   /// `android/app/src/main/res/drawable/ic_stat_reminder.xml`).
@@ -86,17 +99,8 @@ class PluginNotificationGateway implements NotificationGateway {
     ),
   );
 
-  final StreamController<NotificationTap> _taps =
-      StreamController<NotificationTap>.broadcast();
-
   Future<bool>? _initialization;
   bool _launchTapTaken = false;
-
-  /// Set once a permission request in this session was refused. Neither
-  /// platform tells "never asked" from "refused" without asking, so a
-  /// disabled state reads [NotificationPermission.notDetermined] until a
-  /// request has been refused.
-  bool _refused = false;
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -109,7 +113,13 @@ class PluginNotificationGateway implements NotificationGateway {
       >();
 
   @override
+  bool get isSupported => true;
+
+  @override
   Stream<NotificationTap> get taps => _taps.stream;
+
+  @override
+  void discardPendingTaps() => _taps.clear();
 
   @override
   Future<bool> initialize() {
@@ -140,7 +150,6 @@ class PluginNotificationGateway implements NotificationGateway {
         NotificationResponseType.selectedNotification) {
       return;
     }
-    if (_taps.isClosed) return;
     _taps.add(
       NotificationTap.fromRaw(
         notificationId: response.id,
@@ -159,11 +168,20 @@ class PluginNotificationGateway implements NotificationGateway {
       final response = details?.notificationResponse;
       if (details == null || !details.didNotificationLaunchApp) return null;
       if (response == null) return null;
-      return NotificationTap.fromRaw(
+      final tap = NotificationTap.fromRaw(
         notificationId: response.id,
         rawPayload: response.payload,
         launchedApp: true,
       );
+      // The same response reported again as a warm tap is dropped.
+      _taps.markDelivered(
+        NotificationTap(
+          notificationId: tap.notificationId,
+          payload: tap.payload,
+          launchedApp: false,
+        ),
+      );
+      return tap;
     });
   }
 
@@ -201,7 +219,11 @@ class PluginNotificationGateway implements NotificationGateway {
           return NotificationPermission.unsupported;
         }
         if (granted == null) return NotificationPermission.unsupported;
-        if (!granted) _refused = true;
+        try {
+          await _history.recordRequest();
+        } on Object {
+          // The answer still stands; only the "asked before" note is lost.
+        }
         return granted
             ? NotificationPermission.granted
             : NotificationPermission.denied;
@@ -210,8 +232,10 @@ class PluginNotificationGateway implements NotificationGateway {
   NotificationPermission _fromEnabled(bool? enabled) => switch (enabled) {
     null => NotificationPermission.unsupported,
     true => NotificationPermission.granted,
+    // Off after a request (refused, or granted and later turned off in
+    // Settings): denied. Off without any request yet: not determined.
     false =>
-      _refused
+      _history.hasRequested
           ? NotificationPermission.denied
           : NotificationPermission.notDetermined,
   };

@@ -178,13 +178,24 @@ class NotificationGatewayException implements Exception {
 ///
 /// Failures surface as [NotificationGatewayException].
 abstract interface class NotificationGateway {
+  /// Whether this platform has local notifications at all (iOS and
+  /// Android). `false` means nothing is ever scheduled, cancelled or
+  /// verified, and no isolation is needed.
+  bool get isSupported;
+
   /// Initializes the plugin once (later calls return the first result).
   /// **Never asks for permission.** Returns whether the platform is ready;
   /// a failed initialization may be retried.
   Future<bool> initialize();
 
-  /// Taps on Billfern notifications while the app is running.
+  /// Taps on Billfern notifications while the app is running. Taps that
+  /// arrive before anything listens are buffered (bounded, in memory only,
+  /// without duplicates) and delivered to the first listener.
   Stream<NotificationTap> get taps;
+
+  /// Drops buffered taps nobody has received yet. Called on every identity
+  /// change, so a previous session's tap never reaches the next identity.
+  void discardPendingTaps();
 
   /// The tap that launched the app, if any. Returned **once**; later calls
   /// return `null`.

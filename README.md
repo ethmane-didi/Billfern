@@ -121,11 +121,16 @@ The Analytics tab shows, in your display currency:
   to hide names and prices on the lock screen.
   - **Status:** the planning logic (milestone N1: settings, per-subscription
     choices, a deterministic planner with a 60-day window and at most 48
-    notifications) and the native integration (milestone N2: the bundled IANA
-    time-zone database, the iOS and Android notification setup) exist. They
-    aren't connected yet: no notification is scheduled and no permission is
-    requested. Delivery on a real device hasn't been tested yet. Reminder
-    settings are saved on this device and aren't synced.
+    notifications), the native integration (milestone N2: the bundled IANA
+    time-zone database, the iOS and Android notification setup) and scheduling
+    (milestone N3: one serialized reconciler that keeps the phone's pending
+    notifications in line with your subscriptions, and clears them whenever
+    you sign in, sign out, delete your account or erase this device) exist.
+    There is no settings screen yet (N4), so reminders stay off and Billfern
+    never asks for notification permission by itself. Delivery and taps on a
+    real device haven't been tested yet. Reminders are only refreshed while
+    Billfern is open (there's no background execution). Reminder settings are
+    saved on this device and aren't synced.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.
@@ -375,6 +380,19 @@ CI. Migrations and Edge Functions are deployed manually, after approval.
 - The local-user script refuses any API URL that is not `127.0.0.1` or
   `localhost`.
 
+**App builds** (Phase 7), on pushes to `main` and `feat/**` that touch the
+app, plus manual runs. No secrets, signing or uploads; a successful build is
+not proof that notifications are delivered.
+
+- `flutter-ci.yml`: format, analysis and the full Flutter test suite, with a
+  minimum test count.
+- `android-build.yml` (Ubuntu): debug APK with Android platform 37, plus
+  checks of the merged manifest and the reminder icon.
+- `ios-build.yml` (standard `macos-26` runner, free for public repositories):
+  unsigned iOS Simulator debug build, plus checks of the bundle id, the
+  minimum iOS version, the absence of push entitlements, and that the
+  notification plugin and the device channel are linked.
+
 **Estimated runner costs** (check GitHub's current pricing):
 - Standard GitHub-hosted runners are free for public repositories.
 - A Track 1 run takes about 10–15 minutes (image pulls, Flutter setup, tests); a
@@ -493,7 +511,8 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 | Charts | FL Chart |
 | Local storage | sembast (one database per identity), shared_preferences |
 | Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
-| Planned | OpenAI (insights), RevenueCat (monetization), Flutter Local Notifications (reminders) |
+| Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
+| Planned | OpenAI (insights), RevenueCat (monetization) |
 
 ## Architecture
 

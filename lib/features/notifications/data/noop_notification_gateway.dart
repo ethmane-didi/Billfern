@@ -9,7 +9,13 @@ class NoopNotificationGateway implements NotificationGateway {
   const NoopNotificationGateway();
 
   @override
+  bool get isSupported => false;
+
+  @override
   Future<bool> initialize() async => false;
+
+  @override
+  void discardPendingTaps() {}
 
   @override
   Stream<NotificationTap> get taps => const Stream.empty();
