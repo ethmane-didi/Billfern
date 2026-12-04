@@ -128,7 +128,13 @@ void main() {
       rejects({...good, 'scope': scope.substring(2)}, 'short scope');
       rejects({...good, 'sub': 'netflix'}, 'not an id');
       rejects({...good, 'sub': ''}, 'empty id');
-      rejects({...good, 'sub': uid(7).toUpperCase()}, 'upper-case uuid');
+      // An id with hex letters, so upper-casing really changes it.
+      const lettered = 'abcdef01-2345-4678-9abc-def012345678';
+      expect(
+        ReminderPayload.decode(raw({...good, 'sub': lettered})),
+        isNotNull,
+      );
+      rejects({...good, 'sub': lettered.toUpperCase()}, 'upper-case uuid');
       rejects({
         ...good,
         'sub': '00000000-0000-1000-8000-000000000007',
