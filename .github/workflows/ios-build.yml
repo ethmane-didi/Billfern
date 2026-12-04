@@ -1,0 +1,111 @@
+# iOS simulator build (Phase 7, N2 validation).
+#
+# Compiles the app for the iOS Simulator without code signing, which proves
+# the Swift code (AppDelegate notification delegate and the
+# com.billfern.app/device channel) and the flutter_local_notifications
+# integration compile and link under the UIScene lifecycle.
+#
+# A successful build is NOT proof that notifications are delivered or that
+# taps work; that needs manual simulator or device validation (Phase 7 spec
+# section 16.5).
+#
+# Standard GitHub-hosted runner (free for public repositories; no larger
+# runners). No secrets, no Supabase configuration (local-only build), no
+# signing or provisioning, no artifact uploads, no deployment.
+name: iOS build
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "ios/**"
+      - "lib/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/ios-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "lib/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.2"
+
+jobs:
+  simulator:
+    name: Simulator build (unsigned)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Show Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build for the iOS Simulator (no code signing)
+        run: flutter build ios --simulator --debug --no-codesign
+
+      - name: Check the built app
+        run: |
+          APP=build/ios/iphonesimulator/Runner.app
+          test -d "$APP"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          echo "Bundle id: $BUNDLE_ID"
+          test "$BUNDLE_ID" = "com.billfern.app"
+          MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
+          echo "Minimum iOS: $MIN_OS"
+          test "$MIN_OS" = "15.0"
+          # No push entitlement or remote-notification background mode.
+          if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$APP/Info.plist" 2>/dev/null \
+              | grep -q "remote-notification"; then
+            echo "::error::remote-notification background mode must not be set"
+            exit 1
+          fi
+          if grep -rq "aps-environment" ios/ 2>/dev/null; then
+            echo "::error::push (aps-environment) entitlement must not be configured"
+            exit 1
+          fi
+
+      - name: Check the notification plugin and device channel are linked
+        run: |
+          APP=build/ios/iphonesimulator/Runner.app
+          # Plugins are linked statically (Swift Package Manager) or as
+          # frameworks (CocoaPods); search the app bundle either way.
+          if ! grep -rlq "FlutterLocalNotificationsPlugin" "$APP"; then
+            echo "::error::flutter_local_notifications is not linked into the app"
+            exit 1
+          fi
+          if ! grep -rlq "com.billfern.app/device" "$APP"; then
+            echo "::error::the com.billfern.app/device channel is not in the app"
+            exit 1
+          fi
+          echo "flutter_local_notifications and the device channel are in the app."

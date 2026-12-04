@@ -28,11 +28,15 @@ class ChoicePill extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: onSelected,
       excludeSemantics: true,
       child: PressableScale(
         onPressed: onSelected,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+          constraints: const BoxConstraints(
+            minWidth: AppSizes.minTapTarget,
+            minHeight: AppSizes.minTapTarget,
+          ),
           child: Center(
             widthFactor: 1,
             child: AnimatedContainer(

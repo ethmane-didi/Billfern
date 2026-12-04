@@ -9,18 +9,26 @@ import '../../../../core/router/app_router.dart';
 import '../../../account/presentation/widgets/account_sync_section.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/providers/currency_providers.dart';
+import '../../../notifications/presentation/providers/notification_settings_providers.dart';
+import '../../../notifications/presentation/providers/reminder_scheduling_providers.dart';
+import '../../../notifications/presentation/reminder_settings_copy.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 
-/// Settings destination. Currency is configurable; reminders, account and
-/// premium plans follow in later phases.
+/// Settings destination: display currency, renewal reminders, account and
+/// sync, local data and About. Premium plans follow in a later phase.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = Currency.of(ref.watch(preferredCurrencyProvider));
+    final reminders = ReminderSettingsCopy.summary(
+      ref.watch(notificationSettingsProvider),
+      ref.watch(reminderSchedulingProvider),
+      use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return SafeArea(
@@ -44,11 +52,25 @@ class SettingsScreen extends ConsumerWidget {
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             borderRadius: AppRadius.lgAll,
-            child: _SettingsRow(
-              icon: LucideIcons.coins,
-              title: 'Display currency',
-              value: '${currency.code} · ${currency.name}',
-              onTap: () => context.go(AppRoutes.currency),
+            child: Column(
+              children: [
+                _SettingsRow(
+                  icon: LucideIcons.coins,
+                  title: 'Display currency',
+                  value: '${currency.code} · ${currency.name}',
+                  onTap: () => context.go(AppRoutes.currency),
+                ),
+                const SizedBox(
+                  height: AppSizes.hairline,
+                  child: ColoredBox(color: AppColors.border),
+                ),
+                _SettingsRow(
+                  icon: LucideIcons.bell,
+                  title: ReminderSettingsCopy.title,
+                  value: reminders,
+                  onTap: () => context.go(AppRoutes.notifications),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -65,7 +87,7 @@ class SettingsScreen extends ConsumerWidget {
           const _AboutCard(),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Reminders and premium plans are coming soon.',
+            'Premium plans are coming soon.',
             textAlign: TextAlign.center,
             style: AppTypography.bodySmall,
           ),

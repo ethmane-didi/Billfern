@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import '../../../core/money/exchange_rates.dart';
+import '../../../core/utils/fnv_hash.dart';
 import '../../../shared/models/subscription.dart';
 import 'insight.dart';
 
@@ -14,9 +13,6 @@ import 'insight.dart';
 ///   currency, exchange-rate state) changes it, which brings a dismissed
 ///   insight back.
 abstract final class InsightIdentity {
-  /// FNV-1a 64-bit offset basis (0xcbf29ce484222325) as a signed integer.
-  static const int _fnvOffset = -3750763034362895579;
-  static const int _fnvPrime = 0x100000001b3;
   static const String _separator = '\u001f';
 
   /// The stable id of an insight.
@@ -40,20 +36,9 @@ abstract final class InsightIdentity {
   static String fingerprint(Iterable<String> parts) =>
       fnv1a64(parts.join(_separator));
 
-  /// FNV-1a 64-bit hash of the UTF-8 bytes of [input], as 16 hex digits.
-  /// Dart's 64-bit integers wrap on overflow, which is the arithmetic FNV
-  /// needs.
-  static String fnv1a64(String input) {
-    var hash = _fnvOffset;
-    for (final byte in utf8.encode(input)) {
-      hash ^= byte;
-      hash *= _fnvPrime;
-    }
-    final high = (hash >> 32) & 0xFFFFFFFF;
-    final low = hash & 0xFFFFFFFF;
-    return high.toRadixString(16).padLeft(8, '0') +
-        low.toRadixString(16).padLeft(8, '0');
-  }
+  /// FNV-1a 64-bit hash of the UTF-8 bytes of [input], as 16 hex digits
+  /// (shared with renewal reminders through [FnvHash]).
+  static String fnv1a64(String input) => FnvHash.hex64(input);
 
   /// Canonical description of the parts of [subscription] that matter to
   /// insights. Names and notes are deliberately excluded: renaming never

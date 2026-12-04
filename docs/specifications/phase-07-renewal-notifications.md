@@ -2,9 +2,21 @@
 
 ## 1. Starting Point and Approval Gates
 
-**Status: N0 specification-approved (2026-12-03).** Every decision in section
-22 is approved. Implementation (N1 onwards) has **not** started and needs its
-own approval.
+**Status: N5 implemented (2026-12-04) on `feat/renewal-notifications`;
+N6 runtime validation outstanding.** N0 was specification-approved on
+2026-12-03 and every decision in section 22 is approved. N1 (the pure
+domain, preferences and planner), N2 (the native adapter, time zones and
+platform configuration; the unsigned iOS Simulator and Android APK builds
+pass in CI), N3 (scheduling and reconciliation, section 8.6), N4 (the
+notification settings UI, section 14.7) and N5 (per-subscription control,
+tap routing and, as an approved scope addition, the notification centre,
+section 14.8) are in place and pass automated tests in CI. None of the
+runtime checks (delivery, taps, the native prompt, zone id on a device,
+lock screen, Android reboot, VoiceOver and TalkBack, visual review) has been
+performed; they are listed in the N6 plan (section 18.2). Phase 7 is not
+merged while they are outstanding unless the user approves a documented
+exception. Phase 6A was merged into `main`
+(`d6ed413`) before N1 began.
 
 Billfern is an offline-first Flutter subscription tracker. Phase 6A (Local Smart
 Insights) is implemented on `feat/ai-insights` and CI-validated (530 tests, run
@@ -36,6 +48,11 @@ the installed Flutter SDK (3.47.2).
 |---|---|---|
 | 1 | 2026-12-02 | Initial specification (N0 draft) |
 | 3 | 2026-12-03 | Final approval: D2, D7, D12–D16, Q1 and Q2 approved; isolation must be restored before a new identity is scheduled; time-zone deferral instead of approximation; replenishment notice can't displace earlier reminders; preferences documented as device-local; N0 specification-approved |
+| 4 | 2026-12-04 | N1 refinements (approved): `timezone` promotion and the IANA integration move to N2 (N1 defines a `ZoneRules`/`TimeZoneResolver` interface tested with fixtures); Default is an explicit stored record, so "no record" means only "legacy choice not imported yet"; the replenishment payload uses the sentinel `sub` `"-"` with offset 0 and opens notification settings |
+| 5 | 2026-12-04 | N2 implementation notes: the plugin exposes no Android `publicVersion`, so full-detail notifications use `NotificationVisibility.private` with the system's redacted lock-screen text (13.2); reminders are handed to the plugin as UTC instants (15.4); permission "not determined" vs "denied" is tracked per session (15.4); AGP stays 9.1.0 because the CI APK build passes (D14) |
+| 6 | 2026-12-04 | N3 implementation (approved architecture): `NotificationScheduler` and `ReminderSchedulingController` (8.6); new requirements assigned to milestones (18.1): persisted device-level permission-request history and a bounded, de-duplicated, identity-cleared tap buffer (N3), final tap identity and destination validation (N5); notification cleanup never blocks an account operation, `isolationPending` persists across restarts, identity invalidation is never debounced; the unsigned iOS Simulator build runs in CI (15.3) |
+| 8 | 2026-12-04 | N5 implementation (14.8) with the approved notification-centre scope addition; confirmed reminder list in the scheduling status; per-subscription control in details and the form; validated tap routing (warm, resume, cold) behind the scheduler queue; legacy note as a persistent explanation; N6 validation plan (18.2) |
+| 7 | 2026-12-04 | N4 implementation (14.7): settings screen, Settings row, deliberate permission flow, status and denied states, illustrative preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet`; preference writes serialized in the scheduler queue; documented deviations (illustrative preview instead of the next real renewal, upcoming list only after a scheduling run, the one-time legacy note moved to N5) |
 | 2 | 2026-12-03 | Review refinements: approved decisions recorded; native IANA time zone; explicit DST rules; 48-notification cap on both platforms; payload schedule fingerprint; partial-failure recovery; serialized operations and identity generations; strict payload validation; legacy reminder mapping; new defaults; renewal reminders confirmed as a free feature; verified platform requirements |
 
 ## 2. Product Objective and Scope
@@ -106,10 +123,14 @@ renewal reminders. Reminders:
 
 | Package | Version | Use |
 |---|---|---|
-| `timezone` | 0.11.2 (latest; already resolved **transitively**) | Promote to a **direct** dependency. Bundled IANA database: **`latest_all` (441 KB), approved (D16)**, rather than `latest` (258 KB) or `latest_10y` (67 KB), so legacy aliases reported by devices (for example `Asia/Calcutta`) always resolve |
+| `timezone` | 0.11.2 (latest; already resolved **transitively**) | Promote to a **direct** dependency **in N2** (refinement, revision 4). Bundled IANA database: **`latest_all` (441 KB), approved (D16)**, rather than `latest` (258 KB) or `latest_10y` (67 KB), so legacy aliases reported by devices (for example `Asia/Calcutta`) always resolve |
 | `flutter_timezone` | 5.1.1 | **Not used.** The device's IANA identifier comes from Billfern's own approved native channel (section 10.1), which avoids a new dependency |
 
 ### 3.3 Dependency and build changes (N2, after approval)
+
+All of these belong to N2. N1 changes no dependency: `pubspec.yaml` and
+`pubspec.lock` stay unchanged, and N1's time-zone logic runs against the
+`ZoneRules` interface (section 10.5).
 
 | Change | Type | Status |
 |---|---|---|
@@ -167,7 +188,10 @@ lib/features/notifications/
 │   ├── reminder_planner.dart          # subscriptions + prefs + clock + location → desired reminders
 │   ├── planned_reminder.dart          # key, id, fire instant, content, payload, fingerprint
 │   ├── reminder_payload.dart          # versioned, strictly validated JSON payload codec
-│   ├── wall_clock.dart                # local date + time in an IANA zone → UTC instant (DST rules)
+│   ├── reminder_rules.dart            # effective offsets, annual extra, cycle clamp
+│   ├── reminder_identity.dart         # notification ids (collision-free) and fingerprints
+│   ├── time_zone.dart                 # ZoneRules, ZoneResolution, TimeZoneResolver (interfaces; IANA in N2)
+│   ├── wall_clock.dart                # local date + time in a zone → UTC instant (DST rules)
 │   └── reminder_copy.dart             # all notification wording
 ├── data/
 │   ├── notification_preferences_repository.dart  # sembast stores in the identity file
@@ -227,11 +251,18 @@ All defaults (approved decision D12) can be changed by the user.
 
 ### 5.2 `ReminderOverride` (store `notification_overrides`, keyed by subscription id)
 
-| Mode | Meaning |
+| State | Meaning |
 |---|---|
-| `inherit` | Use the global preferences (no record stored) |
+| No record | The legacy choice hasn't been imported yet (5.3); it is interpreted from the legacy field until then |
+| `inherit` (**Default**) | An explicit stored record: use the global preferences |
 | `off` | No reminders for this subscription |
 | `custom` | Its own `offsetsDays` and `renewalDay`. Time, annual extra and privacy stay global |
+
+**Refinement (revision 4, approved):** Default is persisted as an explicit
+`inherit` record. Otherwise choosing Default would delete the record and the
+next import would bring the legacy choice back. Once any record exists, the
+legacy synced field never overrides it; switching from Custom or Off to
+Default persists across restarts and reconciliation. Import is idempotent.
 
 Each record also stores `origin` (`user` or `legacy`). Housekeeping removes
 overrides for subscriptions that no longer exist or have ended, checked against
@@ -364,6 +395,8 @@ Rules:
 
 - At most **one** pending at any time (id derived from key
   `replenish|<scopeId>`), counted within the 48 cap.
+- Payload (revision 4): kind `replenish`, `sub` is the sentinel `"-"`,
+  `offset` is 0 and `date` is its local fire date (12.1).
 - **Needed only when something won't be scheduled:** at least one planned
   reminder is dropped by the cap, or the 90-day lookahead contains a reminder
   that fires after the 60-day window. Otherwise no notice.
@@ -541,7 +574,7 @@ Properties:
 | Sample mode entered or exited | No scheduling change; sample data is never read (D5) |
 | App update or reinstall | Update: pending survive, launch reconciles. Reinstall: the OS clears them, and the first launch reconciles once preferences exist |
 
-### 8.5 Identity isolation summary
+### 8.5 Identity isolation summary (see also 8.6)
 
 - Only the **active identity** has scheduled reminders.
 - All operations are serialized and generation-checked (8.1).
@@ -551,6 +584,69 @@ Properties:
 - Payloads carry the random `scopeId`, never a user id, email or credential.
 - Taps are validated against the active identity before anything is shown
   (12.3).
+
+### 8.6 N3 implementation (revision 6)
+
+- **`NotificationScheduler`** (`application/notification_scheduler.dart`,
+  plain Dart) owns the `NotificationOperationQueue` and the identity
+  generation and implements 8.1 to 8.3. It reads the active identity's
+  `LocalStore` when each run starts: its reminder settings and its
+  **personal** subscriptions, never sample data, whatever the data mode
+  (D5). The OS pending list is the only source of truth (no ledger).
+  - Diff: a pending request is kept only if its payload decodes, its scope
+    is the identity's, its key is desired, and its id, fingerprint version
+    and fingerprint match exactly. Everything else is cancelled before
+    anything is scheduled.
+  - A stale request whose cancel fails keeps its slot, and its key isn't
+    scheduled under another id, so a failure can't exceed 48 or create a
+    duplicate. The verify step then cancels duplicate keys and the farthest
+    extras above 48 (unrecognised requests first).
+  - Delivered notifications of another scope, or unreadable ones, are
+    removed on every run (best effort).
+  - Legacy choices are imported (5.3) and the scope is created on the first
+    enabled run. `lastZoneId` is recorded after a successful run, and the
+    status reports a zone change.
+  - Database rules are compared with the OS at now and at every planned
+    `fireAt`; on a mismatch `TimeZoneResolver.platformFallback()` supplies
+    verified platform rules, otherwise the run is deferred.
+- **Identity changes** (`AuthController`: sign-in, sign-out, expiry, account
+  deletion, erase) go through `ReminderSchedulingController.changeIdentity`.
+  It is **immediate**, never debounced:
+  1. the generation advances and undelivered taps are dropped
+  2. queued behind any running operation, `isolationPending` is recorded,
+     then `cancelAll`, then pending and delivered are re-read and any
+     leftover is cancelled individually and re-verified
+  3. the store switches (deletion destroys the account file only after
+     step 2)
+  4. a reconcile runs for the new identity at once
+  - **Cleanup failures never block the account operation:** sign-out,
+    deletion and erase always complete. If cleanup isn't verified, the flag
+    stays set and nothing is scheduled until a later run verifies it.
+  - The flag is device-level and **persisted** (`IsolationFlag`,
+    `shared_preferences`), set before cleanup and cleared only after
+    verification, so an app killed in between retries on its next launch.
+  - A store switch that bypasses the hook is caught by a listener on the
+    active store and invalidated the same way (defence in depth).
+- **`ReminderSchedulingController`** (Riverpod) drives the triggers.
+  - App start runs a reconcile immediately.
+  - Subscription writes and reloads (local edits, sync pulls, guest merges,
+    erase), resume, and preference, override and permission changes are
+    debounced (500 ms) into **one** timer. A trigger during a run marks "run
+    again", and exactly one more run follows.
+  - The subscription signal is `subscriptionDataRevisionProvider`, bumped by
+    `SubscriptionsNotifier`, so a sync pull is noticed while sample data is
+    shown.
+  - One timer at the next local midnight while the app runs. It is **not**
+    background execution (9.6).
+  - Every timer is cancelled on disposal, and one `ReminderLifecycleObserver`
+    serves the app's lifetime, so repeated lifecycle events never add
+    listeners or timers.
+  - Platforms without local notifications get no listeners and no timers.
+- **Permission:** requested only through
+  `ReminderSchedulingController.requestPermission` (N4's deliberate user
+  action), serialized in the queue. Nothing in N3 calls it.
+- **Not in N3:** the settings UI (N4), the per-subscription control and tap
+  routing (N5). Reminders stay off until N4 lets the user turn them on.
 
 ## 9. Platform Limitations and Delivery
 
@@ -696,6 +792,16 @@ offset or abbreviation.** Resolution order:
   records a non-identifying status. Updating `timezone` follows the normal
   dependency-approval process.
 
+### 10.5 N1 interface (revision 4)
+
+N1 defines `ZoneRules` (zone id plus the UTC offset at an instant),
+`ZoneResolution` (`ZoneResolved` with its source, or `ZoneDeferred`) and
+`TimeZoneResolver`. `WallClock` and the planner depend only on `ZoneRules`.
+N1's tests use hand-written rule **fixtures** (Oslo, New York, Lord Howe,
+Tokyo, UTC) that live in the test folder and are never used by production
+code. The real IANA database adapter and platform validation are mandatory in
+N2.
+
 ## 11. Permissions Flow
 
 1. The user taps **"Turn on reminders"** in Settings, or turns on reminders for
@@ -722,6 +828,11 @@ offset or abbreviation.** Resolution order:
 It holds no name, price, currency, email, user id or token. The subscription id
 stays on the device.
 
+**Replenishment notice (revision 4, approved):** `kind` is `replenish`, `sub`
+is the sentinel `"-"`, `offset` is 0 and `date` is the notice's local fire
+date. The sentinel is never interpreted as a subscription id: it is valid only
+for `replenish`, and rejected for `renewal` and `annualExtra`.
+
 ### 12.2 Strict validation (taps and reconciliation)
 
 A payload is accepted only if **all** hold:
@@ -732,6 +843,9 @@ A payload is accepted only if **all** hold:
   or legacy `sub_…`) and is at most 64 characters
 - `kind` ∈ {`renewal`, `annualExtra`, `replenish`}; `date` is a valid
   `yyyy-mm-dd`; `offset` ∈ {0, 1, 3, 7, 14, 30}; `fp` is 16 lowercase hex
+- per kind: `renewal` needs a subscription id and any listed offset;
+  `annualExtra` needs a subscription id and offset 30; `replenish` needs
+  `sub == "-"` and offset 0
 
 Anything else is **malformed**: ignored for navigation and cancelled as stale
 during reconciliation. Payload contents are never logged.
@@ -749,7 +863,7 @@ during reconciliation. Payload contents are never logged.
 | Onboarding incomplete | Finish onboarding; the payload is discarded |
 | Malformed payload | Open Home; nothing else |
 | `scope` ≠ active identity's `scopeId` (stale or other account) | Open Home with "This reminder was for a different account." Nothing about that identity is shown or looked up |
-| `kind == replenish` | Open Home (the launch itself reconciles) |
+| `kind == replenish` | Open notification settings (`/settings/notifications`); the launch itself reconciles. The sentinel `sub` is never looked up |
 | Sample mode active | Open Subscriptions with a banner: "This reminder is for your own subscriptions. Exit sample data to see it." Sample data is never searched |
 | `sub` exists in the active personal repository | `AppRoutes.subscriptionDetails(id)` (Subscriptions branch, so back returns to the list). Paused or ended subscriptions show their status |
 | `sub` not found | Open Subscriptions with "This subscription is no longer in your list." |
@@ -777,9 +891,11 @@ during reconciliation. Payload contents are never logged.
 - **On:** title and body never include the service name, price or date, on any
   platform. The preview and upcoming list reflect it.
 - **Android:** full-detail notifications always use
-  `NotificationVisibility.private` with a redacted `publicVersion` ("A
-  subscription renews soon"), so the lock screen is redacted even with
-  `hideDetails` off on secure lock screens. With `hideDetails` on, all text is
+  `NotificationVisibility.private`, so the lock screen is redacted even with
+  `hideDetails` off on secure lock screens. **Revision 5:**
+  `flutter_local_notifications` 23.0.4 has no `publicVersion` option, so the
+  system's own redacted text ("Contents hidden" or similar) is shown instead
+  of a custom "A subscription renews soon". With `hideDetails` on, all text is
   generic.
 - **iOS:** there's no per-app lock-screen-only redaction. `hideDetails` changes
   the text everywhere, and the system "Show Previews" setting also applies. The
@@ -874,7 +990,202 @@ Each gets a widget test.
 - Overflow sweep on iPhone SE, 13 mini, 16 and 16 Pro Max at 1.0× and 1.35×
   text.
 
-## 15. Native Configuration (N2, planned only)
+### 14.7 N4 implementation (revision 7)
+
+- **Navigation:** Settings → PREFERENCES → "Renewal reminders" (below
+  "Display currency") opens `/settings/notifications`
+  (`AppRoutes.notifications`, inside the Settings branch; back returns to
+  Settings). The row shows "Off", "1 and 3 days before · 9:00 AM" (the
+  device's 12/24-hour format), "No reminder days selected", "Blocked —
+  reminders won't be delivered" (on, but the last reconcile found
+  notifications refused) or "Not available on this device". The Settings
+  footer now reads "Premium plans are coming soon."
+- **Screen** (`NotificationSettingsScreen`), in order: header and subtitle;
+  sample banner and note (sample mode); status card (master `AppSwitch`,
+  live-region status line, "Turn on reminders", "Allow notifications" or
+  "Try again"); the denied card (14.4) whenever permission is refused; WHEN
+  (offset pills, "On the renewal day", "Reminder time"); YEARLY PLANS; LOCK
+  SCREEN (platform caption, 13.2); PREVIEW; UPCOMING REMINDERS (only while
+  reminders are on); the footnote (device-local, 60 days and 48 at a time,
+  long absences, time-zone changes, delivery depends on the phone's
+  settings).
+- **Three separate facts.** The preference (`enabled`), the OS permission
+  (`notificationPermissionProvider`, read without prompting when the screen
+  opens, on resume while it is open, after "Open Settings" and after a
+  request) and the scheduling result (`ReminderScheduleStatus`) are shown
+  separately. "Reminders are on" appears only after a reconcile confirmed
+  the schedule; while a reconcile is pending or running
+  (`reminderUpdatingProvider`), or the last result predates the current
+  settings, the card says "Updating reminders…".
+- **Status lines:** off; permission required; blocked; checking; couldn't
+  check (retry); updating; on with N reminders set for the next 60 days;
+  on with none due; some couldn't be set (retry); couldn't be updated
+  (retry); waiting for the time zone (retry); finishing a cleanup
+  (isolation pending, retry); not available on this device. None promises
+  delivery or shows payloads, scopes or errors.
+- **Permission flow (11):** "Turn on reminders" (or the master switch)
+  reads the permission. Granted: enabled. Never asked: the explanation sheet
+  ("Not now" asks nothing); "Continue" shows the system prompt through
+  `ReminderSchedulingController.requestPermission`; granted enables,
+  refused leaves reminders off and shows the denied card. Already refused:
+  no prompt, the denied card with "Open Settings" (native channel); the
+  status is re-read on return. Unsupported: explained, the switch is
+  disabled. One flow at a time; a second tap never shows the prompt twice.
+  Nothing requests permission on launch or when Settings opens. A later
+  revocation keeps the stored preference (reported as blocked).
+- **Persistence:** `NotificationSettingsController` applies each change to
+  the latest stored preferences inside the scheduler's queue
+  (`NotificationScheduler.updatePreferences`), so rapid edits compose and a
+  reconcile's own writes (scope, zone, legacy seeding) are never lost. The
+  repository and identity generation are captured when an action starts; a
+  change that outlives an identity switch writes nothing (`stale`). A
+  successful write requests a debounced reconcile; a failed write changes
+  nothing and shows "Couldn't save that change. Try again." Unchanged values
+  write nothing. Per-subscription records (including imported legacy
+  choices) are never touched, and `Subscription.reminder` is never written.
+  `LocalStore.notificationSettings` is typed as the repository interface.
+- **Empty selection:** allowed. With no default day and no renewal-day
+  reminder, the WHEN card explains that subscriptions using the default get
+  only the annual 30-day reminder (or none when that is off); the Settings
+  row reads "No reminder days selected". Subscriptions with their own
+  (imported) choice keep it.
+- **Preview:** always an illustrative "Example Music" at 9.99 in the
+  display currency (never a real subscription, a deliberate deviation from
+  14.2 item 7), built with `ReminderCopy.renewal` for the nearest chosen day
+  (the renewal day, or 3 days when nothing is chosen), the chosen time and
+  `hideDetails`, with a platform caption. Semantics: "Notification preview:
+  …". Nothing is scheduled or delivered.
+- **Upcoming list:** the five nearest confirmed renewal reminders from the
+  last scheduling run (`ReminderScheduleStatus.upcoming`: fire time and the
+  notification's own privacy-aware title), "N more scheduled", and "Later
+  reminders are added whenever you open Billfern" when some are beyond the
+  window or cap. Deviation: when notifications are blocked, nothing is
+  planned, so the card says "Not scheduled: notifications are blocked"
+  instead of listing would-be reminders.
+- **Shared components (14.5):** `AppSwitch` (midnight/lavender track, white
+  thumb, `AppShadows.switchThumb`, 48 px target, toggled semantics),
+  `SettingsToggleRow` (one node: label, caption as value, toggled state;
+  the whole row toggles) and `showTimeOfDaySheet` (hour, 00/15/30/45 and
+  AM/PM pills following `alwaysUse24HourFormat`, a live "Reminders at …"
+  line). `ClockTime` formats minutes of the day.
+- **Deferred to N5:** the one-time note after legacy seeding (14.2 item 9),
+  with the per-subscription control it explains.
+- **`ChoicePill`** now exposes its tap action to screen readers and has a
+  48 px minimum width (short labels such as hour "1"), so the time sheet and
+  offset pills are activatable with assistive technology.
+- **Validation (CI only, no local runs):** Flutter CI run 47379638768 on
+  `14939fb`: 883 passed, 0 skipped, 0 failed (65 new N4 tests; `MIN_TESTS`
+  883); Android APK build 47378585654 and unsigned iOS Simulator build
+  47378585804 on `c019781` (the same `lib/`). **Outstanding:** a visual
+  review of the screen on the Billfern Simulator or a device, VoiceOver and
+  TalkBack checks, the real permission prompt, "Open Settings" and the
+  return refresh on both platforms, and the N2 runtime spike. Widget tests
+  are not proof of on-device behaviour.
+
+### 14.8 N5 implementation (revision 8)
+
+**Approved scope addition (2026-12-04):** a functional notification centre
+behind the dashboard bell, in addition to the planned N5 content
+(per-subscription control, validated tap routing, warm and cold launches).
+Notifications, the centre and per-subscription reminders are free.
+
+- **Bell:** the dashboard bell opens `/notifications`
+  (`AppRoutes.notificationCentre`, nested in the Home branch, so the
+  floating navigation stays and back returns to the dashboard). The
+  "Renewal reminders are coming soon." snackbar (`showComingSoon` in
+  `DashboardScreen`) is removed. The bell keeps its existing dot, which
+  means **renewals due within a week** (`dueSoonRenewalsProvider`), never
+  unread notifications; there is no unread model and no badge count.
+- **Notification centre** (`NotificationCentreScreen`):
+  - header (settings shortcut), subtitle, sample banner and note
+  - the N4 status card and denied card (shared as `ReminderStatusCard`
+    and `ReminderDeniedCard`) and the same deliberate flow
+    (`ReminderPermissionFlow` mixin, shared with the settings screen);
+    opening never requests permission, permission is re-read on resume
+  - **off:** a "Know before you pay" card explaining reminders, with
+    "Turn on reminders"
+  - **SCHEDULED REMINDERS:** every reminder the OS confirmed in the last
+    run (`ReminderScheduleStatus.scheduled`, at most 48): logo and name
+    (looked up in the active identity's personal repository), "Renews
+    <date> · <price in its own currency>", "Reminder <date · time> ·
+    <N days before | On the renewal day | 30 days before · yearly plan>";
+    rows open the subscription's details. A reminder whose subscription
+    was removed since the run is shown as "A subscription" and opens
+    nothing. With `hideDetails` on, a note says names are shown in the app
+    only. Sample mode lists no sample data and rows open nothing.
+  - states without a list: permission required, blocked ("Nothing is
+    scheduled…"), checking/updating ("Updating reminders…", no spinner),
+    permission unreadable, update failed / zone deferred / isolation
+    pending ("couldn't be confirmed yet", with "Try again" on the status
+    card); **empty** ("No reminders in the next 60 days", not an error, with
+    "Change reminder days"); partial lists only confirmed reminders
+  - ABOUT NOTIFICATIONS: scheduled reminders vs upcoming renewals (in
+    Subscriptions) vs delivered notifications (the phone's notification
+    centre; **Billfern keeps no delivered history**), plus the N4 footnote
+  - "Reminder settings" (header and bottom) go to `/settings/notifications`
+- **Confirmed list:** the scheduler records `scheduled` (all confirmed
+  renewal and annual reminders, nearest first; never the replenishment
+  notice) from reminders the OS accepted in this run **and** the verify
+  step found pending; `UpcomingReminder` now carries `subscriptionId`,
+  `renewalDate` and `offsetDays`. `upcoming` stays the first five.
+- **Per-subscription control (14.3):**
+  - Details: the "Reminders" row shows what is in force ("1 and 3 days
+    before", "Off", "None while paused") and where it comes from
+    ("Default: follows your reminder settings", "Custom for this
+    subscription", "Off for this subscription", "Kept from your earlier
+    reminder choice"), plus "Renewal reminders are off…" when off
+    globally. It opens a sheet with Default / Off / Custom pills, the
+    current default ("Default: 1 and 3 days before"), Custom day pills
+    (days not shorter than the billing period are omitted with "Not
+    available for this billing period: …"), "On the renewal day", an
+    empty-selection note, the legacy explanation, the blocked or
+    globally-off note, "Done" and "Reminder settings". Changes are stored
+    immediately; a failed write shows "Couldn't save that change. Try
+    again." and keeps the previous choice. Sample subscriptions are
+    read-only ("None for sample data").
+  - Form: the legacy chip row ("Saved now; notifications arrive in a
+    later update.") is replaced by a "Reminders" row opening the same
+    sheet in draft mode. New subscriptions start on Default and store an
+    explicit Default record after saving; edits store a record only when
+    the choice changed, so an imported choice kept as is stays imported.
+    `Subscription.reminder` is never written (the draft keeps the stored
+    value; new subscriptions keep the model default, which is ignored
+    because a record exists).
+  - `SubscriptionRemindersController` writes through
+    `NotificationScheduler.setOverride`: queued, generation- and
+    repository-checked, only for the active identity's current personal
+    subscriptions (sample, deleted, ended and other-identity ids return
+    `stale`), then a debounced reconcile. Without a local store (widget
+    tests) choices are session-only.
+  - **Legacy note (14.2 item 9):** the settings screen shows "N
+    subscriptions keep the reminder you chose for it earlier…" while any
+    current subscription still has an imported (or not yet imported)
+    legacy choice. Deviation: it is a persistent explanation rather than a
+    dismissible one-time note, so no extra device state is stored.
+- **Tap routing (12.3):** `NotificationTapListener` (in `app.dart`'s
+  builder) subscribes to `NotificationGateway.taps` and, after the first
+  frame, takes the launch tap through `NotificationScheduler.takeLaunchTap`
+  (queued, initializes the plugin, never prompts). Each tap is handled in
+  order, after `NotificationScheduler.idle()` (every queued operation,
+  including an identity change in progress), then validated by the pure
+  `NotificationTapResolver` against the identity active at that moment
+  (its store's scope): onboarding incomplete → discarded; malformed → Home;
+  other or missing scope → Home + "This reminder was for a different
+  account."; replenish → reminder settings; sample mode → Subscriptions +
+  notice (never searched); found → details in the Subscriptions branch;
+  not found or ended → Subscriptions + "This subscription is no longer in
+  your list." The last eight validated taps are remembered by notification
+  id and payload, so a launch tap reported again as a warm tap never
+  navigates twice. Nothing is persisted or logged.
+- **Accessibility:** rows are single buttons with a full label (name,
+  renewal, reminder time); headers are marked; status lines are live
+  regions; small copy drawn directly on the gradient uses
+  `AppColors.textMutedOnGradient` (5.3:1), because `textMuted` measured
+  4.34–4.46:1 on the darker gradient stops. Tap-target, label and contrast
+  guidelines are asserted in widget tests; VoiceOver and TalkBack are N6.
+- **Validation (automated and compiled only):** 89 new tests; CI on `5e48e6a`: Flutter CI 47403945742 (push) and 47403959387 (pull request): 972 passed, 0 failed, 0 skipped; iOS Simulator build 47403959420 and Android APK 47403959407 green (the Android run was re-run after a Maven Central 429). No runtime check has been performed.
+
+## 15. Native Configuration (N2, implemented)
 
 ### 15.1 Android
 
@@ -915,12 +1226,60 @@ Each gets a widget test.
   Flutter 3.47.2, installing Android SDK platform 37. It uses no secrets and
   uploads no artifacts.
 - The existing Flutter CI suite and `MIN_TESTS` are raised with the new tests.
+- **iOS (revision 6):** `ios-build.yml` builds the app for the iOS Simulator
+  (`flutter build ios --simulator --debug --no-codesign`) on the standard
+  `macos-26` runner (free for public repositories), with the same branch and
+  path filters plus manual runs, read-only permissions, concurrency
+  cancellation and a 45-minute timeout. It checks the bundle id, the minimum
+  iOS version (15.0), the absence of the `remote-notification` background
+  mode and of any `aps-environment` entitlement, and that
+  `flutter_local_notifications` and the `com.billfern.app/device` channel
+  are linked. No secrets, signing, uploads or deployment. First green run:
+  47322022411 (Xcode 26.6, iOS Simulator SDK 26.5). A build is not proof of
+  delivery.
 
 Platform folders change only in N2 and N5, as listed here.
 
+### 15.4 N2 implementation notes (revision 5)
+
+- **AGP:** stays 9.1.0. The CI debug APK build (compileSdk 37, desugaring)
+  passes, so the 9.1.1 upgrade isn't necessary (D14).
+- **Scheduling instant:** `fireAt` (computed with the rules in 10.2) is
+  passed to `zonedSchedule` as a `TZDateTime` in the `UTC` location. iOS
+  (`NSTimeZone`) and Android (`ZoneId`) then fire at that exact instant and
+  never re-apply their own zone database to Billfern's times. A zone change
+  is handled by recalculating (10.3).
+- **Permission state:** neither platform's plugin API tells "never asked"
+  from "refused". Revision 6 (N3): whether a request was ever made is
+  persisted at **device level** (`PermissionRequestHistory`,
+  `shared_preferences` key `notification_permission_requested`), because
+  the OS permission belongs to the installation, not an account. A disabled
+  state reads `notDetermined` before any request and `denied` after one
+  (refused, or granted and later turned off), also after a restart. The OS
+  stays the source of truth for the current authorization; failed or
+  unanswered requests aren't recorded. A request after an earlier refusal
+  returns immediately without a prompt.
+- **Taps (revision 6, N3):** `NotificationTapBuffer` keeps taps that arrive
+  before anything listens. It holds at most 8 taps (oldest dropped first),
+  in memory only and with decoded payloads only (no text). It delivers each
+  validated response once, including when a launch tap is reported again as
+  a warm tap, and is cleared on every identity change. Nothing navigates
+  from it until N5, which keeps the final identity and destination
+  validation (12.3).
+- **Opening settings:** through the approved native channel (D6), not the
+  plugin's `openAppNotificationSettings`.
+- **iOS:** no `setPluginRegistrantCallback`; it is only needed for background
+  notification actions, which Phase 7 doesn't use.
+- **Fake gateway:** implemented in N3 (`test/features/notifications/
+  fake_notification_gateway.dart`), with failure injection, a call log, a
+  concurrency probe and mid-call hooks; N2's adapter tests drive the real
+  plugin over a mocked channel.
+- **Not yet performed:** the simulator spike (18, N2 acceptance), any
+  delivery or tap test, and reading the zone id on a device.
+
 ## 16. Testing Strategy
 
-All **530** existing tests are preserved. New tests use the existing helpers
+All **534** existing tests are preserved. New tests use the existing helpers
 (`appTestOverrides`, `pumpBillfern`, the fixed clock on Tue 24 Nov 2026 09:00,
 en_US).
 
@@ -1035,12 +1394,55 @@ documentation. **None starts before Phase 6A is validated and merged.**
 | Milestone | Content | Acceptance |
 |---|---|---|
 | **N0 — Specification and architecture** ✅ | This document; decisions | **Specification-approved 2026-12-03**; every decision in section 22 approved |
-| **N1 — Notification domain and preferences** | Preferences, overrides, legacy seeding, identity-scoped stores, `ReminderPlanner`, `WallClock` (DST rules), `ReminderCopy`, payload codec and validation, ids and fingerprints; `timezone` promoted to direct | Pure Dart: no UI, no native code, nothing scheduled. Tests 16.1 and 16.4. Existing tests unchanged |
-| **N2 — Native notification integration** | Gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
-| **N3 — Scheduling and reconciliation** | Operation queue, identity generations, reconciler, failure recovery, triggers (data, resume, midnight, zone, permission), identity hooks in `LocalStoreController` and `AuthController`, cap, replenishment notice | Tests 16.2 |
-| **N4 — Notification settings UI** | Settings screen, Settings row, deliberate permission flow, denied and delivery status, preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet` | Widget, accessibility and overflow tests |
-| **N5 — Subscription integration and deep links** | Per-subscription control (replacing the legacy chip row), validated `NotificationRouter`, warm and cold launches | Deep-link and form tests; no change to `Subscription`, codec or SQL |
+| **N1 — Notification domain and preferences** ✅ | Preferences, overrides (explicit Default), legacy import, identity-scoped stores, `ReminderPlanner`, `WallClock` (DST rules) over the `ZoneRules` interface, `ReminderCopy`, payload codec and validation, ids and fingerprints, gateway and resolver interfaces | Pure Dart: no UI, no native code, no dependency change, nothing scheduled. Tests 16.1 (time zones with fixtures) and 16.4. Existing tests unchanged |
+| **N2 — Native notification integration** 🟡 implementation-complete; runtime validation outstanding | `timezone` promoted to direct with the bundled `latest_all` database and its `ZoneRules` adapter (moved from N1, revision 4), the verified platform fallback, IANA validation on the simulator; gateways (plugin, no-op, fake), the native channel (zone id, settings), initialization, Android manifest, `compileSdk 37` (D15), desugaring, AGP 9.1.1 if confirmed necessary (D14), bell icon, iOS delegate under UIScene, Android APK CI job | Spike in the Billfern Simulator: one test notification shown and tapped; zone id read; CI APK build green |
+| **N3 — Scheduling and reconciliation** 🟡 implemented; runtime validation outstanding | Operation queue, identity generations, reconciler, failure recovery, triggers (data, resume, midnight, zone, permission), identity hooks in `LocalStoreController` and `AuthController`, cap, replenishment notice | Tests 16.2 |
+| **N4 — Notification settings UI** 🟡 implemented; visual and native review outstanding | Settings screen, Settings row, deliberate permission flow, denied and delivery status, preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet` | Widget, accessibility and overflow tests |
+| **N5 — Subscription integration, deep links and notification centre** 🟡 implemented; runtime validation outstanding | Per-subscription control (replacing the legacy chip row), validated tap routing, warm and cold launches, and (approved scope addition) the notification centre behind the dashboard bell (14.8) | Deep-link, form and centre tests; no change to `Subscription`, codec or SQL |
 | **N6 — Validation and hardening** | Specification audit, CI regression, manual iOS (and, if feasible, Android) validation, documentation, final report | Every item reported as passed, failed or not performed |
+
+### 18.2 N6 validation plan (prepared with N5)
+
+Status labels: **automated** (unit and widget tests in CI), **compiled**
+(CI native builds), **runtime** (observed on a simulator, emulator or
+device). Nothing below is marked passed until it has been observed.
+
+| # | Check | Platform | Kind | Status |
+|---|---|---|---|---|
+| V1 | Spec audit of sections 5–14 against the code | — | review | to do |
+| V2 | Full regression, analyzer and format in CI | — | automated | passed in CI (972 tests, run 47403945742) |
+| V3 | Android APK and unsigned iOS Simulator builds | both | compiled | passed in CI (47403959407, 47403959420) |
+| V4 | Permission prompt appears only after "Continue" (settings and centre) | iOS Simulator, Android | runtime | not performed |
+| V5 | A reminder is delivered at the expected local time (debug-only short-offset hook, to be approved) | iOS Simulator, Android | runtime | not performed |
+| V6 | Foreground presentation | both | runtime | not performed |
+| V7 | Warm tap → details; back → list | both | runtime | not performed |
+| V8 | Cold-start tap → details after launch | both | runtime | not performed |
+| V9 | Replenishment notice tap → reminder settings | both | runtime | not performed |
+| V10 | Stale tap after sign-out / sign-in → Home with notice | both | runtime | not performed |
+| V11 | Denied state, "Open Settings" opens the system page, return refreshes | both | runtime | not performed |
+| V12 | Device IANA zone id read; time-zone change reschedules on next open | iOS Simulator, device | runtime | not performed |
+| V13 | Lock-screen privacy: `hideDetails` text; Android redacted lock screen | both | runtime | not performed |
+| V14 | Android reboot restores pending reminders (`adb reboot`) | Android emulator | runtime | not performed |
+| V15 | Doze (`dumpsys deviceidle force-idle`) delivery is late, not lost | Android emulator | runtime | not performed |
+| V16 | VoiceOver: settings, centre, sheet, details row | iOS | runtime | not performed |
+| V17 | TalkBack: same screens | Android | runtime | not performed |
+| V18 | Visual review: settings, centre, sheet, form row, small screens | iOS Simulator | runtime | not performed |
+| V19 | Pending count never above 48; no duplicates after repeated opens | both | runtime | not performed |
+
+Resource rules (CLAUDE.md) apply: the Billfern Simulator only, one
+platform at a time, resource checks first. Phase 7 is not merged while V4–
+V19 are outstanding unless the user approves a documented development-only
+exception.
+
+### 18.1 Requirements added after N2 (revision 6)
+
+| Requirement | Milestone |
+|---|---|
+| Persist the permission-request history at device level, so a refusal isn't shown as "never asked" after a restart; the OS stays the source of truth; never request automatically (15.4) | N3 (gateway and storage); N4 shows it |
+| Bounded, in-memory, de-duplicated tap buffer between plugin initialization and listener registration, cleared on identity changes (15.4) | N3 |
+| Final identity and destination validation of every tap before any navigation (12.3); never navigate from an unvalidated payload | N5 |
+| Notification cleanup failures never block sign-out, deletion or erase; `isolationPending` persists across restarts; identity invalidation is never debounced (8.6) | N3 |
+| Unsigned iOS Simulator build in CI (15.3) | N2 validation (done before N3) |
 
 ## 19. Risks
 

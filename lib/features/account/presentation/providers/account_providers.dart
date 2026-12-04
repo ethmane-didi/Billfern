@@ -6,6 +6,7 @@ import '../../../../core/config/supabase_config.dart';
 import '../../../../shared/data/local_store.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
+import '../../../notifications/presentation/providers/reminder_scheduling_providers.dart';
 import '../../data/auth_repository.dart';
 import '../../domain/auth_models.dart';
 import '../../domain/guest_migration.dart';
@@ -53,8 +54,20 @@ class AuthController extends Notifier<AuthStatus> {
     }
   }
 
+  /// Renewal reminders: every identity change goes through here, so the
+  /// previous identity's notifications are cleared before the store
+  /// switches (Phase 7, section 8.1). Cleanup failures never stop the
+  /// switch itself.
+  ReminderSchedulingController get _reminders =>
+      ref.read(reminderSchedulingProvider.notifier);
+
   Future<void> _switchTo(LocalIdentity identity) async {
-    await ref.read(activeLocalStoreProvider.notifier).switchTo(identity);
+    final stores = ref.read(activeLocalStoreProvider.notifier);
+    if (ref.read(activeLocalStoreProvider)?.identity == identity) {
+      await stores.switchTo(identity);
+    } else {
+      await _reminders.changeIdentity(() => stores.switchTo(identity));
+    }
     ref.read(subscriptionsProvider.notifier).reload();
   }
 
@@ -85,10 +98,13 @@ class AuthController extends Notifier<AuthStatus> {
     if (current is! SignedIn) return;
     await _repository.deleteAccount();
     state = const SignedOut();
-    await ref
-        .read(activeLocalStoreProvider.notifier)
-        .destroy(LocalIdentity.account(current.user.id));
-    await _switchTo(LocalIdentity.guest);
+    final stores = ref.read(activeLocalStoreProvider.notifier);
+    // Notifications are cleared before the account's file is destroyed.
+    await _reminders.changeIdentity(() async {
+      await stores.destroy(LocalIdentity.account(current.user.id));
+      await stores.switchTo(LocalIdentity.guest);
+    });
+    ref.read(subscriptionsProvider.notifier).reload();
   }
 
   /// Erases this device's copy of the current identity's data.
@@ -99,8 +115,12 @@ class AuthController extends Notifier<AuthStatus> {
   Future<void> eraseThisDevice() async {
     final controller = ref.read(activeLocalStoreProvider.notifier);
     final identity = controller.identity;
-    await controller.destroy(identity);
-    if (!identity.isGuest) await controller.switchTo(identity);
+    // The erased file takes its reminder scope with it: the old scope's
+    // notifications are cleared first, and a new scope is generated.
+    await _reminders.changeIdentity(() async {
+      await controller.destroy(identity);
+      if (!identity.isGuest) await controller.switchTo(identity);
+    });
     ref.read(subscriptionsProvider.notifier).reload();
     ref.invalidate(guestMigrationProvider);
   }

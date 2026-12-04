@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sembast/sembast.dart';
 
 import '../../features/insights/data/insight_state_repository.dart';
+import '../../features/notifications/data/notification_preferences_repository.dart';
 import '../../features/sync/data/sync_store.dart';
 import 'subscription_database.dart';
 import 'subscription_repository.dart';
@@ -50,13 +51,15 @@ class LocalIdentity {
 }
 
 /// An opened local database for one [identity]: subscriptions, insight
-/// state (budget, review marks, dismissals), plus sync state for accounts.
+/// state (budget, review marks, dismissals), renewal-reminder settings,
+/// plus sync state for accounts.
 class LocalStore {
   LocalStore({
     required this.identity,
     required this.database,
     required this.subscriptions,
     required this.insightState,
+    required this.notificationSettings,
     this.sync,
   });
 
@@ -67,6 +70,11 @@ class LocalStore {
   /// Local-only insight state in the same file (never synced), so it shares
   /// this identity's isolation, erase and deletion.
   final SembastInsightStateRepository insightState;
+
+  /// Renewal-reminder preferences and per-subscription overrides in the same
+  /// file (device-local, never synced), so they share this identity's
+  /// isolation, erase and deletion.
+  final NotificationPreferencesRepository notificationSettings;
 
   /// Outbox, versions, cursor and conflicts. `null` for the guest store.
   final SyncStore? sync;
@@ -109,6 +117,10 @@ class SembastLocalStoreOpener implements LocalStoreOpener {
       database: database,
       subscriptions: subscriptions,
       insightState: await SembastInsightStateRepository.open(
+        database,
+        subscriptions,
+      ),
+      notificationSettings: await SembastNotificationPreferencesRepository.open(
         database,
         subscriptions,
       ),

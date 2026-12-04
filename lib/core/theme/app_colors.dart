@@ -57,6 +57,11 @@ abstract final class AppColors {
   /// cream).
   static const Color textMuted = Color(0xFF6B6B73);
 
+  /// Small secondary copy placed directly on the background gradient,
+  /// whose lavender and mint stops are darker than white (5.3:1 on
+  /// lavender, 6.4:1 on white). Use [textMuted] on cards.
+  static const Color textMutedOnGradient = Color(0xFF5E5E66);
+
   static const Color textOnDark = surface;
 
   /// Secondary text on [midnight] surfaces (≈6.7:1).
