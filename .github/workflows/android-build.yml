@@ -42,7 +42,9 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.47.2"
-  ANDROID_PLATFORM: "platforms;android-37"
+  # Google publishes API 37 as "android-37.0" (there is no "android-37"
+  # package). Licenses are accepted, so AGP can fetch anything else it needs.
+  ANDROID_PLATFORM: "platforms;android-37.0"
 
 jobs:
   apk:
@@ -64,9 +66,9 @@ jobs:
       - name: Install Android SDK platform 37
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses > /dev/null
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --install "$ANDROID_PLATFORM"
-          "$SDKMANAGER" --list_installed | grep -E "platforms;android-37|build-tools"
+          "$SDKMANAGER" --list_installed | grep -F "$ANDROID_PLATFORM"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
