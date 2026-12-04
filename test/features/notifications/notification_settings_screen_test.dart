@@ -319,8 +319,9 @@ void main() {
         ),
       );
       expect(find.text('Reminders are on'), findsOneWidget);
-      expect(find.text('Spotify renews tomorrow'), findsOneWidget);
       expect(tester.getSemantics(_masterSwitch), isSemantics(isToggled: true));
+      await _scrollToEnd(tester);
+      expect(find.text('Spotify renews tomorrow'), findsOneWidget);
     });
 
     testWidgets('granted already: turns on without a prompt', (tester) async {
