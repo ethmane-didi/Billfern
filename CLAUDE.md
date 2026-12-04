@@ -41,9 +41,18 @@ premium plans.
 
 ### Current phase
 
-Local-first app with **optional** Supabase accounts, cloud backup and sync (Phase 5).
-**Do not integrate** OpenAI, RevenueCat, payments, banking, exchange-rate APIs or
-notification scheduling until asked.
+Phase 6A: **Local Smart Insights** on `feat/ai-insights`, following
+`docs/specifications/phase-06-ai-insights.md`. Only the milestones the user has
+approved are in scope; each later milestone needs its own approval.
+
+- **Local insights only:** deterministic Dart, offline, for guests and accounts.
+- **Do not integrate** OpenAI or any AI service (that's Phase 6B, still blocked by
+  hosted Phase 5 validation), RevenueCat, payments, banking, exchange-rate APIs or
+  notification scheduling until asked.
+- Phase 6A adds no backend, Supabase changes, migrations or dependencies.
+- Insight figures come only from the existing calculators (`SpendingCalculator`,
+  `AnalyticsCalculator`, `Money`). Never add a second financial engine.
+- Preserve every Phase 5 rule (offline-first, identity isolation, sync, security).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -55,12 +64,14 @@ notification scheduling until asked.
 | 3.1 — Branding | Official logo (`BillfernLogo`), first-launch welcome, onboarding gate, Settings About | ✅ Done |
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
-| Later | AI insights (6), notifications (7), monetization (8): see `docs/specifications/` | ⏳ |
+| 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 📝 N0 specification-approved; implementation (N1 onwards) not started and needs approval |
+| Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
-recent rows open subscription details. Notifications and the smart tip still show a
-"coming soon" snackbar (`showComingSoon`). Analytics is the `AnalyticsScreen` tab
-(see Analytics).
+recent rows open subscription details. The insight preview opens the top insight's
+details or the Insights overview. Notifications still show a "coming soon" snackbar
+(`showComingSoon`). Analytics is the `AnalyticsScreen` tab (see Analytics).
 
 **Design reference:** `docs/design/dashboard-reference.png` is the primary visual guide
 (dashboard, subscriptions list and analytics screens). Match its layout, proportions,
@@ -247,9 +258,9 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
 - Mock data is built relative to `today`. Tests use `appTestOverrides` from
   `test/helpers/fixed_clock.dart`: a fixed clock (Tue 24 Nov 2026, 09:00) and an
   en_US device locale, so the display currency is USD.
-- AI insights come from `MockSavingsInsightEngine` (local rules, no network) behind
-  `savingsInsightEngineProvider`. The UI presents them as a "Smart tip" tagged
-  *Sample data*, never as real AI analysis. Swap the provider to integrate OpenAI later.
+- The dashboard's insight preview (`InsightPreviewCard`) reads the shared insight
+  feed (see Insights). The Phase 2 mock engine and "Smart tip" card were removed in
+  A5.
 - Sample data (`buildMockSubscriptions`) is only ever served by
   `DemoSubscriptionRepository`; see Subscriptions and persistence.
 
@@ -274,7 +285,8 @@ source, and no local operation waits for the network.
   `SupabaseSyncRemote` also caps each call at 20 s. Regression tests:
   `test/features/sync/sync_reconnect_test.dart`.
 - **Identity-scoped storage** (`shared/data/local_store.dart`): one sembast file per
-  identity. The guest uses `billfern.db` (unchanged, so existing installs keep their
+  identity, holding subscriptions, sync state (accounts) and Phase 6A insight
+  state. The guest uses `billfern.db` (unchanged, so existing installs keep their
   data). Each account uses `billfern_account_<userId>.db`.
   - `activeLocalStoreProvider` (`LocalStoreController`) opens the new file before
     swapping, serializes switches, and closes the old file.
@@ -431,8 +443,14 @@ source, and no local operation waits for the network.
 - **Smart suggestions** (`RuleBasedSuggestionEngine` behind
   `smartSuggestionEngineProvider`) are local rules:
   - duplicate service (same `catalogId` or name)
-  - overlapping music, streaming or cloud-storage services (savings assume keeping
-    the most expensive one)
+  - overlapping services in the same curated **`OverlapGroup`** (savings assume
+    keeping the most expensive one):
+    - groups live in `shared/models/overlap_group.dart`
+    - catalog ids map to groups in `shared/data/catalog_overlap_groups.dart`
+    - catalog services without a group (YouTube Premium, consoles, Adobe CC and
+      Lightroom) never overlap
+    - custom subscriptions fall back by category: music, entertainment and cloud
+      storage join that category's main group
   - annual renewals within 60 days (plans billed every six months or less often)
   - the largest subscription (at least 10% of monthly spending, three or more
     subscriptions)
@@ -468,6 +486,232 @@ source, and no local operation waits for the network.
 - **Known limitations:** history starts when a subscription is added (there's no
   backfill), ended records can't be erased from the UI yet, and paused subscriptions
   are never projected.
+
+### Insights (Phase 6A, `features/insights/`)
+
+Milestones A0 to A5 are implemented: the domain, the engine, local state,
+providers, the calculators, the Insights screens and the dashboard preview.
+A6 (hardening): the audit fixes below are in and the full suite passes in CI
+(534 tests, 0 skipped; run 47087831857 on `3dee53c`). Phase 6A is
+**development-ready, not production-ready**. The full manual review was
+deferred until before release under an explicitly approved development-only
+exception; the outstanding release requirements are listed in section 31 of the
+Phase 6 specification. Do not describe 6A as manually validated until that
+review has been done.
+
+- **Hardening (A6):**
+  - **Converted percentages are estimates.** `InsightCopy.estimatedPercent`
+    prefixes "≈" whenever a share, growth or budget percentage comes from
+    converted amounts ("Up ≈ 12%", "represents ≈ 28%", "≈ 104% used"), in
+    copy, key figures, `EvidenceFacts` and `BudgetCopy`. Same-currency
+    figures stay exact. `RenewalEvidence.shareIsEstimate` records whether a
+    renewal's share involved a conversion (the charge or the monthly total).
+  - `InsightTile` shows the key figure (specification section 12.4) and
+    includes it in its semantics label.
+  - Related subscriptions on the detail screen show `UserSubscriptionLogo`.
+  - Storage failures never block: the budget editor keeps the input and
+    shows "Couldn't save that change. Try again." (the button stays usable),
+    the detail screen's actions show the same snackbar, and housekeeping is
+    best effort (a failed reconcile is ignored and retried on the next
+    recomputation).
+
+- **Dashboard preview (A5)** (`presentation/widgets/insight_preview_card.dart`):
+  - `InsightPreviewCard` sits where the Phase 2 `AiInsightCard` was. It shows
+    the single top-ranked visible insight with "Top insight", its text
+    priority label, title, message, key figure and "See all insights".
+  - `insightPreviewProvider` selects only the top insight and the visible
+    count from `insightFeedProvider`, so the card rebuilds only when those
+    change. Same ranking, wording and dismissals as Analytics and the
+    Insights screen; identity-scoped like the feed.
+  - `InsightCopy.keyFigure` returns an `InsightFigure` (label, value,
+    `isEstimate`) from the evidence only: potential savings a year
+    (overlaps), projected charge (renewals), projected total (clusters;
+    `null` when an amount has no rate), signed annualized change (price),
+    current terms, share of monthly spending, growth, budget used.
+  - Converted figures carry "≈" and a `ConversionNote` (mock rates are
+    labelled as mock). Sample insights are tagged "Sample data".
+  - No visible insight: a quiet "No insights right now" line that opens the
+    overview. No subscriptions: nothing (the dashboard empty state remains).
+  - Tapping the insight goes to `insightDetails(id)` and "See all insights"
+    to `AppRoutes.insights` (both in the Analytics branch, so back leads to
+    Insights, then Analytics).
+  - Removed: `MockSavingsInsightEngine`, `savingsInsightEngineProvider`,
+    `savingsInsightProvider`, `SavingsInsight`, `AiInsightCard` and
+    `SubscriptionCategory.isInterchangeable`.
+- **Exchange-rate disclosure (A5):** `BudgetOverviewCard` (overview and
+  editor) and the detail screen's evidence show a `ConversionNote` whenever a
+  figure is converted or a total excludes subscriptions.
+
+- **Screens (A4)** (`presentation/screens/`, `presentation/widgets/`):
+  - `InsightsScreen` (`/analytics/insights`, inside the Analytics branch). It
+    shows:
+    - the `SavingsOverviewCard` (midnight; the top overlap or largest-subscription
+      scenario, with annualized and avoidable payments kept separate)
+    - the top 5 priority recommendations
+    - spending patterns, with category concentration from
+      `categoryBreakdownProvider`
+    - upcoming renewals
+    - the `BudgetOverviewCard`
+    - dismissed insights with "Show dismissed"
+    - the empty and sample states
+  - `InsightDetailScreen` (`/analytics/insights/:id`) shows `EvidenceFacts`,
+    related subscriptions (which open their details), mark or clear review,
+    dismiss or restore, and "Explore scenario". An unknown or other-identity id
+    shows "no longer current".
+  - `BudgetEditorScreen` (`/analytics/insights/budget`, root navigator):
+    - input goes through `MoneyParser`, with a live preview and a currency picker
+      that preserves the budget's currency
+    - remove asks for confirmation
+    - it remembers the repository it opened for and refuses to save after an
+      identity or data-mode switch
+  - `showSavingsScenarioSheet` (root navigator, `DraggableScrollableSheet`):
+    - each active subscription offers Keep, Cancel or Pause (1–12 months)
+    - selections are ephemeral sheet state, reset on identity or mode changes
+    - figures come from `savingsScenarioProvider(ScenarioRequest)`
+    - it shows prepaid-period warnings, missing-rate notes, skipped selections
+      and the "hypothetical" disclaimer
+  - Analytics' `SmartSuggestionsSection` previews the top 3 insights from
+    `insightFeedProvider` (same ranking and wording) and adds "See all
+    insights". The Phase 4 combined potential-savings card stays.
+  - `insight_presentation.dart` holds icons, **text** priority and budget-level
+    labels (never colour alone), `BudgetCopy` and `ScenarioCopy`.
+  - Tappable cards put `onTap` on their excluding `Semantics` so screen readers
+    can activate them.
+  - The app is light-only (`ThemeMode.light`); a dark system setting keeps the
+    light design.
+  - `AppRoutes.insights`, `insightDetails(id)` and `budgetEditor`.
+- **UI providers** (`insight_ui_providers.dart`): `insightByIdProvider`
+  (visible or dismissed, current identity only), `scenarioSelectionsFor` /
+  `offersScenario`, `ScenarioRequest` + `savingsScenarioProvider`, and
+  `featuredSavingsProvider`.
+
+- **Calculators (A3):**
+  - `BudgetCalculator` (`domain/budget_status.dart`) returns a `BudgetStatus`:
+    - levels `none`, `incomplete`, `under`, `nearLimit` (90% or more),
+      `atLimit` (exactly equal) and `over`
+    - exact integer thresholds
+    - the budget keeps its own currency, converted only for the comparison
+    - `incomplete` when the budget or spending lacks a rate, with no percentage
+      or remaining figure
+  - `SavingsScenarioCalculator` (`domain/savings_scenario.dart`) returns a
+    `SavingsScenario`:
+    - cancel, or pause for 1–12 months
+    - monthly, annualized and avoidable payments kept separate
+    - each subscription once, with skips reported
+    - per-subscription conversion through `SpendingCalculator`
+    - the revised monthly cost is `null` when incomplete
+    - pure: it never modifies subscriptions
+  - `BudgetRule` produces `budgetNearLimit` (medium) and `budgetExceeded`
+    (high). `budgetStatusProvider` uses the dashboard hero total.
+- **Limits:** the engine returns every eligible insight to providers
+  (`limit: null`). `InsightFeed.compose` filters dismissals **before** applying
+  the 20-insight limit, and housekeeping sees every eligible insight.
+
+- **Local state (A2)** (`domain/insight_state.dart`,
+  `data/insight_state_repository.dart`):
+  - `InsightState` holds `SubscriptionBudget` (`Money` in its own currency,
+    validated: above 0 and at most 1,000,000 major units), `ReviewMark`s and
+    `InsightDismissal`s (fingerprint, priority, `dismissedAt`, `lastSeenOn`,
+    `validUntil`).
+  - `SembastInsightStateRepository` uses three stores (`insight_budget`,
+    `insight_reviews`, `insight_dismissals`) in **the identity's own database
+    file**, opened with `LocalStore.insightState`. No parallel database, no
+    sync, no migration.
+  - Erasing this device and account deletion remove it with the file.
+  - It loads once and writes through; corrupt records are skipped, not
+    deleted.
+  - `InMemoryInsightStateRepository` covers sample mode (a fresh one per sample
+    session, so nothing is ever persisted) and widget tests without a store.
+  - Guest state is never transferred to an account.
+- **Providers (A2)** (`presentation/providers/insight_providers.dart`):
+  - `insightStateRepositoryProvider` follows `dataModeProvider` and
+    `activeLocalStoreProvider`.
+  - `InsightStateController` handles the budget, review marks, dismiss,
+    restore and reconcile. Each action captures its repository before awaiting
+    and publishes only if that repository is still current, so an action that
+    outlives an identity switch writes to the old (closed) database or is
+    dropped, never into another identity.
+  - `generatedInsightsProvider` runs `LocalInsightEngine` on subscriptions,
+    history, today, the converter (display currency and rates) and review
+    marks.
+  - `insightFeedProvider` applies dismissals.
+  - `insightHousekeepingProvider` reconciles in a microtask after
+    recomputation, never inside a build.
+- **Dismissal rules** (`domain/insight_feed.dart`):
+  - An insight stays hidden only while its fingerprint is unchanged **and** its
+    priority hasn't risen.
+  - Housekeeping:
+    - drops a dismissal whose evidence changed, whose `validUntil` has passed,
+      or that hasn't been generated for more than 30 days
+    - otherwise refreshes `lastSeenOn`
+    - drops review marks of subscriptions that are gone or ended, checked
+      against the repository's **own** identity's subscriptions
+
+- **`LocalInsightEngine`** (pure, offline) **extends Phase 4**:
+  - Duplicate, overlap, annual-renewal and largest-subscription insights come from
+    `RuleBasedSuggestionEngine`, mapped by `insight_rules/suggestion_rules.dart`.
+  - New rules (`insight_rules/`):
+    - **price and terms changes:** the latest revision versus the current terms,
+      same-currency monthly equivalents only; a currency change is a
+      `termsChange`, never a percentage
+    - **high-cost renewal:** at least 25% of monthly spending, within 14 days
+    - **renewal cluster:** at least 3 payments from 2 or more subscriptions within
+      7 days, starting in the next 30 days
+    - **review reminder:** 14 days ahead, for subscriptions the user marked
+    - **spending growth:** `AnalyticsCalculator.trend`, 6 months, unchanged
+      `PeriodComparison`; no exchange-rate attribution
+  - Pipeline: rules → priority, id and fingerprint → drop expired → merge renewal
+    insights for the same payment → rank → one per (kind, subscription set) → at
+    most 20.
+- **Model:**
+  - `Insight` holds the id, kind, `InsightPriority`, typed **`InsightEvidence`**
+    (sealed), subscription ids, fingerprint, `validUntil`, source and `isSample`.
+  - Evidence keeps original-currency amounts separate from display-currency ones
+    (`isEstimate`). Budget kinds exist; their rule comes with A3.
+- **Identity** (`insight_identity.dart`):
+  - id = `<kind>:<sorted ids>[:<scope>]`, where the scope is a renewal date,
+    change date or period.
+  - The fingerprint is FNV-1a 64 over the canonical evidence: subscription
+    prices, cycle, status and revisions (never names or notes), plus the display
+    currency and `rateStateKey`.
+- **Priorities and ranking** (`insight_ranking.dart`): the approved thresholds,
+  kept in `InsightPriorities`. The order is priority, then due date, then
+  converted monthly impact, then change recency, then kind and id.
+- **Financial rules:**
+  - Figures come only from `SpendingCalculator`, `AnalyticsCalculator` and
+    `Money`; never add a second engine.
+  - Percentages are integer basis points (`InsightMath`).
+  - Shares are suppressed when the monthly total excludes subscriptions (missing
+    rates).
+  - Annualized changes use exact annual equivalents.
+- **Wording:** `presentation/insight_copy.dart` generates all text from evidence.
+  Tests ban usage claims, guarantees, refunds, pressure and "accidental".
+  Duplicates acknowledge separate accounts.
+- **Tests:**
+  - `insights_screens_test.dart`: overview states, Analytics link, details,
+    dismiss, restore, review, all budget levels, validation, currency
+    preservation, missing rates, the scenario sheet (pre-selection, pause
+    stepper, prepaid and missing-rate warnings), sample mode, small screens and
+    large text, tap targets, dark system setting, and identity switches with an
+    open editor or detail screen
+  - `insight_preview_card_test.dart`: the dashboard preview (key figure,
+    navigation and back, quiet line, empty dashboard, sample tag, mock-rate
+    note, dismiss and restore, semantics, small screens)
+  - `scenario_selection_test.dart` (A6): per-row scenario selections (Spotify
+    alone, Netflix alone, option changes, scrolling, converted display
+    currency)
+  - `insight_hardening_test.dart` (A6): tile key figure and semantics,
+    related-subscription logos, budget save and dismissal storage failures
+    (a failing `InsightStateRepository`); converted-percentage estimates in
+    `insight_copy_test.dart`
+  - `insight_ui_providers_test.dart` (including the preview following the
+    identity) and the preview group in `dashboard_providers_test.dart`
+  - `test/features/insights/`: identity, engine, copy, state rules,
+    repository persistence and providers (identity switching, sign-out,
+    deletion, erase, sample isolation, writes during switches, recomputation,
+    housekeeping), sharing `insight_fixtures.dart`
+  - `test/shared/data/catalog_overlap_groups_test.dart`
+  - curated-group regressions in `smart_suggestion_engine_test.dart`
 
 ### Multi-currency
 
@@ -695,7 +939,8 @@ In order:
 - `UpcomingRenewalsSection`: horizontal cards, two per width, with a plan tag.
 - `CategoryBreakdownCard`: "Where your money goes". A custom-painted donut with round
   caps and a hatched "Other" slice, plus a bar legend. Stacks below 290 px.
-- `AiInsightCard`: "Smart tip", tagged *Sample data*.
+- `InsightPreviewCard` (from `features/insights/`): the top insight with its key
+  figure and "See all insights".
 - `SpendingTrendCard`: a yellow `fl_chart` area line, with a mint marker on the
   current month.
 - `RecentlyAddedSection`: list rows.
@@ -734,8 +979,9 @@ flutter test
 ```
 
 - `test/flutter_test_config.dart` disables Google Fonts runtime fetching so tests stay hermetic.
-- `test/helpers/app_harness.dart`: `pumpBillfern(seed:, mode:, size:, textScale:)` pumps
-  the whole app with an in-memory personal repository (returned for assertions). It
+- `test/helpers/app_harness.dart`: `pumpBillfern(seed:, mode:, size:, textScale:,
+  overrides:)` pumps the whole app with an in-memory personal repository (returned for
+  assertions); `overrides` are applied last. It
   also provides `openTab`, `tapVisible` (scrolls lazy lists and centres targets away
   from the floating nav), `enterField`, `scrollToTop`, `tapBack` and `pickDay`.
 - `test/helpers/fixed_clock.dart`: `emptyAppTestOverrides` (first launch) and

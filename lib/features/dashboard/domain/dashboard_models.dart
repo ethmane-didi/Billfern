@@ -153,35 +153,3 @@ class ProjectedPayment {
   /// [amount] in the display currency, or `null` when no rate is available.
   final Money? convertedAmount;
 }
-
-/// A savings recommendation shown in the smart tip card. Presentation
-/// builds the wording, so amounts are formatted in the user's locale.
-@immutable
-class SavingsInsight {
-  const SavingsInsight({
-    required this.category,
-    required this.keep,
-    required this.cancel,
-    required this.annualSavings,
-    required this.isEstimate,
-  });
-
-  final SubscriptionCategory category;
-
-  /// The service worth keeping (the most expensive overlap).
-  final Subscription keep;
-
-  /// Overlapping services that could be cancelled.
-  final List<Subscription> cancel;
-
-  /// Yearly savings from cancelling [cancel], in the display currency.
-  final Money annualSavings;
-
-  /// Whether [annualSavings] includes converted amounts.
-  final bool isEstimate;
-
-  /// All subscriptions involved, most expensive first.
-  List<Subscription> get subscriptions => [keep, ...cancel];
-
-  String get title => 'Overlapping ${category.label.toLowerCase()} services';
-}

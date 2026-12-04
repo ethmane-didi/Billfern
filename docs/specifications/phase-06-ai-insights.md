@@ -257,13 +257,44 @@ status (they are excluded from current totals, renewals and projections).
 ### 6.1 Duplicate and overlapping services
 
 - Reuse `RuleBasedSuggestionEngine` duplicate and overlap rules.
-- **Functional groups.** Add an optional `overlapGroup` field to catalog entries in
-  `tool/catalog/build_catalog.py` (for example `videoStreaming`, `musicStreaming`,
-  `cloudStorage`, `aiAssistant`, `fitness`, `productivitySuite`) and regenerate the
-  catalog. No prices are ever added.
-- Overlap uses `overlapGroup` when present. Custom subscriptions without a group fall
-  back to the existing `overlapCategories` rule. Two subscriptions in the same broad
-  category but different groups are **not** an overlap.
+- **Functional groups (approved at A1).** Overlap groups are curated in the app, not
+  in the generated catalog:
+  - The `OverlapGroup` enum lives in `lib/shared/models/overlap_group.dart`.
+  - `CatalogOverlapGroups.byCatalogId` in
+    `lib/shared/data/catalog_overlap_groups.dart` maps catalog ids to groups.
+  - Regenerating the catalog would mean downloading Simple Icons and rewriting
+    logo assets, so the catalog JSON and logos are unchanged.
+  - A test checks that every curated id exists in the catalog, in the group's
+    category, and that each group has at least two services.
+  - No prices are ever added.
+- **The 11 approved groups:**
+  - **Video streaming:** Netflix, Disney+, HBO Max, Prime Video, Apple TV+, Hulu,
+    Paramount+, Peacock, Crunchyroll, Viaplay, TV 2 Play
+  - **Music streaming:** Spotify, Apple Music, YouTube Music, TIDAL, Deezer,
+    SoundCloud
+  - **AI assistants:** ChatGPT, Claude, Gemini, Perplexity, Mistral
+  - **AI coding assistants:** Cursor, GitHub Copilot
+  - **Cloud storage:** iCloud+, Google One, Dropbox, OneDrive, Proton Drive
+  - **Office suites:** Microsoft 365, Google Workspace
+  - **Note-taking:** Notion, Evernote, Obsidian
+  - **VPNs:** NordVPN, ExpressVPN, Proton VPN, Surfshark
+  - **Password managers:** 1Password, Bitwarden
+  - **Meditation:** Headspace, Calm
+  - **Audiobooks:** Storytel, Audible
+- **Deliberately ungrouped:** these are not substitutes, so they never overlap:
+  - YouTube Premium
+  - console subscriptions (platform-bound)
+  - Adobe Creative Cloud and Lightroom (one contains the other)
+  - fitness, design and learning services
+- **Rules:**
+  - Catalog services use their curated group; a catalog service without a group
+    never overlaps.
+  - Custom subscriptions keep the Phase 4 fallback by category: music,
+    entertainment and cloud storage join that category's main group.
+  - Two subscriptions in the same broad category but different groups (or none)
+    are **not** an overlap.
+- `SmartSuggestion.overlapGroup` carries the group, and `AnalyticsCopy` uses the
+  group's noun for groups beyond the Phase 4 categories.
 - Copy: "You have three video streaming subscriptions. Review whether all three are
   still useful to you."
 
@@ -337,8 +368,15 @@ when it has a projected renewal within 14 days.
 
 ### 6.9 Volume limits
 
-- At most 20 local insights are generated; extra low-priority insights are dropped by
-  rank.
+- **Eligibility, dismissal and the visible limit are separate steps (A3):**
+  1. The engine produces every eligible insight, ranked.
+  2. Dismissals are applied.
+  3. The first 20 that remain are shown (`InsightFeed.maxVisible`).
+- Dismissed insights never take a visible slot.
+- Housekeeping sees every eligible insight, so a dismissal is never forgotten just
+  because its insight ranks below the visible 20.
+- `LocalInsightEngine.generate` still defaults to 20 for callers that don't apply
+  dismissals.
 - At most one insight per (kind, subscription set).
 
 ## 7. Expiry, Dismissal and Review
@@ -359,12 +397,20 @@ An expired insight is never shown, even if it is still cached.
 
 ### 7.2 Dismissal
 
-- Stored per identity as `(insightId, fingerprint, dismissedAt)`.
-- A dismissed insight stays hidden while its fingerprint is unchanged.
+- Stored per identity as `(insightId, fingerprint, priority, dismissedAt, lastSeenOn,
+  validUntil)`.
+- A dismissed insight stays hidden only while **both** hold:
+  - its fingerprint is unchanged, and
+  - its priority is not higher than when dismissed.
+- **Priority escalation (approved at A2):** the same evidence becoming more urgent,
+  for example a renewal entering the 7-day window, brings the insight back. This
+  way, dismissal never suppresses important new financial information.
 - If the fingerprint changes (evidence changed: price, members, currency, budget, rate
-  state), the insight returns, because it is a materially different observation.
-- Dismissals of expired insights, and of insights not generated for 30 days, are
-  removed on the next recomputation.
+  state), the insight returns, because it is a materially different observation. The
+  obsolete dismissal is removed.
+- Dismissals of expired insights, and of insights not generated for more than 30 days
+  (exactly 30 is kept), are removed on the next recomputation. `lastSeenOn` is
+  refreshed whenever the insight is still eligible, visible or not.
 - Users can restore dismissed insights from the expanded view ("Show dismissed").
 
 ### 7.3 Review state
@@ -399,6 +445,22 @@ local insight is shown alone, with "AI explanation outdated".
   in its own currency, show spending with the existing exclusion note, and **suppress**
   the percentage, remaining and exceeded figures, with an explanation.
 - Insights: `budgetNearLimit` at ≥ 90% used, `budgetExceeded` above 100%.
+- **Implemented semantics (A3, `BudgetCalculator`):**
+  - Levels: `none`, `incomplete`, `under`, `nearLimit`, `atLimit` and `over`.
+  - Comparisons use exact integers on minor units: near the limit when
+    spending × 10000 ≥ budget × 9000; at the limit when spending equals the budget
+    exactly; over when above it.
+  - Exactly 100% produces `budgetNearLimit` ("That's the full budget"), not
+    `budgetExceeded`.
+  - `budgetExceeded` is high priority; `budgetNearLimit` is medium.
+- **Incomplete comparisons:**
+  - These happen when the budget's currency has no rate, or spending excludes a
+    subscription.
+  - They produce `incomplete` with the limitation flagged (`budgetRateMissing`,
+    `spendingIncomplete`) and no percentage, remaining or exceeded figure.
+  - No budget insight is produced, rather than a misleading one.
+- Budget insights have the stable ids `budgetNearLimit::budget` and
+  `budgetExceeded::budget`, so dismissing "near" never hides "exceeded".
 
 ## 9. Savings Scenarios
 
@@ -423,6 +485,18 @@ A deterministic calculator. Scenario selections never modify subscriptions.
     be paid and savings start at the next renewal.
 - Annualized savings and avoidable payments are always shown as separate, labelled
   figures, never combined.
+- **Implemented semantics (A3, `SavingsScenarioCalculator`):**
+  - The avoidable-payment window runs from today up to, but not including, the same
+    date 12 months later (cancellations) or N months later (pauses). Pause
+    annualized savings are `monthlyCost × N`, with no extra rounding step.
+  - Each subscription counts once; later selections of the same id are skipped as
+    `duplicate`.
+  - Unknown, paused or ended subscriptions and pause lengths outside 1–12 are
+    skipped and reported (`ScenarioSkipReason`).
+  - Totals are converted per subscription, or per payment for avoidable payments,
+    with `SpendingCalculator.convertedSum`, so lines and totals agree.
+  - Missing rates are counted and reported, never mixed in. The revised monthly
+    cost is `null` whenever any figure is incomplete.
 - No refunds are claimed. Copy: "potential", "hypothetical".
 - Each selection links to its subscription details for any real action.
 
@@ -534,7 +608,7 @@ Order:
 
 | Situation | Behavior |
 |---|---|
-| Catalog still loading | Insights that need `overlapGroup` wait; others show immediately (no full-screen spinner) |
+| Catalog still loading | No effect on insights: overlap groups are curated in the app, not loaded from the catalog asset |
 | No subscriptions | `EmptyStateCard` with "Add subscription" and "Explore sample data" |
 | Subscriptions but no insights | "Nothing needs your attention right now" with the budget prompt |
 | Rates missing or stale | Existing `ConversionNote` warnings; affected figures suppressed as specified |
@@ -957,7 +1031,7 @@ Not in Phase 6:
 | Milestone | Content | Prerequisites |
 |---|---|---|
 | A0 Kickoff | Branch from merged `main`; update `CLAUDE.md` current phase | Section 3.1 items 1–2 |
-| A1 Domain | Insight model, evidence, ids and fingerprints, `InsightCopy`, engine wrapping `RuleBasedSuggestionEngine`, new rules, ranking; catalog `overlapGroup` (data only) | A0 |
+| A1 Domain | Insight model, evidence, ids and fingerprints, `InsightCopy`, engine wrapping `RuleBasedSuggestionEngine`, new rules, ranking; curated overlap groups (`CatalogOverlapGroups`) | A0 |
 | A2 Local state | Identity-scoped stores for budget, review and dismissal; providers following `activeLocalStoreProvider`; expiry and dismissal logic | A1 |
 | A3 Calculators | Savings scenarios and budget status | A1 |
 | A4 Screens | Insights, detail, scenario sheet, budget editor, routes; Analytics suggestions on the shared model | A2, A3 |
@@ -1010,22 +1084,105 @@ For each part, report:
 
 | Decision | Outcome |
 |---|---|
-| Overlap detection | Curated functional `overlapGroup` values in the catalog (section 6.1). The group list and assignments are proposed at A1 and reviewed with the A1 changes |
+| Overlap detection | Approved at A1: 11 curated `OverlapGroup`s in the app (`CatalogOverlapGroups`), not the generated catalog (a deviation from the original §6.1; see section 6.1) |
 | Priority thresholds | The initial values in section 10 are approved (tunable later in one place) |
 | Budget and review state | Local only (identity sembast); no sync in Phase 6 |
 | OpenAI model | Selected at milestone B0 and recorded in Appendix A |
 | Development AI budget | Application-enforced, $5 per calendar month (UTC), server-side (section 18) |
 | AI generation frequency | One successful generation per account per day initially; a lost cache cannot regenerate the same day |
 | Privacy, consent and GDPR | Review required before public release; development may proceed |
+| Dismissal priority escalation | Approved at A2: a dismissed insight returns when its priority rises, even with unchanged evidence (section 7.2) |
+| Visible limit | Approved at A3: dismissals are applied before the 20-insight limit; housekeeping uses every eligible insight (section 6.9) |
 
 ### 30.2 Still open
 
 | Decision | Needed before |
 |---|---|
-| Final `overlapGroup` list and service assignments | A1 review |
 | Model, pricing and retention (Appendix A) | B0 |
 | Consent copy legal wording and GDPR assessment | Before public release |
 | Whether budgets and review state sync in a later phase | Not needed for Phase 6 |
+
+## 31. Phase 6A Status (A6, updated 2026-12-03)
+
+Added after A6; the requirements above are unchanged.
+
+**Phase 6A is development-ready, not production-ready.**
+
+- **Milestones:** A0 to A5 are complete. For A6, the audit fixes and
+  regression tests are complete and CI-validated. The full manual review is
+  deferred until before release (see the merge gate below).
+- **Confirmed defects fixed in A6:**
+  1. Percentages derived from converted amounts (spending growth, share of
+     monthly spending, budget used) were shown without "≈". They are now
+     marked as estimates in copy, key figures, evidence facts and the budget
+     summary (sections 6.5 and 11).
+  2. Priority recommendation rows lacked the key figure (section 12.4).
+  3. Related subscriptions on the detail screen lacked logos (section 12.1).
+  4. A storage failure could leave the budget editor stuck saving; the
+     editor, detail actions and housekeeping now fail without blocking
+     (section 14).
+- **Automated validation:** Flutter CI run 46862110145 on `62b80b9`: format
+  unchanged, `flutter analyze` clean, 530 tests passed, 0 failed, 0 skipped.
+  An earlier run (46861536108 on `cf9b0cc`) failed two new A6 tests because
+  of a test fixture: an unanchored renewal outranked the overlap they
+  expected. The fixture was fixed; no assertion was weakened.
+- **Latest automated validation:** Flutter CI run 47087831857 on `3dee53c`:
+  format unchanged, `flutter analyze` clean, **534 tests passed**, 0 failed, 0
+  skipped.
+- **iOS build:** after a Mac restart freed disk space, a debug build on the
+  Billfern Simulator succeeded (Xcode build 46 s, existing artifacts reused,
+  `flutter run -d "Billfern Simulator" --dart-define-from-file=config/supabase.json`).
+  The session was later stopped by the resource watchdog at critical memory
+  pressure.
+- **Partial visual validation (2026-12-02), with the developer's own account
+  data (Netflix and Spotify):**
+  - Reviewed: the dashboard (hero with "≈" and the mock-rate note; the insight
+    card's quiet "No insights right now" line, which is correct because the two
+    services don't overlap and neither renews within 14 days), the Insights
+    overview (savings card, "Nothing needs your attention right now", category
+    concentration, budget prompt), and the scenario sheet (hypothetical
+    disclaimer, "≈" figures, mock-rate note, annualized savings separate from
+    avoidable payments).
+  - Taps were sent through the Flutter debug connection, because macOS
+    Accessibility permission wasn't available. They proved unreliable, and the
+    session was stopped before a stray tap could reach account controls.
+- **Scenario selection observation:** during that session, choosing Cancel on
+  Spotify appeared to show Netflix's savings.
+  - Source inspection found no path for that: each row's choices are built from
+    that row's own subscription id, `PressableScale` invokes the current
+    callback, and the calculator works by id.
+  - Regression tests (`test/features/insights/scenario_selection_test.dart`)
+    confirm that Spotify alone and Netflix alone compute only their own savings
+    (USD, and EUR display as observed), and that selections stay with their
+    subscription across option changes and scrolling.
+  - No defect was found. The observation is attributed to an unreliable
+    synthetic tap, but it **hasn't been re-checked manually**; it stays on the
+    manual checklist.
+- **Known limitations:** exchange rates are mock; growth has no exchange-rate
+  attribution; the dashboard shows only the top insight; insight state is
+  local only (no sync); no usage data.
+- **Merge gate (approved development-only exception, 2026-12-03):** the user
+  explicitly approved merging Phase 6A into `main` for continued development
+  **before** the manual review, because of recurring hardware limits on the
+  development Mac. This exception covers development only. It doesn't make
+  Phase 6A production-ready, and it doesn't remove any requirement below.
+- **Outstanding release requirements (all must be completed before any
+  release):**
+  1. Complete manual Smart Insights visual review (dashboard preview, Analytics
+     recommendations, overview, detail screens with related-subscription
+     logos).
+  2. Manual savings scenario interaction checks (cancel and pause, per-row
+     selection, including re-checking the Spotify/Netflix observation).
+  3. Budget editor validation (create, edit, remove, currency, validation
+     messages).
+  4. Dismissal and restoration.
+  5. Sample-mode validation.
+  6. Manual accessibility and responsive-layout checks (screen reader, large
+     text, small screens).
+  7. Real exchange rates (mock rates are development only).
+  8. Phase 5 hosted backend and device validation (README "Validation
+     status").
+- Phase 6B stays blocked by section 3.2.
 
 ## Appendix A — OpenAI Verification Record
 

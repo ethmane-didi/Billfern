@@ -1,3 +1,4 @@
+import 'package:billfern/features/dashboard/presentation/widgets/spending_overview.dart';
 import 'package:billfern/core/router/app_destination.dart';
 import 'package:billfern/features/subscriptions/presentation/screens/add_subscription_screen.dart';
 import 'package:billfern/features/subscriptions/presentation/screens/subscription_details_screen.dart';
@@ -153,7 +154,15 @@ void main() {
       // The dashboard updates immediately.
       await openTab(tester, AppDestination.home);
       expect(find.text(r'$15.49'), findsWidgets);
-      expect(find.text('1 active'), findsOneWidget);
+      // The hero's active-count chip (Recently added repeats the count when
+      // the lazy list has built it).
+      expect(
+        find.descendant(
+          of: find.byType(SpendingOverview),
+          matching: find.text('1 active'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('custom subscription with its own currency and interval', (

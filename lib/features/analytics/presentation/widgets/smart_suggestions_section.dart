@@ -5,21 +5,42 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_card.dart';
-import '../../domain/analytics_models.dart';
+import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../insights/presentation/insight_copy.dart';
+import '../../../insights/presentation/insight_presentation.dart';
+import '../../../insights/presentation/providers/insight_providers.dart';
 import '../analytics_copy.dart';
 import '../providers/analytics_providers.dart';
 
 /// Local, rule-based savings suggestions, clearly labelled as such (not AI
 /// analysis; no usage data).
+///
+/// The tiles show the top insights from the shared insight model
+/// (`insightFeedProvider`), so Analytics and the Insights screen always
+/// present the same ranking and wording. The potential-savings card keeps
+/// the Phase 4 combined figure (each subscription counted once).
 class SmartSuggestionsSection extends ConsumerWidget {
-  const SmartSuggestionsSection({super.key, required this.onSubscriptionTap});
+  const SmartSuggestionsSection({
+    super.key,
+    required this.onInsightTap,
+    required this.onSeeAll,
+  });
 
-  final ValueChanged<String> onSubscriptionTap;
+  /// How many insights Analytics previews.
+  static const int previewCount = 3;
+
+  final ValueChanged<String> onInsightTap;
+  final VoidCallback onSeeAll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final suggestions = ref.watch(smartSuggestionsProvider);
-    if (suggestions.isEmpty) {
+    final insights = ref
+        .watch(insightFeedProvider)
+        .visible
+        .take(previewCount)
+        .toList();
+    if (suggestions.isEmpty && insights.isEmpty) {
       return const _SuggestionTile(
         icon: LucideIcons.sparkles,
         title: 'No suggestions right now',
@@ -33,70 +54,66 @@ class SmartSuggestionsSection extends ConsumerWidget {
     final yearly = CurrencyFormatter.format(suggestions.yearlyPotential);
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppCard(
-          gradient: AppGradients.mint,
-          semanticLabel:
-              'Potential savings if you acted on every suggestion: up to '
-              '${suggestions.isEstimate ? 'about ' : ''}$monthly a month, '
-              '$yearly a year',
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Potential savings',
-                      style: AppTypography.bodySmall.copyWith(
-                        color: AppColors.textPrimary,
+        if (!suggestions.isEmpty)
+          AppCard(
+            gradient: AppGradients.mint,
+            semanticLabel:
+                'Potential savings if you acted on every suggestion: up to '
+                '${suggestions.isEstimate ? 'about ' : ''}$monthly a month, '
+                '$yearly a year',
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Potential savings',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Up to $approx$monthly/mo',
-                        maxLines: 1,
-                        style: AppTypography.amountSmall,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Up to $approx$monthly/mo',
+                          maxLines: 1,
+                          style: AppTypography.amountSmall,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '$approx$yearly a year if you acted on every suggestion',
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.textPrimary,
+                      Text(
+                        '$approx$yearly a year if you acted on every suggestion',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        for (final suggestion in suggestions.items) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _SuggestionTile(
-            icon: _icon(suggestion.kind),
-            title: AnalyticsCopy.suggestionTitle(suggestion),
-            message: AnalyticsCopy.suggestionMessage(suggestion),
-            onTap: () => onSubscriptionTap(
-              (suggestion.cancel.isNotEmpty
-                      ? suggestion.cancel.first
-                      : suggestion.subscriptions.first)
-                  .id,
+              ],
             ),
           ),
+        for (final insight in insights) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _SuggestionTile(
+            icon: InsightPresentation.icon(insight.kind),
+            title: InsightCopy.title(insight),
+            message: InsightCopy.message(insight),
+            onTap: () => onInsightTap(insight.id),
+          ),
         ],
+        const SizedBox(height: AppSpacing.sm),
+        SecondaryButton(
+          label: 'See all insights',
+          icon: LucideIcons.lightbulb,
+          onPressed: onSeeAll,
+        ),
       ],
     );
   }
-
-  static IconData _icon(SuggestionKind kind) => switch (kind) {
-    SuggestionKind.duplicateService => LucideIcons.copy,
-    SuggestionKind.overlappingServices => LucideIcons.layers,
-    SuggestionKind.annualRenewal => LucideIcons.calendarClock,
-    SuggestionKind.largestSubscription => LucideIcons.chartPie,
-  };
 }
 
 class _SuggestionTile extends StatelessWidget {

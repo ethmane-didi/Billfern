@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/money/money.dart';
+import '../../../shared/models/overlap_group.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/models/subscription_category.dart';
 import '../../dashboard/domain/dashboard_models.dart';
@@ -258,8 +259,7 @@ enum SuggestionKind {
   /// The same service tracked more than once.
   duplicateService,
 
-  /// Several services in a category where people often need only one
-  /// (music, video streaming, cloud storage).
+  /// Several different services in the same curated [OverlapGroup].
   overlappingServices,
 
   /// A yearly (or longer) plan renewing soon.
@@ -283,6 +283,7 @@ class SmartSuggestion {
     required this.isEstimate,
     this.keep,
     this.category,
+    this.overlapGroup,
     this.date,
     this.sharePercent,
   });
@@ -299,6 +300,9 @@ class SmartSuggestion {
   final Subscription? keep;
 
   final SubscriptionCategory? category;
+
+  /// The shared purpose ([SuggestionKind.overlappingServices] only).
+  final OverlapGroup? overlapGroup;
 
   /// Renewal date ([SuggestionKind.annualRenewal]).
   final DateTime? date;

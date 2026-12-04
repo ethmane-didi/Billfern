@@ -1,7 +1,9 @@
 import '../../../core/money/currency_converter.dart';
 import '../../../core/money/money.dart';
 import '../../../core/utils/date_math.dart';
+import '../../../shared/data/catalog_overlap_groups.dart';
 import '../../../shared/models/billing_cycle.dart';
+import '../../../shared/models/overlap_group.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/models/subscription_category.dart';
 import '../../dashboard/domain/spending_calculator.dart';
@@ -24,9 +26,13 @@ abstract interface class SmartSuggestionEngine {
 /// Rules:
 /// - **Duplicate service**: the same catalog service (or name) tracked more
 ///   than once.
-/// - **Overlapping services**: two or more music, video streaming or cloud
-///   storage services. Savings assume keeping the most expensive one, so the
-///   figure is the minimum saved by keeping only one.
+/// - **Overlapping services**: two or more different services in the same
+///   curated [OverlapGroup] (for example video streaming, music streaming,
+///   cloud storage, AI assistants). Catalog services use
+///   `CatalogOverlapGroups`; services in the same broad category but a
+///   different group (or none) are not an overlap. Custom subscriptions fall
+///   back to their category's main group. Savings assume keeping the most
+///   expensive one, so the figure is the minimum saved by keeping only one.
 /// - **Annual renewal**: a plan billed every six months or less often that
 ///   renews within [annualRenewalWindowDays].
 /// - **Largest subscription**: the most expensive subscription when it takes
@@ -39,12 +45,10 @@ class RuleBasedSuggestionEngine implements SmartSuggestionEngine {
   static const int largestShareThreshold = 10;
   static const int largestMinimumSubscriptions = 3;
 
-  /// Categories where people often need only one service.
-  static const Set<SubscriptionCategory> overlapCategories = {
-    SubscriptionCategory.music,
-    SubscriptionCategory.entertainment,
-    SubscriptionCategory.cloudStorage,
-  };
+  /// Categories whose **custom** subscriptions can overlap (see
+  /// `CatalogOverlapGroups.customFallback`).
+  static Set<SubscriptionCategory> get overlapCategories =>
+      CatalogOverlapGroups.customFallback.keys.toSet();
 
   @override
   SmartSuggestions suggest(
@@ -107,10 +111,10 @@ class RuleBasedSuggestionEngine implements SmartSuggestionEngine {
     List<_Priced> priced,
     String target,
   ) sync* {
-    for (final category in overlapCategories) {
+    for (final overlapGroup in OverlapGroup.values) {
       final group = [
         for (final entry in priced)
-          if (entry.sub.category == category) entry,
+          if (CatalogOverlapGroups.of(entry.sub) == overlapGroup) entry,
       ];
       final services = group.map((entry) => _serviceKey(entry.sub)).toSet();
       if (services.length < 2) continue;
@@ -118,7 +122,8 @@ class RuleBasedSuggestionEngine implements SmartSuggestionEngine {
         SuggestionKind.overlappingServices,
         group,
         target,
-        category: category,
+        category: overlapGroup.category,
+        overlapGroup: overlapGroup,
       );
     }
   }
@@ -129,6 +134,7 @@ class RuleBasedSuggestionEngine implements SmartSuggestionEngine {
     List<_Priced> group,
     String target, {
     SubscriptionCategory? category,
+    OverlapGroup? overlapGroup,
   }) {
     final cancel = group.skip(1).toList();
     return SmartSuggestion(
@@ -137,6 +143,7 @@ class RuleBasedSuggestionEngine implements SmartSuggestionEngine {
       keep: group.first.sub,
       cancel: [for (final entry in cancel) entry.sub],
       category: category,
+      overlapGroup: overlapGroup,
       monthlySavings: Money.sum(cancel.map((e) => e.monthly), target),
       yearlySavings: Money.sum(cancel.map((e) => e.annual), target),
       isEstimate: cancel.any((entry) => entry.converted),

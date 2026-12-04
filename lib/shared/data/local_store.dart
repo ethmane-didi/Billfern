@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:sembast/sembast.dart';
 
+import '../../features/insights/data/insight_state_repository.dart';
 import '../../features/sync/data/sync_store.dart';
 import 'subscription_database.dart';
 import 'subscription_repository.dart';
@@ -48,19 +49,24 @@ class LocalIdentity {
       isGuest ? 'LocalIdentity.guest' : 'LocalIdentity(account)';
 }
 
-/// An opened local database for one [identity]: subscriptions, plus sync
-/// state for accounts.
+/// An opened local database for one [identity]: subscriptions, insight
+/// state (budget, review marks, dismissals), plus sync state for accounts.
 class LocalStore {
   LocalStore({
     required this.identity,
     required this.database,
     required this.subscriptions,
+    required this.insightState,
     this.sync,
   });
 
   final LocalIdentity identity;
   final Database database;
   final SembastSubscriptionRepository subscriptions;
+
+  /// Local-only insight state in the same file (never synced), so it shares
+  /// this identity's isolation, erase and deletion.
+  final SembastInsightStateRepository insightState;
 
   /// Outbox, versions, cursor and conflicts. `null` for the guest store.
   final SyncStore? sync;
@@ -102,6 +108,10 @@ class SembastLocalStoreOpener implements LocalStoreOpener {
       identity: identity,
       database: database,
       subscriptions: subscriptions,
+      insightState: await SembastInsightStateRepository.open(
+        database,
+        subscriptions,
+      ),
       sync: sync,
     );
   }

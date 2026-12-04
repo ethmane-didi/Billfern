@@ -91,7 +91,13 @@ class AnalyticsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              padded(SmartSuggestionsSection(onSubscriptionTap: openDetails)),
+              padded(
+                SmartSuggestionsSection(
+                  onInsightTap: (id) =>
+                      context.push(AppRoutes.insightDetails(id)),
+                  onSeeAll: () => context.push(AppRoutes.insights),
+                ),
+              ),
               if (!hasCurrent) ...[
                 const SizedBox(height: AppSpacing.xl),
                 padded(

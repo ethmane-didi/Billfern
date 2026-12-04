@@ -7,6 +7,9 @@ import '../../features/account/presentation/screens/sign_in_screen.dart';
 import '../../features/account/presentation/screens/verify_email_screen.dart';
 import '../../features/analytics/presentation/screens/analytics_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
+import '../../features/insights/presentation/screens/budget_editor_screen.dart';
+import '../../features/insights/presentation/screens/insight_detail_screen.dart';
+import '../../features/insights/presentation/screens/insights_screen.dart';
 import '../../features/onboarding/domain/onboarding_step.dart';
 import '../../features/onboarding/presentation/providers/onboarding_providers.dart';
 import '../../features/onboarding/presentation/screens/welcome_screen.dart';
@@ -66,7 +69,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             const SubscriptionsScreen(),
             routes: _subscriptionRoutes,
           ),
-          _branch(AppDestination.analytics, const AnalyticsScreen()),
+          _branch(
+            AppDestination.analytics,
+            const AnalyticsScreen(),
+            routes: _insightRoutes,
+          ),
           _branch(
             AppDestination.settings,
             const SettingsScreen(),
@@ -124,6 +131,29 @@ final List<RouteBase> _subscriptionRoutes = [
         builder: (context, state) => SubscriptionFormScreen.edit(
           subscriptionId: state.pathParameters['id']!,
         ),
+      ),
+    ],
+  ),
+];
+
+/// Insights live inside the Analytics tab; the budget editor opens
+/// full-screen above the shell, like the other edit flows. `budget` is
+/// declared before `:id` so it is not mistaken for an insight id (insight
+/// ids always contain ':').
+final List<RouteBase> _insightRoutes = [
+  GoRoute(
+    path: 'insights',
+    builder: (context, state) => const InsightsScreen(),
+    routes: [
+      GoRoute(
+        path: 'budget',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const BudgetEditorScreen(),
+      ),
+      GoRoute(
+        path: ':id',
+        builder: (context, state) =>
+            InsightDetailScreen(insightId: state.pathParameters['id']!),
       ),
     ],
   ),
@@ -198,6 +228,15 @@ abstract final class AppRoutes {
 
   static String editSubscription(String id) =>
       '/subscriptions/${Uri.encodeComponent(id)}/edit';
+
+  /// The Insights overview, inside the Analytics tab.
+  static const String insights = '/analytics/insights';
+
+  /// The monthly budget editor (full screen).
+  static const String budgetEditor = '/analytics/insights/budget';
+
+  static String insightDetails(String id) =>
+      '/analytics/insights/${Uri.encodeComponent(id)}';
 }
 
 StatefulShellBranch _branch(
