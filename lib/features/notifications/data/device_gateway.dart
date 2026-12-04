@@ -1,9 +1,10 @@
 /// The approved native channel `com.billfern.app/device` (decision D6).
 ///
-/// **N1 defines the contract only;** the iOS and Android implementations
-/// arrive in N2. The channel exposes nothing but the device's IANA time-zone
-/// id and opening the app's notification settings, and accepts no arguments
-/// from Dart beyond the method name.
+/// Implemented by `MethodChannelDeviceGateway`, with the native side in
+/// `ios/Runner/AppDelegate.swift` and `MainActivity.kt`. The channel exposes
+/// nothing but the device's IANA time-zone id and opening the app's
+/// notification settings, and accepts no arguments from Dart beyond the
+/// method name.
 abstract interface class DeviceGateway {
   /// The channel name shared with the native code.
   static const String channelName = 'com.billfern.app/device';

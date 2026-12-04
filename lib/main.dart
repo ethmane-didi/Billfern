@@ -15,6 +15,7 @@ import 'core/utils/currency_formatter.dart';
 import 'features/account/data/auth_repository.dart';
 import 'features/account/data/supabase_auth_repository.dart';
 import 'features/account/presentation/providers/account_providers.dart';
+import 'features/notifications/presentation/providers/notification_providers.dart';
 import 'features/sync/data/connectivity_plus_signal.dart';
 import 'features/sync/data/supabase_sync_remote.dart';
 import 'features/sync/domain/sync_remote.dart';
@@ -99,6 +100,9 @@ Future<void> main() async {
           ),
         localStoreOpenerProvider.overrideWithValue(opener),
         initialLocalStoreProvider.overrideWithValue(initialStore),
+        // Notification adapter and platform time-zone rules (iOS and
+        // Android). Nothing is initialized, scheduled or requested here.
+        ...platformNotificationOverrides(),
       ],
       child: const BillfernApp(),
     ),

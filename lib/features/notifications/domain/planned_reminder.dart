@@ -20,6 +20,8 @@ enum ReminderKind {
 abstract final class ReminderChannel {
   static const String id = 'renewal_reminders';
   static const String name = 'Renewal reminders';
+  static const String description =
+      'Reminders before your subscriptions renew.';
   static const String groupKey = 'com.billfern.app.renewals';
   static const String threadIdentifier = 'renewals';
 }

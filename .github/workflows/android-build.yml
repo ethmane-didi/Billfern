@@ -1,0 +1,126 @@
+# Android debug APK build (Phase 7, approved decision D11).
+#
+# Proves the Android configuration compiles: Android SDK platform 37
+# (compileSdk 37, required by flutter_local_notifications 23), the Gradle and
+# AGP versions, core library desugaring, the notification manifest entries,
+# and the native device channel. It also checks the merged manifest.
+#
+# A successful build is NOT proof that notifications are delivered; that
+# needs manual device validation (Phase 7 spec section 16.5).
+#
+# No secrets, no Supabase configuration (the app builds in local-only mode),
+# no artifact uploads, and no signing credentials.
+name: Android build
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "android/**"
+      - "lib/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "lib/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.2"
+  ANDROID_PLATFORM: "platforms;android-37"
+
+jobs:
+  apk:
+    name: Debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK platform 37
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" --install "$ANDROID_PLATFORM"
+          "$SDKMANAGER" --list_installed | grep -E "platforms;android-37|build-tools"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build the debug APK
+        run: flutter build apk --debug
+
+      - name: Check the merged manifest
+        run: |
+          APK=build/app/outputs/flutter-apk/app-debug.apk
+          test -f "$APK"
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$APKANALYZER" manifest print "$APK" > "$RUNNER_TEMP/manifest.xml"
+          python3 - "$RUNNER_TEMP/manifest.xml" <<'PY'
+          import sys
+
+          manifest = open(sys.argv[1], encoding="utf-8").read()
+          required = [
+              'android:compileSdkVersion="37"',
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver",
+              "com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver",
+              "android.intent.action.BOOT_COMPLETED",
+              "android.intent.action.MY_PACKAGE_REPLACED",
+              "android.intent.action.QUICKBOOT_POWERON",
+              "com.htc.intent.action.QUICKBOOT_POWERON",
+          ]
+          forbidden = [
+              "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.USE_EXACT_ALARM",
+              "android.permission.USE_FULL_SCREEN_INTENT",
+          ]
+          missing = [item for item in required if item not in manifest]
+          present = [item for item in forbidden if item in manifest]
+          for item in missing:
+              print(f"::error::Merged manifest is missing {item}")
+          for item in present:
+              print(f"::error::Merged manifest must not declare {item}")
+          if missing or present:
+              sys.exit(1)
+          print("Merged manifest: notification entries present, no exact-alarm or full-screen permissions.")
+          PY
+
+      - name: Check the reminder icon is packaged
+        run: |
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          "$APKANALYZER" resources names \
+            --type drawable build/app/outputs/flutter-apk/app-debug.apk \
+            | grep -x "ic_stat_reminder"
