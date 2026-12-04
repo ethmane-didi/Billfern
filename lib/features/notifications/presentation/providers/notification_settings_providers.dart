@@ -197,7 +197,10 @@ final notificationSettingsProvider =
 /// Re-read when the settings screen opens, when the app resumes while it is
 /// open (for example after "Open Settings") and after a permission request.
 /// An error means the status couldn't be read.
+///
+/// No automatic retry: a failure is shown with "Try again" instead.
 final notificationPermissionProvider =
     FutureProvider.autoDispose<NotificationPermission>(
       (ref) => ref.watch(notificationSchedulerProvider).readPermission(),
+      retry: (_, _) => null,
     );

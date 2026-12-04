@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -175,7 +176,8 @@ class _NotificationSettingsScreenState
     final status = ref.watch(reminderSchedulingProvider);
     final updating = ref.watch(reminderUpdatingProvider);
     final sample = ref.watch(dataModeProvider) == DataMode.sample;
-    final platform = Theme.of(context).platform;
+    // The device's platform (the cached theme may predate overrides).
+    final platform = defaultTargetPlatform;
     final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -414,7 +416,6 @@ class _StatusCard extends StatelessWidget {
             PrimaryButton(
               label: 'Turn on reminders',
               icon: LucideIcons.bell,
-              isLoading: busy,
               onPressed: busy ? null : onTurnOn,
             ),
           ],
@@ -423,7 +424,6 @@ class _StatusCard extends StatelessWidget {
             PrimaryButton(
               label: 'Allow notifications',
               icon: LucideIcons.bell,
-              isLoading: busy,
               onPressed: busy ? null : onAllow,
             ),
           ],

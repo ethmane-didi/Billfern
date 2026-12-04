@@ -738,6 +738,8 @@ void main() {
         Size(440, 956),
       ]) {
         for (final scale in const [1.0, 1.35]) {
+          // A fresh ProviderScope (and fresh overrides) for every size.
+          await tester.pumpWidget(const SizedBox.shrink());
           final ui = await _pump(
             tester,
             permission: NotificationPermission.denied,
