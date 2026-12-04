@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/planned_reminder.dart';
 import '../domain/time_zone.dart';
 
 /// The outcome of the last reconcile (specification sections 8.3 and 9.4).
@@ -49,6 +50,8 @@ class ReminderScheduleStatus {
     this.zoneSource,
     this.zoneFallbackReason,
     this.zoneChanged = false,
+    this.upcoming = const [],
+    this.upcomingTotal = 0,
   });
 
   static const ReminderScheduleStatus idle = ReminderScheduleStatus(
@@ -75,6 +78,14 @@ class ReminderScheduleStatus {
   /// The zone differs from the last successful reconcile's (section 10.3).
   final bool zoneChanged;
 
+  /// The nearest confirmed renewal reminders (at most
+  /// [UpcomingReminder.listLimit]), nearest first. Empty unless this run
+  /// scheduled. The replenishment notice is never listed.
+  final List<UpcomingReminder> upcoming;
+
+  /// How many confirmed renewal reminders there are in all.
+  final int upcomingTotal;
+
   @override
   bool operator ==(Object other) =>
       other is ReminderScheduleStatus &&
@@ -85,7 +96,9 @@ class ReminderScheduleStatus {
       other.hasRemindersBeyondWindow == hasRemindersBeyondWindow &&
       other.zoneSource == zoneSource &&
       other.zoneFallbackReason == zoneFallbackReason &&
-      other.zoneChanged == zoneChanged;
+      other.zoneChanged == zoneChanged &&
+      listEquals(other.upcoming, upcoming) &&
+      other.upcomingTotal == upcomingTotal;
 
   @override
   int get hashCode => Object.hash(
@@ -97,10 +110,45 @@ class ReminderScheduleStatus {
     zoneSource,
     zoneFallbackReason,
     zoneChanged,
+    Object.hashAll(upcoming),
+    upcomingTotal,
   );
 
   @override
   String toString() =>
       'ReminderScheduleStatus(${state.name}, pending: $pendingCount, '
       'failures: $failureCount)';
+}
+
+/// One confirmed upcoming reminder, for the settings screen's list. Holds
+/// the notification's own (privacy-aware) title, never a payload or scope.
+@immutable
+class UpcomingReminder {
+  const UpcomingReminder({
+    required this.fireAt,
+    required this.title,
+    required this.kind,
+  });
+
+  /// How many the settings screen lists.
+  static const int listLimit = 5;
+
+  /// The absolute fire time (UTC).
+  final DateTime fireAt;
+
+  /// The notification title, already without details when `hideDetails` is
+  /// on.
+  final String title;
+
+  final ReminderKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UpcomingReminder &&
+      other.fireAt == fireAt &&
+      other.title == title &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(fireAt, title, kind);
 }

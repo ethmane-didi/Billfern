@@ -30,6 +30,22 @@ final reminderDebounceProvider = Provider<Duration>(
   (ref) => const Duration(milliseconds: 500),
 );
 
+/// Whether a reconcile is waiting for its debounce or running, so the
+/// settings screen can say "Updating reminders…" instead of showing a
+/// result that is about to change.
+class ReminderUpdating extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) {
+    if (state != value) state = value;
+  }
+}
+
+final reminderUpdatingProvider = NotifierProvider<ReminderUpdating, bool>(
+  ReminderUpdating.new,
+);
+
 /// The serialized, identity-aware reconciler. Created once for the app's
 /// lifetime: identity changes don't rebuild it (it reads the active store
 /// when each run starts).
@@ -114,6 +130,16 @@ class ReminderSchedulingController extends Notifier<ReminderScheduleStatus> {
         unawaited(_run());
       },
     );
+    // Deferred: a trigger may arrive while another provider is building.
+    scheduleMicrotask(_syncUpdating);
+  }
+
+  /// Publishes whether a run is pending or in progress.
+  void _syncUpdating() {
+    if (!ref.mounted) return;
+    ref
+        .read(reminderUpdatingProvider.notifier)
+        .set(_running || _debounce != null);
   }
 
   /// The app returned to the foreground: permission, time zone and the
@@ -165,6 +191,7 @@ class ReminderSchedulingController extends Notifier<ReminderScheduleStatus> {
       return;
     }
     _running = true;
+    _syncUpdating();
     try {
       do {
         _again = false;
@@ -174,6 +201,7 @@ class ReminderSchedulingController extends Notifier<ReminderScheduleStatus> {
       } while (_again);
     } finally {
       _running = false;
+      _syncUpdating();
     }
     if (ref.mounted) _armMidnight();
   }

@@ -94,6 +94,41 @@ class NotificationScheduler {
     });
   }
 
+  /// The current permission, **without prompting**; serialized with every
+  /// other operation. Throws [NotificationGatewayException] when the
+  /// platform can't be initialized or read.
+  Future<NotificationPermission> readPermission() => _queue.run(() async {
+    if (!isSupported) return NotificationPermission.unsupported;
+    if (!await _initialize()) {
+      throw const NotificationGatewayException(
+        NotificationOperation.initialize,
+        NotificationFailure.platform,
+      );
+    }
+    return _gateway.permission();
+  });
+
+  /// Applies [change] to the **latest** stored preferences of [expected],
+  /// serialized with every other operation, so a reconcile's own writes
+  /// (scope, zone, legacy seeding) are never lost and rapid edits compose.
+  ///
+  /// Writes nothing and returns `null` when the identity changed since
+  /// [generation] or [expected] is no longer the active identity's
+  /// repository: a screen left open across a sign-in or sign-out never
+  /// writes into another identity. Storage errors propagate.
+  Future<NotificationPreferences?> updatePreferences({
+    required NotificationPreferencesRepository expected,
+    required int generation,
+    required NotificationPreferences Function(NotificationPreferences) change,
+  }) => _queue.run(() async {
+    if (!_queue.isCurrent(generation)) return null;
+    if (!identical(_target()?.settings, expected)) return null;
+    final current = expected.settings.preferences;
+    final next = change(current);
+    if (next == current) return current;
+    return expected.savePreferences(next);
+  });
+
   /// Shows the system prompt. Only ever called after a deliberate user
   /// action (N4); serialized with every other operation.
   Future<NotificationPermission> requestPermission() => _queue.run(() async {
@@ -424,12 +459,27 @@ class NotificationScheduler {
         // Recorded by the next successful run.
       }
     }
+    final listed = [
+      for (final reminder in plan.reminders)
+        if (reminder.kind != ReminderKind.replenish &&
+            kept.contains(reminder.key))
+          reminder,
+    ];
     return _publish(
       generation,
       ReminderScheduleStatus(
         failures > 0
             ? ReminderScheduleState.partial
             : ReminderScheduleState.scheduled,
+        upcoming: List.unmodifiable([
+          for (final reminder in listed.take(UpcomingReminder.listLimit))
+            UpcomingReminder(
+              fireAt: reminder.fireAt,
+              title: reminder.title,
+              kind: reminder.kind,
+            ),
+        ]),
+        upcomingTotal: listed.length,
         pendingCount: confirmed,
         failureCount: failures,
         unscheduledCount: plan.unscheduledCount,

@@ -74,7 +74,7 @@ class LocalStore {
   /// Renewal-reminder preferences and per-subscription overrides in the same
   /// file (device-local, never synced), so they share this identity's
   /// isolation, erase and deletion.
-  final SembastNotificationPreferencesRepository notificationSettings;
+  final NotificationPreferencesRepository notificationSettings;
 
   /// Outbox, versions, cursor and conflicts. `null` for the guest store.
   final SyncStore? sync;

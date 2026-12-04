@@ -15,6 +15,11 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x29202020), blurRadius: 16, offset: Offset(0, 6)),
   ];
 
+  /// The thumb of an `AppSwitch`.
+  static const List<BoxShadow> switchThumb = [
+    BoxShadow(color: Color(0x29202020), blurRadius: 4, offset: Offset(0, 1)),
+  ];
+
   /// Floating elements: bottom navigation, hero cards.
   static const List<BoxShadow> floating = [
     BoxShadow(color: Color(0x33202020), blurRadius: 32, offset: Offset(0, 12)),
