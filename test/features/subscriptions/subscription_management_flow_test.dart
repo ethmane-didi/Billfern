@@ -196,7 +196,26 @@ void main() {
       await enterField(tester, 'Every', '2');
       await tapVisible(tester, find.text('weeks'));
       await tapVisible(tester, find.text('Health & fitness'));
-      await tapVisible(tester, find.text('3 days before'));
+      // Reminders: the per-subscription control replaced the legacy chips
+      // (N5). Custom starts from the default days (1 and 3); keep only 3.
+      await tapVisible(
+        tester,
+        find.bySemanticsLabel(RegExp(r'^Reminders, Default')),
+      );
+      Finder inSheet(String text) => find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(text),
+      );
+      await tester.tap(inSheet('Custom'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet('1 day'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet('Done'));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Reminders, Custom: 3 days before'),
+        findsOneWidget,
+      );
       await enterField(tester, 'Website', 'https://www.localgym.no');
       await enterField(tester, 'Notes', 'Student discount');
       await tapVisible(

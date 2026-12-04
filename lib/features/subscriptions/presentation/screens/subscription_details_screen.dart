@@ -24,7 +24,12 @@ import '../../../../shared/widgets/confirmation_sheet.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
+import '../../../notifications/presentation/providers/notification_settings_providers.dart';
+import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
+import '../../../notifications/presentation/subscription_reminder_copy.dart';
+import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
 
 /// Everything about one subscription, with edit, pause/resume and delete.
 class SubscriptionDetailsScreen extends ConsumerWidget {
@@ -222,7 +227,7 @@ class _Facts extends ConsumerWidget {
     final renewal = sub.nextRenewal(today);
     final notes = sub.notes;
 
-    final rows = <(IconData, String, String)>[
+    final before = <(IconData, String, String)>[
       if (renewal != null)
         (
           LucideIcons.calendarDays,
@@ -243,7 +248,8 @@ class _Facts extends ConsumerWidget {
         '${sub.price.currency.name} (${sub.currencyCode})',
       ),
       (sub.category.icon, 'Category', sub.category.label),
-      (LucideIcons.bell, 'Reminder', sub.reminder.label),
+    ];
+    final after = <(IconData, String, String)>[
       if (sub.websiteDomain != null)
         (LucideIcons.globe, 'Website', sub.websiteDomain!),
       (LucideIcons.calendarPlus, 'Added', DateLabels.shortDate(sub.addedOn)),
@@ -256,9 +262,19 @@ class _Facts extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          for (var i = 0; i < rows.length; i++) ...[
+          for (var i = 0; i < before.length; i++) ...[
             if (i > 0) const Divider(),
-            _FactRow(icon: rows[i].$1, label: rows[i].$2, value: rows[i].$3),
+            _FactRow(
+              icon: before[i].$1,
+              label: before[i].$2,
+              value: before[i].$3,
+            ),
+          ],
+          const Divider(),
+          _ReminderFactRow(subscription: sub),
+          for (final fact in after) ...[
+            const Divider(),
+            _FactRow(icon: fact.$1, label: fact.$2, value: fact.$3),
           ],
           if (notes != null) ...[
             const Divider(),
@@ -269,6 +285,96 @@ class _Facts extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The subscription's reminders (section 14.3): what is in force and where
+/// it comes from; opens the Default / Off / Custom control.
+class _ReminderFactRow extends ConsumerWidget {
+  const _ReminderFactRow({required this.subscription});
+
+  final Subscription subscription;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sub = subscription;
+    final preferences = ref.watch(notificationSettingsProvider);
+    final sample = ref.watch(dataModeProvider) == DataMode.sample;
+    ref.watch(subscriptionRemindersProvider);
+    final String value;
+    final String caption;
+    String? note;
+    if (sample) {
+      value = 'None for sample data';
+      caption = 'Reminders come from your own subscriptions';
+    } else {
+      final choice = ref
+          .read(subscriptionRemindersProvider.notifier)
+          .effective(sub);
+      final summary = SubscriptionReminderCopy.summary(
+        sub,
+        preferences,
+        choice,
+      );
+      value = summary.value;
+      caption = summary.caption;
+      note = summary.globalNote;
+    }
+    final label = [
+      SubscriptionReminderCopy.title,
+      value,
+      caption,
+      ?note,
+    ].join('. ');
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: () =>
+          showSubscriptionReminderSheet(context, subscription: subscription),
+      child: PressableScale(
+        onPressed: () =>
+            showSubscriptionReminderSheet(context, subscription: subscription),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  LucideIcons.bell,
+                  size: AppSizes.iconMd,
+                  color: AppColors.textMuted,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        SubscriptionReminderCopy.title,
+                        style: AppTypography.caption,
+                      ),
+                      Text(value, style: AppTypography.bodyMedium),
+                      Text(caption, style: AppTypography.bodySmall),
+                      if (note != null)
+                        Text(note, style: AppTypography.bodySmall),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: AppSizes.iconMd,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

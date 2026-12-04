@@ -11,7 +11,6 @@ import '../../../../core/theme/theme.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
-import '../../../../shared/widgets/coming_soon.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
@@ -34,7 +33,6 @@ class DashboardScreen extends ConsumerWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     void goTo(AppDestination destination) => context.go(destination.path);
-    void comingSoon(String message) => showComingSoon(context, message);
     void add() => context.push(AppRoutes.addSubscription);
     void openDetails(String id) =>
         context.go(AppRoutes.subscriptionDetails(id));
@@ -56,8 +54,7 @@ class DashboardScreen extends ConsumerWidget {
             padded(
               DashboardHeader(
                 onAddSubscription: add,
-                onNotifications: () =>
-                    comingSoon('Renewal reminders are coming soon.'),
+                onNotifications: () => context.go(AppRoutes.notificationCentre),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),

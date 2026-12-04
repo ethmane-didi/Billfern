@@ -14,6 +14,7 @@ import '../../features/onboarding/domain/onboarding_step.dart';
 import '../../features/onboarding/presentation/providers/onboarding_providers.dart';
 import '../../features/onboarding/presentation/screens/welcome_screen.dart';
 import '../../features/settings/presentation/screens/currency_preference_screen.dart';
+import '../../features/notifications/presentation/screens/notification_centre_screen.dart';
 import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/subscriptions/presentation/screens/add_subscription_screen.dart';
@@ -64,7 +65,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
         branches: [
-          _branch(AppDestination.home, const DashboardScreen()),
+          _branch(
+            AppDestination.home,
+            const DashboardScreen(),
+            routes: [
+              GoRoute(
+                path: AppRoutes.notificationCentreSegment,
+                name: AppRoutes.notificationCentreName,
+                builder: (context, state) => const NotificationCentreScreen(),
+              ),
+            ],
+          ),
           _branch(
             AppDestination.subscriptions,
             const SubscriptionsScreen(),
@@ -224,6 +235,13 @@ abstract final class AppRoutes {
 
   /// Renewal-reminder settings, pushed inside the Settings tab.
   static const String notifications = '/settings/$notificationsSegment';
+
+  static const String notificationCentreSegment = 'notifications';
+  static const String notificationCentreName = 'notificationCentre';
+
+  /// The notification centre (the dashboard bell), inside the Home tab so
+  /// back returns to the dashboard.
+  static const String notificationCentre = '/$notificationCentreSegment';
 
   /// Catalog picker of the add flow.
   static const String addSubscription = '/subscriptions/add';

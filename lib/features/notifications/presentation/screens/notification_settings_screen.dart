@@ -13,23 +13,22 @@ import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
-import '../../../../shared/widgets/buttons/primary_button.dart';
-import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
-import '../../../../shared/widgets/confirmation_sheet.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/settings_toggle_row.dart';
-import '../../../../shared/widgets/app_switch.dart';
 import '../../../../shared/widgets/time_of_day_sheet.dart';
 import '../../application/reminder_schedule_status.dart';
 import '../../data/notification_gateway.dart';
 import '../../domain/notification_preferences.dart';
-import '../providers/notification_providers.dart';
+import '../../domain/reminder_override.dart';
 import '../providers/notification_settings_providers.dart';
 import '../providers/reminder_scheduling_providers.dart';
+import '../providers/subscription_reminder_providers.dart';
 import '../reminder_settings_copy.dart';
+import '../widgets/reminder_permission_flow.dart';
+import '../widgets/reminder_status_cards.dart';
 
 /// Renewal-reminder settings (specification section 14.2): the master
 /// switch with the deliberate permission flow, delivery status, reminder
@@ -47,9 +46,9 @@ class NotificationSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationSettingsScreenState
-    extends ConsumerState<NotificationSettingsScreen> {
+    extends ConsumerState<NotificationSettingsScreen>
+    with ReminderPermissionFlow {
   late final AppLifecycleListener _lifecycle;
-  bool _busy = false;
 
   @override
   void initState() {
@@ -65,108 +64,15 @@ class _NotificationSettingsScreenState
     super.dispose();
   }
 
-  NotificationSettingsController get _controller =>
-      ref.read(notificationSettingsProvider.notifier);
-
-  void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _update(
-    NotificationPreferences Function(NotificationPreferences) change,
-  ) async {
-    final result = await _controller.update(change);
-    if (mounted && result == ReminderSaveResult.failed) {
-      _snack(ReminderSettingsCopy.saveFailed);
-    }
-  }
-
-  Future<void> _runBusy(Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await action();
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// "Turn on reminders": the only path to the system prompt, after the
-  /// explanation (section 11).
-  Future<void> _turnOn() => _runBusy(() async {
-    var result = await _controller.turnOn();
-    if (result == ReminderEnableResult.needsPermission) {
-      if (!await _explain()) return;
-      result = await _controller.requestPermissionAndEnable();
-    }
-    if (mounted) _report(result);
-  });
-
-  /// "Allow notifications" while reminders are already on.
-  Future<void> _allow() => _runBusy(() async {
-    if (!await _explain()) return;
-    final result = await _controller.requestPermissionAndEnable();
-    if (mounted) _report(result);
-  });
-
-  Future<bool> _explain() async {
-    if (!mounted) return false;
-    return showConfirmationSheet(
-      context,
-      title: ReminderSettingsCopy.explanationTitle,
-      message: ReminderSettingsCopy.explanationMessage,
-      confirmLabel: 'Continue',
-      cancelLabel: 'Not now',
-    );
-  }
-
-  void _report(ReminderEnableResult result) {
-    switch (result) {
-      case ReminderEnableResult.failed:
-        _snack(ReminderSettingsCopy.turnOnFailed);
-      case ReminderEnableResult.unsupported:
-        _snack(ReminderSettingsCopy.unavailable);
-      case ReminderEnableResult.enabled:
-      case ReminderEnableResult.denied: // the denied card explains it
-      case ReminderEnableResult.needsPermission:
-      case ReminderEnableResult.stale:
-        break;
-    }
-  }
-
-  Future<void> _turnOff() => _runBusy(() async {
-    final result = await _controller.turnOff();
-    if (mounted && result == ReminderSaveResult.failed) {
-      _snack(ReminderSettingsCopy.saveFailed);
-    }
-  });
-
-  Future<void> _openSettings() async {
-    final opened = await ref
-        .read(deviceGatewayProvider)
-        .openNotificationSettings();
-    if (!mounted) return;
-    if (!opened) _snack(ReminderSettingsCopy.openSettingsFailed);
-    ref.invalidate(notificationPermissionProvider);
-  }
-
-  void _retry(ReminderStatusKind kind) {
-    if (kind == ReminderStatusKind.permissionUnreadable) {
-      ref.invalidate(notificationPermissionProvider);
-    } else {
-      ref.read(reminderSchedulingProvider.notifier).request();
-    }
-  }
-
   Future<void> _pickTime(NotificationPreferences preferences) async {
     final minute = await showTimeOfDaySheet(
       context,
       initialMinuteOfDay: preferences.reminderMinuteOfDay,
     );
     if (minute == null || !mounted) return;
-    await _update((current) => current.copyWith(reminderMinuteOfDay: minute));
+    await updatePreferences(
+      (current) => current.copyWith(reminderMinuteOfDay: minute),
+    );
   }
 
   @override
@@ -180,6 +86,21 @@ class _NotificationSettingsScreenState
     final platform = defaultTargetPlatform;
     final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    // Subscriptions that keep the reminder chosen before Phase 7 (section
+    // 5.3): explained here, switched to Default from their details.
+    ref.watch(subscriptionDataRevisionProvider);
+    ref.watch(subscriptionRemindersProvider);
+    final reminders = ref.read(subscriptionRemindersProvider.notifier);
+    final legacyCount = ref
+        .read(personalSubscriptionRepositoryProvider)
+        .fetchAll()
+        .where(
+          (sub) =>
+              !sub.isEnded &&
+              reminders.effective(sub).origin == ReminderOverrideOrigin.legacy,
+        )
+        .length;
 
     final permission = permissionValue.value;
     final kind = ReminderSettingsCopy.statusKind(
@@ -224,32 +145,36 @@ class _NotificationSettingsScreenState
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
-          _StatusCard(
+          ReminderStatusCard(
             preferences: preferences,
             kind: kind,
             status: status,
-            busy: _busy,
+            busy: busy,
             denied: denied,
-            onToggle: (on) => on ? _turnOn() : _turnOff(),
-            onTurnOn: _turnOn,
-            onAllow: _allow,
-            onRetry: () => _retry(kind),
+            onToggle: (on) => on ? turnOnReminders() : turnOffReminders(),
+            onTurnOn: turnOnReminders,
+            onAllow: allowNotifications,
+            onRetry: () => retryReminders(kind),
           ),
           if (denied) ...[
             const SizedBox(height: AppSpacing.sm),
-            _DeniedCard(platform: platform, onOpenSettings: _openSettings),
+            ReminderDeniedCard(
+              platform: platform,
+              onOpenSettings: openNotificationSettings,
+            ),
           ],
           const _SectionLabel('When'),
           _WhenCard(
             preferences: preferences,
             use24HourFormat: use24,
-            onToggleDay: (day) => _update((current) {
+            onToggleDay: (day) => updatePreferences((current) {
               final days = {...current.offsetsDays};
               if (!days.remove(day)) days.add(day);
               return current.copyWith(offsetsDays: days);
             }),
-            onRenewalDay: (on) =>
-                _update((current) => current.copyWith(renewalDay: on)),
+            onRenewalDay: (on) => updatePreferences(
+              (current) => current.copyWith(renewalDay: on),
+            ),
             onPickTime: () => _pickTime(preferences),
           ),
           const _SectionLabel('Yearly plans'),
@@ -265,8 +190,9 @@ class _NotificationSettingsScreenState
                   'For yearly and other long plans, so there is time to '
                   'review them.',
               value: preferences.annualExtra,
-              onChanged: (on) =>
-                  _update((current) => current.copyWith(annualExtra: on)),
+              onChanged: (on) => updatePreferences(
+                (current) => current.copyWith(annualExtra: on),
+              ),
             ),
           ),
           const _SectionLabel('Lock screen'),
@@ -280,8 +206,9 @@ class _NotificationSettingsScreenState
               title: 'Hide names and prices',
               caption: ReminderSettingsCopy.lockScreenCaption(platform),
               value: preferences.hideDetails,
-              onChanged: (on) =>
-                  _update((current) => current.copyWith(hideDetails: on)),
+              onChanged: (on) => updatePreferences(
+                (current) => current.copyWith(hideDetails: on),
+              ),
             ),
           ),
           const _SectionLabel('Preview'),
@@ -294,6 +221,16 @@ class _NotificationSettingsScreenState
               kind != ReminderStatusKind.unavailable) ...[
             const _SectionLabel('Upcoming reminders'),
             _UpcomingCard(kind: kind, status: status, use24HourFormat: use24),
+          ],
+          if (legacyCount > 0) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Semantics(
+              container: true,
+              child: Text(
+                ReminderSettingsCopy.legacyNote(legacyCount),
+                style: AppTypography.bodySmall,
+              ),
+            ),
           ],
           const SizedBox(height: AppSpacing.xl),
           Text(ReminderSettingsCopy.footnote, style: AppTypography.bodySmall),
@@ -317,193 +254,6 @@ class _SectionLabel extends StatelessWidget {
       child: Text(text.toUpperCase(), style: AppTypography.labelSmall),
     ),
   );
-}
-
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({
-    required this.preferences,
-    required this.kind,
-    required this.status,
-    required this.busy,
-    required this.denied,
-    required this.onToggle,
-    required this.onTurnOn,
-    required this.onAllow,
-    required this.onRetry,
-  });
-
-  final NotificationPreferences preferences;
-  final ReminderStatusKind kind;
-  final ReminderScheduleStatus status;
-  final bool busy;
-  final bool denied;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onTurnOn;
-  final VoidCallback onAllow;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = ReminderSettingsCopy.status(kind, status);
-    final unavailable = kind == ReminderStatusKind.unavailable;
-    final problem = switch (kind) {
-      ReminderStatusKind.blocked ||
-      ReminderStatusKind.partial ||
-      ReminderStatusKind.updateFailed ||
-      ReminderStatusKind.permissionUnreadable => true,
-      _ => false,
-    };
-    return AppCard(
-      borderRadius: AppRadius.lgAll,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: AppSizes.subscriptionIconSm,
-                height: AppSizes.subscriptionIconSm,
-                decoration: BoxDecoration(
-                  color: problem ? AppColors.dangerSoft : AppColors.lavender,
-                  borderRadius: AppRadius.smAll,
-                ),
-                child: Icon(
-                  problem ? LucideIcons.bellOff : LucideIcons.bell,
-                  size: AppSizes.iconSm,
-                  color: problem
-                      ? AppColors.dangerStrong
-                      : AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  ReminderSettingsCopy.title,
-                  style: AppTypography.cardTitle,
-                ),
-              ),
-              AppSwitch(
-                value: preferences.enabled,
-                semanticLabel: ReminderSettingsCopy.title,
-                onChanged: unavailable || busy ? null : onToggle,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Semantics(
-            container: true,
-            liveRegion: true,
-            label: '${text.title}. ${text.message}',
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  text.title,
-                  style: AppTypography.titleSmall.copyWith(
-                    color: problem
-                        ? AppColors.dangerStrong
-                        : AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(text.message, style: AppTypography.bodySmall),
-              ],
-            ),
-          ),
-          if (kind == ReminderStatusKind.off && !denied) ...[
-            const SizedBox(height: AppSpacing.md),
-            PrimaryButton(
-              label: 'Turn on reminders',
-              icon: LucideIcons.bell,
-              onPressed: busy ? null : onTurnOn,
-            ),
-          ],
-          if (kind == ReminderStatusKind.permissionRequired) ...[
-            const SizedBox(height: AppSpacing.md),
-            PrimaryButton(
-              label: 'Allow notifications',
-              icon: LucideIcons.bell,
-              onPressed: busy ? null : onAllow,
-            ),
-          ],
-          if (text.canRetry) ...[
-            const SizedBox(height: AppSpacing.md),
-            SecondaryButton(
-              label: 'Try again',
-              icon: LucideIcons.refreshCw,
-              onPressed: onRetry,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _DeniedCard extends StatelessWidget {
-  const _DeniedCard({required this.platform, required this.onOpenSettings});
-
-  final TargetPlatform platform;
-  final VoidCallback onOpenSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      color: AppColors.cream,
-      borderRadius: AppRadius.lgAll,
-      shadows: AppShadows.none,
-      border: Border.all(color: AppColors.border),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Container(
-                  width: AppSizes.subscriptionIconSm,
-                  height: AppSizes.subscriptionIconSm,
-                  decoration: const BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: AppRadius.smAll,
-                  ),
-                  child: const Icon(
-                    LucideIcons.bellOff,
-                    size: AppSizes.iconSm,
-                    color: AppColors.dangerStrong,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ReminderSettingsCopy.deniedTitle,
-                      style: AppTypography.titleSmall,
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      ReminderSettingsCopy.deniedSteps(platform),
-                      style: AppTypography.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SecondaryButton(
-            label: 'Open Settings',
-            icon: LucideIcons.settings,
-            onPressed: onOpenSettings,
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _WhenCard extends StatelessWidget {

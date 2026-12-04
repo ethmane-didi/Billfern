@@ -52,6 +52,7 @@ class ReminderScheduleStatus {
     this.zoneChanged = false,
     this.upcoming = const [],
     this.upcomingTotal = 0,
+    this.scheduled = const [],
   });
 
   static const ReminderScheduleStatus idle = ReminderScheduleStatus(
@@ -86,6 +87,13 @@ class ReminderScheduleStatus {
   /// How many confirmed renewal reminders there are in all.
   final int upcomingTotal;
 
+  /// Every confirmed renewal reminder (at most the 48-request cap), nearest
+  /// first, for the notification centre. Only reminders the operating
+  /// system accepted in this run **and** that the verify step found pending
+  /// are listed; planned but unconfirmed ones never are. Empty unless this
+  /// run scheduled.
+  final List<UpcomingReminder> scheduled;
+
   @override
   bool operator ==(Object other) =>
       other is ReminderScheduleStatus &&
@@ -98,7 +106,8 @@ class ReminderScheduleStatus {
       other.zoneFallbackReason == zoneFallbackReason &&
       other.zoneChanged == zoneChanged &&
       listEquals(other.upcoming, upcoming) &&
-      other.upcomingTotal == upcomingTotal;
+      other.upcomingTotal == upcomingTotal &&
+      listEquals(other.scheduled, scheduled);
 
   @override
   int get hashCode => Object.hash(
@@ -112,6 +121,7 @@ class ReminderScheduleStatus {
     zoneChanged,
     Object.hashAll(upcoming),
     upcomingTotal,
+    Object.hashAll(scheduled),
   );
 
   @override
@@ -120,14 +130,19 @@ class ReminderScheduleStatus {
       'failures: $failureCount)';
 }
 
-/// One confirmed upcoming reminder, for the settings screen's list. Holds
-/// the notification's own (privacy-aware) title, never a payload or scope.
+/// One confirmed upcoming reminder, for the settings screen's list and the
+/// notification centre. Holds the notification's own (privacy-aware)
+/// title and the subscription it is about (a local id, looked up in the
+/// active identity's own repository), never a payload or scope.
 @immutable
 class UpcomingReminder {
   const UpcomingReminder({
     required this.fireAt,
     required this.title,
     required this.kind,
+    this.subscriptionId,
+    this.renewalDate,
+    this.offsetDays = 0,
   });
 
   /// How many the settings screen lists.
@@ -142,13 +157,26 @@ class UpcomingReminder {
 
   final ReminderKind kind;
 
+  /// The subscription, or `null` when unknown.
+  final String? subscriptionId;
+
+  /// The renewal this reminds about (a local calendar date).
+  final DateTime? renewalDate;
+
+  /// Days before [renewalDate] (0: on the renewal day).
+  final int offsetDays;
+
   @override
   bool operator ==(Object other) =>
       other is UpcomingReminder &&
       other.fireAt == fireAt &&
       other.title == title &&
-      other.kind == kind;
+      other.kind == kind &&
+      other.subscriptionId == subscriptionId &&
+      other.renewalDate == renewalDate &&
+      other.offsetDays == offsetDays;
 
   @override
-  int get hashCode => Object.hash(fireAt, title, kind);
+  int get hashCode =>
+      Object.hash(fireAt, title, kind, subscriptionId, renewalDate, offsetDays);
 }

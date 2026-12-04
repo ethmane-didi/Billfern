@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/notifications/presentation/widgets/notification_tap_listener.dart';
 import 'features/notifications/presentation/widgets/reminder_lifecycle_observer.dart';
 import 'features/sync/presentation/widgets/sync_lifecycle_observer.dart';
 
@@ -23,7 +24,9 @@ class BillfernApp extends ConsumerWidget {
       routerConfig: router,
       builder: (context, child) => SyncLifecycleObserver(
         child: ReminderLifecycleObserver(
-          child: child ?? const SizedBox.shrink(),
+          child: NotificationTapListener(
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

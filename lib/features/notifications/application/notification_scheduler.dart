@@ -4,6 +4,7 @@ import '../data/notification_gateway.dart';
 import '../data/notification_preferences_repository.dart';
 import '../domain/notification_preferences.dart';
 import '../domain/planned_reminder.dart';
+import '../domain/reminder_override.dart';
 import '../domain/reminder_payload.dart';
 import '../domain/reminder_planner.dart';
 import '../domain/time_zone.dart';
@@ -128,6 +129,49 @@ class NotificationScheduler {
     if (next == current) return current;
     return expected.savePreferences(next);
   });
+
+  /// Stores one subscription's reminder choice (Default, Off or Custom) in
+  /// [expected], serialized with every other operation (N5).
+  ///
+  /// Returns `false` and writes nothing when the identity changed since
+  /// [generation], [expected] is no longer the active identity's
+  /// repository, or the subscription isn't one of that identity's current
+  /// personal subscriptions (sample data, deleted or ended). Storage errors
+  /// propagate. The legacy synced `Subscription.reminder` field is never
+  /// written.
+  Future<bool> setOverride({
+    required NotificationPreferencesRepository expected,
+    required int generation,
+    required ReminderOverride override,
+  }) => _queue.run(() async {
+    if (!_queue.isCurrent(generation)) return false;
+    final target = _target();
+    if (target == null || !identical(target.settings, expected)) return false;
+    final id = override.subscriptionId;
+    if (!target.subscriptions().any((s) => s.id == id && !s.isEnded)) {
+      return false;
+    }
+    if (expected.settings.overrides[id] == override) return true;
+    await expected.setOverride(override);
+    return true;
+  });
+
+  /// The notification tap that launched the app, if any, after the plugin
+  /// is initialized (never prompting); serialized with every other
+  /// operation. Returned once; `null` when unsupported or unreadable.
+  Future<NotificationTap?> takeLaunchTap() => _queue.run(() async {
+    if (!isSupported || !await _initialize()) return null;
+    try {
+      return await _gateway.takeLaunchTap();
+    } on Object {
+      return null;
+    }
+  });
+
+  /// Completes once every operation queued so far has finished, including
+  /// an identity change in progress (N5: notification taps are handled
+  /// only after it).
+  Future<void> idle() => _queue.run(() async {});
 
   /// Shows the system prompt. Only ever called after a deliberate user
   /// action (N4); serialized with every other operation.
@@ -441,11 +485,14 @@ class NotificationScheduler {
 
     // Verify: duplicate keys and the cap, against the OS list again.
     var confirmed = kept.length;
+    var confirmedKeys = kept;
     try {
       final result = await _verify(generation, scope, desired);
       confirmed = result.confirmed;
+      confirmedKeys = result.keys;
       failures += result.failures;
     } on Object {
+      // Only what the OS accepted in this run is listed.
       failures++;
     }
     if (!current()) return _status;
@@ -462,9 +509,18 @@ class NotificationScheduler {
     final listed = [
       for (final reminder in plan.reminders)
         if (reminder.kind != ReminderKind.replenish &&
-            kept.contains(reminder.key))
+            kept.contains(reminder.key) &&
+            confirmedKeys.contains(reminder.key))
           reminder,
     ];
+    UpcomingReminder upcoming(PlannedReminder reminder) => UpcomingReminder(
+      fireAt: reminder.fireAt,
+      title: reminder.title,
+      kind: reminder.kind,
+      subscriptionId: reminder.subscriptionId,
+      renewalDate: reminder.renewalDate,
+      offsetDays: reminder.offsetDays,
+    );
     return _publish(
       generation,
       ReminderScheduleStatus(
@@ -473,13 +529,12 @@ class NotificationScheduler {
             : ReminderScheduleState.scheduled,
         upcoming: List.unmodifiable([
           for (final reminder in listed.take(UpcomingReminder.listLimit))
-            UpcomingReminder(
-              fireAt: reminder.fireAt,
-              title: reminder.title,
-              kind: reminder.kind,
-            ),
+            upcoming(reminder),
         ]),
         upcomingTotal: listed.length,
+        scheduled: List.unmodifiable([
+          for (final reminder in listed) upcoming(reminder),
+        ]),
         pendingCount: confirmed,
         failureCount: failures,
         unscheduledCount: plan.unscheduledCount,
@@ -531,7 +586,7 @@ class NotificationScheduler {
   /// Section 8.3's verify step: re-reads the pending list, cancels extra
   /// requests with a duplicate key, then the farthest extras above the cap
   /// (unrecognised requests first).
-  Future<({int confirmed, int failures})> _verify(
+  Future<({int confirmed, Set<String> keys, int failures})> _verify(
     int generation,
     String scope,
     Map<String, PlannedReminder> desired,
@@ -595,6 +650,10 @@ class NotificationScheduler {
         }
       }
     }
-    return (confirmed: exact.length, failures: failures);
+    return (
+      confirmed: exact.length,
+      keys: exact.keys.toSet(),
+      failures: failures,
+    );
   }
 }

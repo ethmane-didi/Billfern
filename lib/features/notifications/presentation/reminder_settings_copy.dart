@@ -91,6 +91,13 @@ abstract final class ReminderSettingsCopy {
       : 'Reminders say "A subscription renews…" without the name, price or '
             'date. On a secure lock screen, Android also hides their contents.';
 
+  /// Subscriptions that keep the reminder chosen before reminders were
+  /// delivered (section 5.3; shown while any remain).
+  static String legacyNote(int count) =>
+      '${count == 1 ? '1 subscription keeps' : '$count subscriptions keep'} '
+      'the reminder you chose for it earlier instead of these defaults. '
+      'Open a subscription and choose Default to follow these settings.';
+
   static const String footnote =
       'Reminder settings are saved on this device and are not synced. '
       'Reminders are set for the next 60 days (up to 48 at a time) and are '
