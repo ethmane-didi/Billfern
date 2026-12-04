@@ -228,12 +228,19 @@ class _NotificationSettingsScreenState
               container: true,
               child: Text(
                 ReminderSettingsCopy.legacyNote(legacyCount),
-                style: AppTypography.bodySmall,
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textMutedOnGradient,
+                ),
               ),
             ),
           ],
           const SizedBox(height: AppSpacing.xl),
-          Text(ReminderSettingsCopy.footnote, style: AppTypography.bodySmall),
+          Text(
+            ReminderSettingsCopy.footnote,
+            style: AppTypography.bodySmall.copyWith(
+              color: AppColors.textMutedOnGradient,
+            ),
+          ),
         ],
       ),
     );
@@ -251,7 +258,12 @@ class _SectionLabel extends StatelessWidget {
     child: Semantics(
       container: true,
       header: true,
-      child: Text(text.toUpperCase(), style: AppTypography.labelSmall),
+      child: Text(
+        text.toUpperCase(),
+        style: AppTypography.labelSmall.copyWith(
+          color: AppColors.textMutedOnGradient,
+        ),
+      ),
     ),
   );
 }

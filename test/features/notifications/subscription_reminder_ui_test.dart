@@ -156,9 +156,20 @@ void main() {
       final ui = await _pump(tester);
       await ui.open(_netflix.id);
       await ui.openSheet();
+      // Netflix's imported choice is already Custom (1 day): start a fresh
+      // Custom choice (the defaults, 1 and 3 days) and clear it.
+      await ui.tapInSheet('Off');
       await ui.tapInSheet('Custom');
+      expect(
+        ui.records[uid(1)],
+        ReminderOverride.custom(uid(1), offsetsDays: [1, 3]),
+      );
       await ui.tapInSheet('1 day');
       await ui.tapInSheet('3 days');
+      expect(
+        ui.records[uid(1)],
+        ReminderOverride.custom(uid(1), offsetsDays: const []),
+      );
       expect(find.text(SubscriptionReminderCopy.noneSelected), findsOneWidget);
     });
 
@@ -330,6 +341,9 @@ void main() {
       );
       await ui.tapInSheet('Off');
       await ui.tapInSheet('Done');
+      expect(find.bySemanticsLabel('Reminders, Off'), findsOneWidget);
+      // Scroll down the form the way the first save did.
+      await enterField(tester, 'Notes', 'Family plan, shared');
       await tapVisible(tester, find.text('Save changes'));
       expect(ui.records[uid(3)], ReminderOverride.off(uid(3)));
     });

@@ -197,10 +197,7 @@ class _NotificationCentreScreenState
             const SizedBox(height: AppSpacing.md),
             const SampleDataBanner(),
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              NotificationCentreCopy.sampleNote,
-              style: AppTypography.bodySmall,
-            ),
+            Text(NotificationCentreCopy.sampleNote, style: _onGradient),
           ],
           const SizedBox(height: AppSpacing.lg),
           ReminderStatusCard(
@@ -237,9 +234,9 @@ class _NotificationCentreScreenState
             ),
           ],
           const _SectionLabel('About notifications'),
-          Text(NotificationCentreCopy.about, style: AppTypography.bodySmall),
+          Text(NotificationCentreCopy.about, style: _onGradient),
           const SizedBox(height: AppSpacing.sm),
-          Text(ReminderSettingsCopy.footnote, style: AppTypography.bodySmall),
+          Text(ReminderSettingsCopy.footnote, style: _onGradient),
           const SizedBox(height: AppSpacing.lg),
           SecondaryButton(
             label: 'Reminder settings',
@@ -263,10 +260,20 @@ class _SectionLabel extends StatelessWidget {
     child: Semantics(
       container: true,
       header: true,
-      child: Text(text.toUpperCase(), style: AppTypography.labelSmall),
+      child: Text(
+        text.toUpperCase(),
+        style: AppTypography.labelSmall.copyWith(
+          color: AppColors.textMutedOnGradient,
+        ),
+      ),
     ),
   );
 }
+
+/// Small copy drawn directly on the background gradient (AA on its darker
+/// stops).
+TextStyle get _onGradient =>
+    AppTypography.bodySmall.copyWith(color: AppColors.textMutedOnGradient);
 
 class _PurposeCard extends StatelessWidget {
   const _PurposeCard();
@@ -364,10 +371,7 @@ class _ScheduledSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hideDetails) ...[
-          Text(
-            NotificationCentreCopy.hiddenDetails,
-            style: AppTypography.bodySmall,
-          ),
+          Text(NotificationCentreCopy.hiddenDetails, style: _onGradient),
           const SizedBox(height: AppSpacing.xs),
         ],
         AppCard(
@@ -396,11 +400,11 @@ class _ScheduledSection extends StatelessWidget {
               ? '1 reminder confirmed for the next 60 days.'
               : '${reminders.length} reminders confirmed for the next 60 '
                     'days.',
-          style: AppTypography.bodySmall,
+          style: _onGradient,
         ),
         if (later) ...[
           const SizedBox(height: AppSpacing.xxs),
-          Text(NotificationCentreCopy.later, style: AppTypography.bodySmall),
+          Text(NotificationCentreCopy.later, style: _onGradient),
         ],
       ],
     );

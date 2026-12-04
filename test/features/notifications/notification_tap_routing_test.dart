@@ -240,10 +240,13 @@ void main() {
       'identity', (tester) async {
     final ui = await _pump(tester);
     final payload = _payload(ui.activeScope);
-    final scheduling = ui.container.read(reminderSchedulingProvider.notifier);
+    final container = ui.container;
+    final scheduling = container.read(reminderSchedulingProvider.notifier);
     // The switch replaces the identity's settings (a new, unscoped session).
+    // The container is captured first: the switch runs while the tester
+    // is pumping.
     final change = scheduling.changeIdentity(
-      () async => ui.container.invalidate(notificationSettingsProvider),
+      () async => container.invalidate(notificationSettingsProvider),
     );
     ui.os.tap(31, payload);
     await tester.pumpAndSettle();
