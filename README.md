@@ -62,8 +62,8 @@ logos are kept separately in `assets/logos/`.
 - **Add:** search the catalog or browse popular services, filter by category, or
   create a custom subscription. Picking a service fills in its name, logo, category
   and brand colour. You enter the amount, currency, billing cycle (weekly, monthly,
-  quarterly, yearly or a custom interval) and the next renewal date, plus an
-  optional reminder preference, plan, website and notes.
+  quarterly, yearly or a custom interval) and the next renewal date, plus
+  reminders (Default, Off or Custom), plan, website and notes.
 - **Details:** original price and currency, converted monthly and yearly estimates,
   schedule, category, reminder and notes, with edit, pause or resume, and delete
   (with confirmation).
@@ -147,10 +147,25 @@ The Analytics tab shows, in your display currency:
   - **Validation status:** the planning logic (N1), the native integration
     (N2), scheduling and account isolation (N3) and the settings screen (N4)
     are implemented and covered by automated tests, and the Android APK and
-    unsigned iOS Simulator builds pass in CI (883 tests passing). Delivery, taps, the time-zone
-    reading on a real device and a visual review of the settings screen on a
-    simulator or device have **not** been done yet. Per-subscription reminder
-    choices and opening a subscription from a reminder come in N5.
+    unsigned iOS Simulator builds pass in CI. N5 adds the notification
+    centre, per-subscription reminders and opening a subscription from a
+    reminder, also covered by automated tests (972 tests in CI). Delivery,
+    taps on a real notification, the native permission prompt, the
+    time-zone reading on a device, lock-screen privacy, Android reboot,
+    VoiceOver and TalkBack, and a visual review on a simulator or device
+    have **not** been done yet (the N6 plan in the Phase 7 specification).
+  - **Notification centre:** the dashboard bell opens it. It shows whether
+    reminders are on and allowed, every reminder the phone has confirmed
+    for the next 60 days (subscription, renewal date, expected amount in
+    its own currency, reminder time), and opens a subscription's details or
+    the reminder settings. Billfern keeps no history of notifications that
+    were already shown; the bell's dot means renewals due within a week.
+  - **Per subscription:** a subscription's details and edit form offer
+    Default (follow the settings), Off or Custom days. A reminder chosen
+    in an earlier version is kept and explained until you change it.
+  - **Opening a reminder** opens that subscription's details; a reminder
+    for another account, a removed subscription or sample data opens a
+    safe screen with a short explanation instead.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.

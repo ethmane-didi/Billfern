@@ -43,19 +43,31 @@ premium plans.
 
 Phase 7: **Renewal Notifications** on `feat/renewal-notifications` (from `main`
 at `d6ed413`, after the Phase 6A merge), following
-`docs/specifications/phase-07-renewal-notifications.md` (revision 7). Only the
+`docs/specifications/phase-07-renewal-notifications.md` (revision 8). Only the
 milestones the user has approved are in scope; each later milestone needs its
 own approval. N1 (pure domain, preferences and planner) is implemented. N2
 (native integration) is implementation-complete; the unsigned iOS Simulator
 and Android APK builds pass in CI, and native runtime validation (delivery,
 taps, simulator zone id) is outstanding. N3 (scheduling and reconciliation)
 is implemented. N4 (the notification settings UI) is implemented; the screen
-has not been reviewed on a simulator or device. N5 has not started.
+has not been reviewed on a simulator or device. N5 (per-subscription
+reminders, tap routing and, as an approved scope addition, the notification
+centre behind the dashboard bell) is implemented and passes CI; runtime
+validation is the N6 plan (spec 18.2), none of it performed yet. Phase 7 is
+not merged without the user's explicit, documented exception. Phase 8
+(monetization) has an M0 draft specification only: no payments code, no
+RevenueCat, no premium restrictions.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
-  user turns them on in Settings → Renewal reminders (N4); the
-  per-subscription control and tap routing are N5.
+  user turns them on in Settings → Renewal reminders (N4) or in the
+  notification centre (N5).
+- Per-subscription choices change only through
+  `SubscriptionRemindersController.set` →
+  `NotificationScheduler.setOverride` (queued, generation- and
+  identity-checked); the synced `Subscription.reminder` is never written.
+- Notification taps navigate only through `NotificationTapListener` after
+  `NotificationScheduler.idle()` and `NotificationTapResolver` validation.
 - Never request notification permission automatically: only from the N4
   explanation sheet's "Continue" (a deliberate user action), through
   `NotificationSettingsController.requestPermissionAndEnable` →
@@ -86,13 +98,14 @@ has not been reviewed on a simulator or device. N5 has not started.
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
-| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented, visual and native review outstanding; N5 onwards needs approval |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 runtime validation outstanding |
 | Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
 recent rows open subscription details. The insight preview opens the top insight's
-details or the Insights overview. Notifications still show a "coming soon" snackbar
-(`showComingSoon`). Analytics is the `AnalyticsScreen` tab (see Analytics).
+details or the Insights overview. The bell opens the notification centre
+(`/notifications`; its dot means renewals due within a week, never unread
+notifications). Analytics is the `AnalyticsScreen` tab (see Analytics).
 
 **Design reference:** `docs/design/dashboard-reference.png` is the primary visual guide
 (dashboard, subscriptions list and analytics screens). Match its layout, proportions,
@@ -738,8 +751,42 @@ review has been done.
 ### Renewal notifications (Phase 7, `features/notifications/`)
 
 N1 (pure domain), N2 (native adapter), N3 (scheduling and
-reconciliation) and N4 (settings UI). Permission is requested only from the
-N4 screen after a deliberate user action.
+reconciliation), N4 (settings UI) and N5 (notification centre,
+per-subscription control, tap routing). Permission is requested only from the
+N4 flow (settings screen or notification centre) after a deliberate user
+action.
+
+- **N5** (spec 14.8):
+  - **Notification centre** (`NotificationCentreScreen`, `/notifications`,
+    `AppRoutes.notificationCentre`, nested in the Home branch): status and
+    denied cards (shared `ReminderStatusCard` / `ReminderDeniedCard`), the
+    `ReminderPermissionFlow` mixin (shared with the settings screen),
+    a purpose card when off, SCHEDULED REMINDERS from
+    `ReminderScheduleStatus.scheduled` (every reminder the OS confirmed in
+    the last run; logo, name, renewal date, original-currency price,
+    reminder time and offset; rows open details), the state messages, the
+    empty state, ABOUT NOTIFICATIONS (no delivered history is kept) and
+    `NotificationCentreCopy`. No badge or unread count.
+  - **Per-subscription control:** details "Reminders" row and
+    `showSubscriptionReminderSheet` (Default / Off / Custom, live writes,
+    days not shorter than the cycle omitted); the form's "Reminders" row
+    and `pickSubscriptionReminder` (draft; new subscriptions store an
+    explicit Default, edits store only a changed choice).
+    `SubscriptionRemindersController` (`subscriptionRemindersProvider`)
+    returns `saved`, `stale` or `failed`; session-only without a store.
+    `SubscriptionReminderCopy` holds the wording. The settings screen
+    shows a persistent legacy note (`ReminderSettingsCopy.legacyNote`).
+  - **Taps:** `NotificationTapListener` (in `app.dart`'s builder) takes
+    warm taps and the launch tap (`NotificationScheduler.takeLaunchTap`),
+    serializes them, waits for `NotificationScheduler.idle()`, resolves
+    with the pure `NotificationTapResolver` (onboarding, malformed, scope,
+    replenish, sample, existence) and de-duplicates the last eight by id
+    and payload. Messages: `otherAccount`, `sampleModeMessage`, `notFound`.
+  - Small copy drawn directly on the gradient uses
+    `AppColors.textMutedOnGradient` (textMuted is below 4.5:1 on the
+    darker gradient stops).
+  - CI on `5e48e6a`: Flutter CI 47403945742 (push) and 47403959387 (pull request): 972 passed, 0 failed, 0 skipped; iOS Simulator build 47403959420 and Android APK 47403959407 green (the Android run was re-run after a Maven Central 429).
+    Not reviewed on a simulator or device; runtime checks are the N6 plan.
 
 - **Settings UI (N4)** (spec 14.7; `presentation/screens/`,
   `notification_settings_providers.dart`, `reminder_settings_copy.dart`):
@@ -777,7 +824,7 @@ N4 screen after a deliberate user action.
     `ReminderCopy.renewal`. The upcoming list is
     `ReminderScheduleStatus.upcoming` (five nearest confirmed renewal
     reminders: fire time and privacy-aware title) and `upcomingTotal`.
-  - The one-time note after legacy seeding is deferred to N5.
+  - The legacy note (N5) is a persistent explanation, not a one-time note.
   - CI: Flutter CI 47379638768 (883 passed), Android 47378585654 and iOS
     47378585804 green. Not yet reviewed on a simulator or device.
 
@@ -818,7 +865,7 @@ N4 screen after a deliberate user action.
 - **Payload** (`domain/reminder_payload.dart`): schema 1, ≤ 512 bytes, exactly
   nine keys, strict `decode` returning `null` for anything malformed. The
   replenishment notice uses `sub` `"-"` and offset 0 (rejected for other
-  kinds); its tap opens notification settings (N5).
+  kinds); its tap opens notification settings.
 - **Copy** (`domain/reminder_copy.dart`): neutral "Expected charge" in the
   original currency; `hideDetails` removes names, prices and dates.
 - **Time zones** (`domain/time_zone.dart`, `domain/wall_clock.dart`):
@@ -876,7 +923,7 @@ N4 screen after a deliberate user action.
     listener, memory only, decoded payloads only, each validated response
     delivered once (also after `takeLaunchTap`), cleared by
     `discardPendingTaps` on every identity change. Malformed payloads
-    arrive as `isMalformed`. Nothing navigates from taps until N5.
+    arrive as `isMalformed`; `NotificationTapListener` (N5) routes them.
   - Every failure is a `NotificationGatewayException(operation, failure)`
     with no platform message, text or payload.
   - `NoopNotificationGateway` is the provider default (tests, desktop);
@@ -966,7 +1013,14 @@ N4 screen after a deliberate user action.
   and denied flows, resume refresh, preview, time sheet, status lines,
   failed save, sample note, sign-in with the screen open, overflow sweep,
   tap targets) with `_FixedScheduling` for status states, and
-  `test/shared/widgets/settings_controls_test.dart` (65, N4).
+  `test/shared/widgets/settings_controls_test.dart` (65, N4); the tap
+  resolver, subscription reminder copy, scheduler N5 additions (confirmed
+  list, `setOverride`, launch tap, `idle`), the reminders controller over
+  real memory stores, the notification centre (states, rows, navigation,
+  sample, accessibility, overflow sweep), tap routing (warm, resume, cold,
+  malformed, previous account, replenish, deleted, sample, onboarding,
+  duplicates, identity change) and the details and form reminder UI
+  (89, N5).
 - **CI:** `.github/workflows/android-build.yml` installs Android platform 37
   (published as `platforms;android-37.0`; there is no `android-37` package),
   builds the debug APK (no secrets, no uploads) and checks the merged
