@@ -123,6 +123,6 @@ jobs:
       - name: Check the reminder icon is packaged
         run: |
           APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          "$APKANALYZER" resources names \
+          "$APKANALYZER" resources names --config default \
             --type drawable build/app/outputs/flutter-apk/app-debug.apk \
             | grep -x "ic_stat_reminder"
