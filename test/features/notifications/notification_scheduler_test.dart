@@ -510,7 +510,10 @@ void main() {
       };
       await scheduler().reconcile();
       expect(os.pendingById, hasLength(ReminderLimits.maxPending));
-      expect(os.pendingById.keys.where((id) => id > 200000), isEmpty);
+      for (var id = 200001; id <= 200005; id++) {
+        expect(os.pendingById.containsKey(id), isFalse, reason: '#$id');
+        expect(os.calls('cancel'), contains('cancel:$id'));
+      }
       expect(pending(), desired());
     });
   });
@@ -706,6 +709,7 @@ void main() {
         final s = scheduler();
         await s.reconcile();
         final oldIds = os.pendingById.keys.toSet();
+        os.resetLog();
         os
           ..failCancelAll = true
           ..failEveryCancel = true;
