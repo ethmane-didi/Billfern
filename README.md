@@ -114,23 +114,43 @@ The Analytics tab shows, in your display currency:
     accessibility and responsive-layout checks, real exchange rates, and the
     Phase 5 hosted backend and device validation. Insights are computed
     locally by rules, not AI, and send nothing to any server.
-- **Renewal reminders (Phase 7, in development):** a free feature that will
-  remind you before renewals with local notifications on your phone, offline
-  and without an account. Defaults: 1 and 3 days before at 09:00, an extra
-  reminder 30 days before yearly plans, renewal-day reminder off, and an option
-  to hide names and prices on the lock screen.
-  - **Status:** the planning logic (milestone N1: settings, per-subscription
-    choices, a deterministic planner with a 60-day window and at most 48
-    notifications), the native integration (milestone N2: the bundled IANA
-    time-zone database, the iOS and Android notification setup) and scheduling
-    (milestone N3: one serialized reconciler that keeps the phone's pending
-    notifications in line with your subscriptions, and clears them whenever
-    you sign in, sign out, delete your account or erase this device) exist.
-    There is no settings screen yet (N4), so reminders stay off and Billfern
-    never asks for notification permission by itself. Delivery and taps on a
-    real device haven't been tested yet. Reminders are only refreshed while
-    Billfern is open (there's no background execution). Reminder settings are
-    saved on this device and aren't synced.
+- **Renewal reminders (Phase 7, in development):** a free feature that
+  reminds you before renewals with local notifications on your phone, offline
+  and without an account. Open **Settings → Renewal reminders**.
+  - **Defaults:** off until you turn them on; 1 and 3 days before at 9:00; an
+    extra reminder 30 days before yearly and other long plans; renewal-day
+    reminder off; names and prices shown.
+  - **Settings:** reminder days (1, 3, 7, 14 or 30 days before, any
+    combination, or none), the renewal day, the time of day in 15-minute
+    steps, the yearly-plan reminder, and "Hide names and prices" for the lock
+    screen. A preview shows an example reminder (never one of your
+    subscriptions), and the screen lists the next reminders set on the phone.
+  - **Permission:** Billfern asks for notification permission only after you
+    tap "Turn on reminders" and confirm an explanation, never on launch or
+    when Settings opens. If notifications are turned off for Billfern, the
+    screen says reminders won't be delivered and offers "Open Settings"; it
+    checks again when you come back.
+  - **Status:** the screen keeps three things apart: whether reminders are on,
+    whether the phone allows notifications, and whether the reminders were
+    actually set. It says "Reminders are on" only after they were set, and
+    reports failures, a time zone it couldn't confirm, or a cleanup after an
+    account change, with "Try again".
+  - **Privacy:** settings are saved on this device and aren't synced; the
+    notification text is stored by the phone's operating system; "Hide names
+    and prices" removes names, prices and dates from every reminder.
+  - **Limitations:** reminders cover the next 60 days, at most 48 at a time,
+    and are refreshed only while Billfern is open (no background execution).
+    If you don't open Billfern for a long time, later reminders stop after one
+    notice. After a time-zone change, reminders follow the new zone the next
+    time Billfern opens. Delivery also depends on the phone's notification,
+    Focus and battery settings.
+  - **Validation status:** the planning logic (N1), the native integration
+    (N2), scheduling and account isolation (N3) and the settings screen (N4)
+    are implemented and covered by automated tests, and the Android APK and
+    unsigned iOS Simulator builds pass in CI (883 tests passing). Delivery, taps, the time-zone
+    reading on a real device and a visual review of the settings screen on a
+    simulator or device have **not** been done yet. Per-subscription reminder
+    choices and opening a subscription from a reminder come in N5.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.
@@ -494,7 +514,7 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 
 - Subscription management, with active and paused subscriptions
 - Monthly and annual spending summaries
-- Upcoming renewal timeline and reminders
+- Upcoming renewal timeline and renewal reminders (in development)
 - Categories and spending analytics
 - AI-powered savings recommendations and insights
 - Premium plans

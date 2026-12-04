@@ -43,20 +43,26 @@ premium plans.
 
 Phase 7: **Renewal Notifications** on `feat/renewal-notifications` (from `main`
 at `d6ed413`, after the Phase 6A merge), following
-`docs/specifications/phase-07-renewal-notifications.md` (revision 6). Only the
+`docs/specifications/phase-07-renewal-notifications.md` (revision 7). Only the
 milestones the user has approved are in scope; each later milestone needs its
 own approval. N1 (pure domain, preferences and planner) is implemented. N2
 (native integration) is implementation-complete; the unsigned iOS Simulator
 and Android APK builds pass in CI, and native runtime validation (delivery,
 taps, simulator zone id) is outstanding. N3 (scheduling and reconciliation)
-is implemented. N4 has not started.
+is implemented. N4 (the notification settings UI) is implemented; the screen
+has not been reviewed on a simulator or device. N5 has not started.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
-  for permission) and reconciles on triggers. Reminders stay off until the
-  N4 settings UI lets the user turn them on; tap routing is N5.
-- Never request notification permission automatically (only after a
-  deliberate user action, from N4, through
-  `ReminderSchedulingController.requestPermission`).
+  for permission) and reconciles on triggers. Reminders are off until the
+  user turns them on in Settings → Renewal reminders (N4); the
+  per-subscription control and tap routing are N5.
+- Never request notification permission automatically: only from the N4
+  explanation sheet's "Continue" (a deliberate user action), through
+  `NotificationSettingsController.requestPermissionAndEnable` →
+  `ReminderSchedulingController.requestPermission`.
+- Global reminder preferences change only through
+  `NotificationSettingsController` (serialized, identity-checked writes via
+  `NotificationScheduler.updatePreferences`).
 - Every identity change goes through
   `ReminderSchedulingController.changeIdentity` (immediate, never
   debounced). Never switch or destroy a local store around it.
@@ -80,7 +86,7 @@ is implemented. N4 has not started.
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
-| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 onwards needs approval |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented, visual and native review outstanding; N5 onwards needs approval |
 | Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -244,8 +250,9 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
     `BillingCycle.custom(n, unit)`.
   - Cost equivalents use exact fractions (52 weeks or 365 days a year) with one
     rounding step (`Money.scaleRounded`).
-- **`ReminderPreference`** is stored per subscription. Notification scheduling comes
-  in a later phase.
+- **`ReminderPreference`** is stored per subscription (synced). Phase 7 only
+  reads it, to seed each subscription's local reminder record (see Renewal
+  notifications).
 - **IDs** come from `subscriptionIdGeneratorProvider` (time plus random). Tests
   override it for stable IDs.
 
@@ -730,9 +737,49 @@ review has been done.
 
 ### Renewal notifications (Phase 7, `features/notifications/`)
 
-N1 (pure domain), N2 (native adapter) and N3 (scheduling and
-reconciliation). Permission is never requested by N3; there is no settings
-UI yet (N4), so reminders stay off unless enabled programmatically.
+N1 (pure domain), N2 (native adapter), N3 (scheduling and
+reconciliation) and N4 (settings UI). Permission is requested only from the
+N4 screen after a deliberate user action.
+
+- **Settings UI (N4)** (spec 14.7; `presentation/screens/`,
+  `notification_settings_providers.dart`, `reminder_settings_copy.dart`):
+  - Settings → PREFERENCES → "Renewal reminders" (summary: Off, "1 and 3
+    days before · 9:00 AM", "No reminder days selected", "Blocked —
+    reminders won't be delivered", "Not available on this device") opens
+    `NotificationSettingsScreen` at `/settings/notifications`
+    (`AppRoutes.notifications`, Settings branch).
+  - Sections: status card (master `AppSwitch`, live-region line, "Turn on
+    reminders" / "Allow notifications" / "Try again"), the denied card with
+    "Open Settings" (native channel), WHEN (offset `ChoicePill`s, renewal
+    day, `showTimeOfDaySheet`), YEARLY PLANS, LOCK SCREEN, PREVIEW,
+    UPCOMING REMINDERS (only while on), footnote.
+  - **Keep preference, permission and scheduling apart:** `enabled` from
+    `notificationSettingsProvider`; permission from
+    `notificationPermissionProvider` (autoDispose, read without prompting:
+    on open, on resume while open, after "Open Settings" and after a
+    request); the result from `reminderSchedulingProvider`. Never say
+    reminders are set unless the last reconcile confirmed them; while
+    `reminderUpdatingProvider` is true (debounce pending or run active) or
+    the result predates the settings, show "Updating reminders…". All
+    wording and the status mapping live in `ReminderSettingsCopy`.
+  - `NotificationSettingsController`: `update(change)` applies the change
+    to the **latest** stored preferences inside the scheduler queue,
+    captures repository and generation first (an edit that outlives an
+    identity switch returns `stale` and writes nothing), requests a
+    reconcile on success, returns `failed` (snackbar "Couldn't save that
+    change. Try again.") on a storage error. `turnOn()` reads permission:
+    granted → enable; `needsPermission` → the screen shows the explanation
+    sheet, then `requestPermissionAndEnable()`; denied → stays off;
+    one flow at a time. Without a local store (widget tests) it keeps a
+    session-only in-memory repository.
+  - An empty day selection is allowed and explained. The preview is always
+    the illustrative "Example Music" (never real data) through
+    `ReminderCopy.renewal`. The upcoming list is
+    `ReminderScheduleStatus.upcoming` (five nearest confirmed renewal
+    reminders: fire time and privacy-aware title) and `upcomingTotal`.
+  - The one-time note after legacy seeding is deferred to N5.
+  - CI: Flutter CI 47379638768 (883 passed), Android 47378585654 and iOS
+    47378585804 green. Not yet reviewed on a simulator or device.
 
 - **Preferences** (`domain/notification_preferences.dart`):
   `NotificationPreferences` per identity, device-local and never synced.
@@ -912,7 +959,14 @@ UI yet (N4), so reminders stay off unless enabled programmatically.
   injection, call log, concurrency probe, mid-call hooks;
   `FakeTimeZoneResolver`, `FakeTimers`), the controller through the real
   `AuthController` and in-memory stores, the queue, the tap buffer, device
-  state, permission history and the resolver fallback (91, N3).
+  state, permission history and the resolver fallback (91, N3); the
+  settings controller over real memory stores (persistence, composition,
+  failures, permission flow, identity switches, sample mode), the settings
+  copy, the screen (navigation, defaults, no automatic request, explanation
+  and denied flows, resume refresh, preview, time sheet, status lines,
+  failed save, sample note, sign-in with the screen open, overflow sweep,
+  tap targets) with `_FixedScheduling` for status states, and
+  `test/shared/widgets/settings_controls_test.dart` (65, N4).
 - **CI:** `.github/workflows/android-build.yml` installs Android platform 37
   (published as `platforms;android-37.0`; there is no `android-37` package),
   builds the debug APK (no secrets, no uploads) and checks the merged
@@ -1132,7 +1186,9 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `EmptyStateCard` | Empty or no-results card: icon tile, title, message, action buttons |
 | `ScreenHeader` / `CircleIconButton` | Title row with a circular back button and trailing action |
 | `SearchField` | Pill search input with clear button |
-| `ChoicePill` / `ChoicePillRow` | Selectable filter or option pills (selected = midnight). The label truncates rather than overflowing |
+| `AppSwitch` / `SettingsToggleRow` | Billfern switch (midnight on, lavender off, 48 px target, toggled semantics) and a label + caption + switch row read as one node |
+| `showTimeOfDaySheet()` | 15-minute time picker sheet (hour, minute, AM/PM pills; follows the 12/24-hour setting) |
+| `ChoicePill` / `ChoicePillRow` | Selectable filter or option pills (selected = midnight), at least 48 × 48, with a semantics tap action. The label truncates rather than overflowing |
 | `showConfirmationSheet()` | Bottom-sheet confirmation (destructive variant for delete) |
 | `SampleDataBanner` | Visible whenever sample data is shown, with "Exit" |
 | `FadeSlideIn` | Subtle staggered entrance (fade and 16 px rise). Respects reduced motion |
