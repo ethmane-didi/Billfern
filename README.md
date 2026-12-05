@@ -541,7 +541,31 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 - Upcoming renewal timeline and renewal reminders (in development)
 - Categories and spending analytics
 - AI-powered savings recommendations and insights
-- Premium plans
+- Premium plans (Billfern Pro; in development, see below)
+
+### Billfern Pro (in development)
+
+Billfern will offer **Billfern Free** and **Billfern Pro** (monthly or
+yearly, priced in the App Store and Google Play; no free trial). The plan
+is in `docs/specifications/phase-08-monetization.md`.
+
+- **Current state:** only the internal foundation (milestone M1) exists,
+  on the `feat/monetization` branch: the membership model, the offline
+  rules, the Free/Pro access rules and the five-active-subscription
+  limit, all covered by automated tests. **Nothing is enforced and
+  nothing has changed for users**: there are no purchases, paywall,
+  membership or profile screens, and no feature is restricted. Every
+  build reports purchases as unavailable and never grants Pro.
+- **Your data is never held back:** when limits arrive, records above
+  the free limit stay viewable, editable, pausable and deletable, records
+  from other devices are never rejected, and nothing is deleted, hidden
+  or locked when Pro ends.
+- **Offline:** a verified Pro membership keeps working offline until its
+  paid period ends, plus seven days. This check runs on the device and
+  isn't tamper-proof; purchases are always verified by the store's
+  provider.
+- **Privacy:** purchases will be linked to the account's random user id,
+  never to an email address or a name.
 
 ## Tech stack
 

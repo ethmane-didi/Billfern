@@ -56,10 +56,19 @@ centre behind the dashboard bell) is implemented and passes CI. N6's
 automated work (audit, two fixes, spec 14.9) is done; the runtime
 checklist (spec 18.3) has not been performed. Phase 7 was merged into
 `main` on 2026-12-05 under a development-only exception (spec 1.2): not
-approved for production; every runtime check stays mandatory. Phase 8 (monetization, membership,
-profile and Settings) has an M0 revision 2 specification awaiting
-approval: no payments code, RevenueCat, membership or profile screens,
-or premium restrictions.
+approved for production; every runtime check stays mandatory; `main` is
+tagged `phase-7-baseline` (a development baseline, not a release).
+
+**Phase 8** (monetization, membership, profile and Settings) is on
+`feat/monetization` (from `main` at `d12a0a4`), following
+`docs/specifications/phase-08-monetization.md` (revision 3). M0 is
+approved. M1 (entitlement and membership foundation: pure domain, the
+purchase-provider interface, the identity-scoped controller, feature
+access and the free limit) is implemented; see Membership below. M2
+needs its own approval. Still not in the app: RevenueCat or any payment
+SDK, purchases, a paywall, membership or profile screens, and any
+premium restriction or enforcement. No Phase 8 dependency, migration or
+Supabase dashboard change has been made.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
@@ -102,7 +111,7 @@ or premium restrictions.
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 📝 M0 revision 2 awaiting approval; nothing implemented |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 3); M1 (membership foundation, not enforced) implemented on `feat/monetization`; M2–M5 need approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -324,8 +333,8 @@ source, and no local operation waits for the network.
   `SupabaseSyncRemote` also caps each call at 20 s. Regression tests:
   `test/features/sync/sync_reconnect_test.dart`.
 - **Identity-scoped storage** (`shared/data/local_store.dart`): one sembast file per
-  identity, holding subscriptions, sync state (accounts) and Phase 6A insight
-  state. The guest uses `billfern.db` (unchanged, so existing installs keep their
+  identity, holding subscriptions, sync state (accounts), Phase 6A insight
+  state, Phase 7 reminder settings and the Phase 8 membership cache. The guest uses `billfern.db` (unchanged, so existing installs keep their
   data). Each account uses `billfern_account_<userId>.db`.
   - `activeLocalStoreProvider` (`LocalStoreController`) opens the new file before
     swapping, serializes switches, and closes the old file.
@@ -1039,6 +1048,53 @@ action.
   checks the bundle id, minimum iOS 15.0, no push entitlement or
   remote-notification mode, and that the plugin and device channel are
   linked. A build is not proof of delivery.
+
+### Membership (Phase 8 M1, `features/membership/`)
+
+Foundation only: **nothing is enforced and nothing is shown.** No screen
+reads the access or limit providers yet. Spec sections 9 and 9.6.
+
+- **Domain** (pure): `EntitlementSnapshot` (what the provider verified),
+  `MembershipState` (sealed: `ProMembership(source: confirmed | cached |
+  offlineGrace)`, `FreeMembership(reason)`, `UnknownMembership(reason)`;
+  only Pro unlocks), `PurchaseActivity` kept **separate** (pending never
+  unlocks Pro; a cancelled store sheet never changes the membership).
+- **`MembershipPolicy`**: the approved 7-day offline grace after the
+  stored `expiresAt`, only for a previously verified active Pro, never
+  over a known expired or revoked state, never restarted, guarded by a
+  per-identity clock high-water mark (server time resets it). It is not
+  tamper-proof; never claim otherwise. Not the provider's cache and not
+  the stores' billing grace (`BillingIssue`).
+- **`FeatureAccess`** is the single place for Free/Pro decisions
+  (`ProFeature`, `AccessDecision` with `requiresPro` or
+  `membershipUnverified`; sample mode demonstrates everything).
+  **`SubscriptionLimit`**: five **active** (not paused or ended);
+  only add, resume and reactivate are counted; incoming synced records,
+  guest import and conflict resolution are never rejected; never
+  delete, hide or lock. When enforced, evaluate inside the serialized
+  write against the latest list.
+- **`PurchaseProvider`** interface; the default
+  `UnavailablePurchaseProvider` is never Pro (Free with
+  `purchasesUnavailable`, no listeners). Tests use
+  `FakePurchaseProvider` (`test/features/membership/`). Accounts use the
+  Supabase user id (`PurchaseIdentity`, never printed), guests the
+  anonymous identity; never an email or a name. RevenueCat comes in M3,
+  after the restore/transfer cases in spec 9.5 are approved.
+- **Cache**: `LocalStore.membership` (`membership_state` store in the
+  identity's own file, strict `MembershipCacheCodec`), device-local,
+  never synced, erased with the file.
+- **`MembershipController`** (`membershipProvider`): follows
+  `activeLocalStoreProvider`; each identity starts from **its own**
+  cache (loading if none), then identify → refresh through the
+  `MembershipOperationQueue`; a generation **and** active-store check
+  (`_isCurrent`) drops answers, purchases and restores that outlive an
+  identity change (Riverpod rebuilds lazily, so the generation alone
+  leaves a window right after a store switch). Refreshes on start-up,
+  identity change, resume (`MembershipLifecycleObserver` in `app.dart`),
+  an offline → online transition, and provider updates. Never touches
+  subscriptions.
+- Debug override: `--dart-define=BILLFERN_PRO_OVERRIDE=pro|free|expired|unknown`,
+  ignored in release builds.
 
 ### Multi-currency
 

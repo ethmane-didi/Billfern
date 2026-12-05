@@ -2,12 +2,14 @@
 
 ## 1. Status and Approval Gates
 
-**Status: M0 revision 2 (2026-12-05), awaiting the user's approval.
-Nothing in this document is implemented.** There is no payment SDK,
-store product, entitlement check, paywall, membership screen, profile
-screen or feature restriction in the app. This document doesn't authorize
-implementation by itself: every milestone (section 17) needs the user's
-explicit approval, and M1 starts only after this M0 revision is approved.
+**Status: M0 revision 3 (2026-12-05). M0 approved; M1 (entitlement and
+membership foundation) implemented on `feat/monetization`; M2 awaits
+approval.** M1 is pure domain logic, a purchase-provider interface and
+an identity-scoped controller (section 9.6). There is still no payment
+SDK, store product, paywall, membership screen, profile screen or feature
+restriction in the app: nothing a user sees has changed. This document
+doesn't authorize implementation by itself: every milestone (section 17)
+needs the user's explicit approval.
 
 Rules for every milestone:
 
@@ -26,6 +28,7 @@ Rules for every milestone:
 
 | Rev | Date | Change |
 |---|---|---|
+| 3 | 2026-12-05 | M0 approved with the decisions below; M1 implemented. Offline grace of 7 days approved with safeguards (9.4); purchase identity approved with safeguards and the restore/transfer cases to approve before M3 (9.5); profile storage in user metadata approved, Supabase dashboard changes need separate approval (6.3, 6.5); dependencies approved in principle, each added only with its milestone (10.2). Model names updated to the implementation (9.1, 9.6) |
 | 2 | 2026-12-05 | Approved decisions: pricing, five-active free limit, C2 (sync free), C3 (insights split), C6 (analytics split, from the implemented analytics). Added personal profile, guest profile, secure email change, complete Settings architecture, "My membership", membership lifecycle, offline entitlement policy, feedback and reviews, required dependencies, backend and external configuration, milestones M0–M5 with tests and boundaries, integration strategy. Corrected the analytics matrix (there is no all-time trend). Replaced the profiles-migration purchase id with the Supabase user id (no migration) |
 | 1 | 2026-12-04 | First M0 draft |
 
@@ -244,6 +247,10 @@ come from the display name only.
 - Codes reuse `OtpCode` (6–10 digits, no "6-digit" copy). Errors use the
   typed `AuthFailureKind` messages; no raw server text or emails in logs.
 - RevenueCat isn't affected (the purchase identity isn't the email).
+- **Revision 3:** the two Supabase dashboard changes ("Secure email
+  change" and the email-change template) each need the user's separate
+  approval before they are made. No auth setting was changed and nothing
+  was deployed in M1.
 
 ### 6.6 Guest profile
 
@@ -326,27 +333,34 @@ Spotify subscriptions they track. Copy always says "membership" or
 
 ## 9. Membership Lifecycle and Entitlements
 
-### 9.1 Model (M1, pure Dart)
+### 9.1 Model (M1, pure Dart; implemented, see 9.6)
 
 - One entitlement: **`pro`**, with the monthly and yearly products.
-- `MembershipStatus` (sealed): `unknown` (never loaded for this identity),
-  `free`, `active(period, store, expiresAt?, willRenew, inGracePeriod,
-  inBillingRetry)`, `expired(expiredAt?)`, plus a separate
-  `PurchaseActivity` (`idle`, `purchasing`, `pending`, `restoring`,
-  `failed(kind)`), and `verifiedAt` (when the provider last confirmed it).
-- `FeatureAccess` (pure): one function per gate (`canAddSubscription`,
-  `canResumeSubscription`, `canOpenInsights`, `canOpenScenarios`,
-  `canUseBudget`, `analyticsPeriodAllowed`, `canSeeYearlySummaries`,
-  `canDrillIntoCategory`, `upcomingWindowAllowed`, `suggestionsVisible`),
-  returning `allowed` or `requiresPro(reason)`. All gates in one file.
-- `EntitlementRepository` interface: `NoEntitlementRepository` (always
-  Free; the default in tests and until M3), the RevenueCat
-  implementation (M3), and a debug-only override
+- `EntitlementSnapshot`: what the provider **verified** at one moment
+  (active with period, store, `expiresAt`, `willRenew` and a
+  `BillingIssue` — store grace period or billing retry; or inactive with
+  `InactiveReason` never purchased, expired or revoked).
+- `MembershipState` (sealed): `ProMembership(source: confirmed | cached |
+  offlineGrace, …)`, `FreeMembership(reason)` and
+  `UnknownMembership(reason: loading | neverVerified |
+  verificationNeeded)`. Only `ProMembership` unlocks Pro.
+- `PurchaseActivity` (`idle`, `purchasing`, `pending`, `restoring`,
+  `failed(kind)`, plus the last restore outcome) is **separate** from the
+  membership: a pending purchase never unlocks Pro and a cancelled store
+  sheet never changes the membership.
+- `FeatureAccess` (pure): `check(ProFeature, membership, sampleMode:)`,
+  `trendPeriod`, `upcomingWindow` and `visibleSuggestions`, returning
+  `allowed` or `restricted(requiresPro | membershipUnverified)`. All
+  gates in one file. `SubscriptionLimit` applies section 5.
+- `PurchaseProvider` interface: `UnavailablePurchaseProvider` (never Pro;
+  the default in every build until M3), the RevenueCat implementation
+  (M3) and `FakePurchaseProvider` in tests. A debug-only override
   (`--dart-define=BILLFERN_PRO_OVERRIDE=free|pro|expired|unknown`,
-  compiled out of release builds) for M1–M2 development and tests.
+  ignored in release builds) for M2 development.
 - `MembershipController` (Riverpod, identity-scoped like `LocalStore`):
-  resets to `unknown` on every identity change, then loads for the new
-  identity; never shows a previous identity's state.
+  on every identity change it starts from **that identity's own** stored
+  verification (loading if none), then identifies and refreshes; never
+  shows a previous identity's state.
 
 ### 9.2 States and behaviour
 
@@ -402,6 +416,40 @@ Missing network never means a lost membership.
   Pro-only screens say "Connect to the internet to check Billfern Pro".
 - A successful refresh always replaces the cached state.
 
+**Approved safeguards (revision 3, implemented in M1 by
+`MembershipPolicy`):**
+
+- The grace applies only to an identity with a previously **verified
+  active** Pro. Nothing verified means unknown, never Pro.
+- A known refund, revocation, expiry or other inactive state is never
+  overridden by the grace.
+- The grace end is fixed from the stored `expiresAt` (`expiresAt` + 7
+  days), so restarting the app never restarts it. An active entitlement
+  without an expiry is due for verification from its verification time
+  (never lifetime access).
+- The device clock can't trivially extend it: each identity stores a
+  **clock high-water mark** (the latest time its membership was evaluated
+  at, and never earlier than its last verification); time never runs
+  backwards past it. A provider server time, when given, resets the mark
+  to trusted time.
+- Verification is persisted per identity in the identity's own file
+  (`membership_state` store); another identity's cache is never read.
+- The membership refreshes on start-up, identity changes, app resume, an
+  offline → online transition and provider updates.
+- Confirmed, cached, offline grace and unknown are distinct states
+  (`MembershipSource`, `UnknownReason`).
+- When the grace ends, every record is preserved (section 12).
+- This grace is Billfern's own offline policy. It is **not** RevenueCat's
+  customer-info cache and **not** the stores' billing grace period
+  (`BillingIssue.storeGracePeriod`, which the provider reports).
+
+**Limitations:** these checks run on the device. Local storage and the
+clock can be changed by a determined user (for example on a rooted or
+jailbroken device), so the offline policy is **not tamper-proof**; it
+only makes casual abuse (setting the clock back, restarting the app)
+ineffective. Verified purchase information always comes from the
+provider, and no secret or server resource depends on Pro.
+
 ### 9.5 Purchase identity
 
 - **No email address, name or display name** is ever sent to RevenueCat.
@@ -411,12 +459,83 @@ Missing network never means a lost membership.
   treated as a secret-ish identifier: never logged, never shown. (Revision
   1's separate opaque purchase id in `profiles` remains an alternative if
   the user wants the two systems unlinkable by id; it needs a migration.)
-- Sign-in: `logIn(userId)`; RevenueCat aliases or transfers per the
-  project's restore behaviour. Recommended setting: **Transfer to new App
-  User ID** (a store account's purchase follows the person who restores
-  it). A purchase belongs to one Billfern account at a time; My
-  membership explains this.
-- Sign-out: `logOut()`.
+- Sign-in: `logIn(userId)`; sign-out: `logOut()`.
+- **Approved safeguards (revision 3; implemented in M1 against the
+  provider interface):** identity changes are serialized with every
+  provider call (`MembershipOperationQueue`); each answer is checked
+  against the identity generation it was asked for **and** the active
+  store it was built for, and stale answers are dropped (never stored or
+  shown); a previous account's Pro is never
+  shown, even briefly; `PurchaseIdentity` accepts only user ids and never
+  prints them.
+
+**Before M3: restore and transfer behaviour to document and approve.**
+RevenueCat's project-level restore behaviour (transfer to the new App
+User ID, keep with the original, or alias) decides who owns a store
+purchase. Before any RevenueCat code, document the expected result of
+each case below for the chosen setting and get the user's approval:
+
+1. A guest buys Pro (anonymous App User ID).
+2. That guest then creates an account or signs in (guest → account).
+3. Someone signs in to an existing account that already has Pro.
+4. Several Billfern accounts on one device and one store account.
+5. One Billfern account on several devices.
+6. Several people sharing one store account (Family Sharing is off).
+7. Reinstalling the app (guest and account).
+8. "Restore purchases" for a guest and for an account.
+9. Account deletion and re-creation with the same email (a new user id).
+
+### 9.6 M1 implementation (2026-12-05)
+
+`lib/features/membership/`:
+
+| File | Holds |
+|---|---|
+| `domain/membership.dart` | `BillingPeriod`, `PurchaseStore`, `BillingIssue`, `InactiveReason`, `EntitlementSnapshot`, `MembershipState` (Pro, Free, Unknown), `PurchaseFailure`, `PurchaseActivity`, `RestoreOutcome`, `VerificationStatus` |
+| `domain/membership_policy.dart` | `VerificationRecord`, `MembershipCache`, `MembershipPolicy` (confirmed, `fromCache`, offline grace, clock high-water mark, `afterVerification`) |
+| `domain/feature_access.dart` | `ProFeature` (the 4.2 matrix), `RestrictionReason`, `AccessDecision`, `FeatureAccess` |
+| `domain/subscription_limit.dart` | `LimitAction` (add, resume, reactivate, edit, pause, delete, incoming), `LimitDecision`, `SubscriptionLimit` (five active) |
+| `domain/membership_savings.dart` | `MembershipSavings.yearlyPercent` (14.3) |
+| `data/purchase_provider.dart` | `PurchaseIdentity`, `CustomerInfo`, `MembershipOffer`, `PurchaseResult` (completed, pending, cancelled), `PurchaseProviderException`, `PurchaseProvider`, `UnavailablePurchaseProvider` |
+| `data/membership_cache_repository.dart` | `MembershipCacheRepository`, in-memory and sembast (`membership_state` store in the identity file, `LocalStore.membership`), `MembershipCacheCodec` (schema 1, strict) |
+| `presentation/providers/membership_providers.dart` | `purchaseProviderProvider`, `membershipDebugOverrideProvider`, `MembershipOperationQueue`, `MembershipView`, `MembershipController` / `membershipProvider`, `proFeatureAccessProvider`, `subscriptionLimitProvider` |
+| `presentation/widgets/membership_lifecycle_observer.dart` | Keeps the controller alive and refreshes on resume (in `app.dart`'s builder) |
+
+- **Nothing is enforced.** No screen reads `proFeatureAccessProvider` or
+  `subscriptionLimitProvider`; every flow behaves exactly as before.
+- **Production default:** `UnavailablePurchaseProvider` gives
+  `FreeMembership(purchasesUnavailable)` with no listeners, no requests
+  and no Pro; purchase and restore return
+  `failed(purchasesUnavailable)`.
+- **Failures:** provider errors become a `PurchaseFailure` (never a
+  platform message); the stored verification decides the state
+  (`fromCache`); a failed cache write never blocks.
+- **Free limit:** evaluated on the identity's personal subscriptions
+  (never sample data); only add, resume and reactivate are counted;
+  incoming synced records, guest import and conflict resolution are
+  never rejected; nothing is deleted, hidden or locked. When enforced
+  (M2), callers evaluate against the latest list inside the serialized
+  write so concurrent adds can't both take the fifth slot.
+- **Data ownership:** the controller never touches subscriptions or any
+  other record; the cache is device-local, never synced, and is erased
+  with the identity's file (erase, account deletion).
+- **No dependency** was added in M1.
+- **Defect found in CI and fixed:** Riverpod rebuilds the controller
+  lazily, so right after a store switch the generation had not advanced
+  yet and a slow answer for the previous identity could be shown and
+  stored for a moment. Work now publishes only while the active store is
+  still the one its build was made for (`ee557d0`).
+- **Tests (80):** `test/features/membership/` — policy, feature access,
+  limit, savings, cache codec and persistence (isolation, erase), the
+  controller over `FakePurchaseProvider` (default provider, debug
+  override, initialization failures, offline cached/grace/unknown, clock
+  rollback, no grace restart, revocation remembered offline,
+  connectivity transitions, resume, coalescing, sign-in/sign-out/switch
+  without leaking Pro, stale answers and purchases across identity
+  switches, erase, purchases completed/pending/cancelled/failed, one
+  operation at a time, restore outcomes, offers, billing issues, server
+  time, limit and access providers, sample mode, records untouched) and
+  the lifecycle observer.
 
 ## 10. Payment Infrastructure
 
@@ -441,6 +560,10 @@ of M3's first step.
 | `share_plus` | Share the data export file | M2 |
 
 `purchases_ui_flutter` is not used (custom paywall).
+
+**Revision 3:** approved in principle. Each package is added only in the
+milestone that uses it (`package_info_plus` only if the device channel
+can't provide the version). None was added in M1.
 
 ### 10.3 Compatibility (verified 2026-12-04; re-verify at M3)
 
@@ -639,6 +762,13 @@ report (automated vs compiled vs runtime).
 
 ### M1 — Entitlement and membership foundation
 
+**Status: implemented (2026-12-05) on `feat/monetization`; see 9.6.**
+Names differ from this plan: `MembershipState` (for
+`MembershipStatus`), `PurchaseProvider` + `UnavailablePurchaseProvider`
+(for `EntitlementRepository` + `NoEntitlementRepository`) and
+`SubscriptionLimit` (for `FreeLimit`). No reminder path reads the
+membership.
+
 - **Scope:** `MembershipStatus`, `PurchaseActivity`, `FeatureAccess`,
   `FreeLimit` and the counting rule, `EntitlementRepository` +
   `NoEntitlementRepository` + debug override, identity-scoped
@@ -701,8 +831,12 @@ report (automated vs compiled vs runtime).
 
 ## 18. Git and Integration Strategy
 
+Steps 2 and 4 are done: PR #4 was merged on 2026-12-05 under the
+development-only exception (Phase 7 spec 1.2; merge commit `d12a0a4`),
+tagged `phase-7-baseline`, and `feat/monetization` was created from it.
+
 1. Finish Phase 7 on `feat/renewal-notifications`: N6 automated work
-   (done), then the manual runtime checklist (Phase 7 spec 18.2).
+   (done), then the manual runtime checklist (Phase 7 spec 18.3).
 2. Merge PR #4 into `main` only with the user's explicit approval — after
    the runtime checks, or under an explicit, documented development-only
    exception (as Phase 6A). Merge commit (keeps the reviewed history);
