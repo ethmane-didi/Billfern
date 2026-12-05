@@ -156,6 +156,13 @@ The Analytics tab shows, in your display currency:
     time-zone reading on a device, lock-screen privacy, Android reboot,
     VoiceOver and TalkBack, and a visual review on a simulator or device
     have **not** been done yet (the N6 plan in the Phase 7 specification).
+  - **Development-only merge:** Phase 7 was merged into `main` on
+    2026-12-05 under an explicitly approved development-only exception.
+    Its automated tests and native compilation pass; notification
+    delivery, the permission prompt, taps, accessibility and the visual
+    review are still unverified, every runtime check in the Phase 7
+    specification (section 18.3) remains mandatory, and Phase 7 isn't
+    approved for production release.
   - **Notification centre:** the dashboard bell opens it. It shows whether
     reminders are on and allowed, every reminder the phone has confirmed
     for the next 60 days (subscription, renewal date, expected amount in

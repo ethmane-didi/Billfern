@@ -2,8 +2,8 @@
 
 ## 1. Starting Point and Approval Gates
 
-**Status: N6 automated work done (2026-12-05) on
-`feat/renewal-notifications`; runtime validation outstanding.** N0 was specification-approved on
+**Status: N6 automated work done (2026-12-05); merged into `main` for
+development under the exception in 1.2; runtime validation outstanding.** N0 was specification-approved on
 2026-12-03 and every decision in section 22 is approved. N1 (the pure
 domain, preferences and planner), N2 (the native adapter, time zones and
 platform configuration; the unsigned iOS Simulator and Android APK builds
@@ -42,6 +42,28 @@ pub.dev, the locally cached packages (`flutter_local_notifications` 23.0.4,
 `flutter_local_notifications_platform_interface` 13.0.0, `timezone` 0.11.2), and
 the installed Flutter SDK (3.47.2).
 
+### 1.2 Development-only merge exception (approved 2026-12-05)
+
+The user explicitly approved merging PR #4 into `main` for development
+only, before native runtime validation, so Phase 8 can build on it.
+
+- Phase 7's automated implementation (N1–N6) is complete: 976 tests
+  passed, 0 failed, 0 skipped; format and analyze clean (Flutter CI
+  47561442928 on `6936f20`).
+- Native compilation is confirmed: Android debug APK (47561442900) and
+  unsigned iOS Simulator app (47561442868); backend CI green
+  (47561442898).
+- **Unverified:** actual notification delivery, native permission
+  behaviour (prompts), native notification tap behaviour (warm and cold),
+  manual accessibility (VoiceOver, TalkBack) and visual validation.
+- Every check in section 18.3 stays **mandatory** where applicable:
+  S1–S12 (iOS Simulator), D1–D5 (physical iPhone), A1–A8 (Android).
+- Phase 7 is **not approved for production release**. No previous release
+  blocker is waived.
+- The five documented deviations (14.9) were reviewed before the merge:
+  they concern wording and where a control lives; none introduces an
+  unresolved security, privacy or data-loss issue.
+
 ### 1.1 Revision history
 
 | Revision | Date | Change |
@@ -51,6 +73,7 @@ the installed Flutter SDK (3.47.2).
 | 4 | 2026-12-04 | N1 refinements (approved): `timezone` promotion and the IANA integration move to N2 (N1 defines a `ZoneRules`/`TimeZoneResolver` interface tested with fixtures); Default is an explicit stored record, so "no record" means only "legacy choice not imported yet"; the replenishment payload uses the sentinel `sub` `"-"` with offset 0 and opens notification settings |
 | 5 | 2026-12-04 | N2 implementation notes: the plugin exposes no Android `publicVersion`, so full-detail notifications use `NotificationVisibility.private` with the system's redacted lock-screen text (13.2); reminders are handed to the plugin as UTC instants (15.4); permission "not determined" vs "denied" is tracked per session (15.4); AGP stays 9.1.0 because the CI APK build passes (D14) |
 | 6 | 2026-12-04 | N3 implementation (approved architecture): `NotificationScheduler` and `ReminderSchedulingController` (8.6); new requirements assigned to milestones (18.1): persisted device-level permission-request history and a bounded, de-duplicated, identity-cleared tap buffer (N3), final tap identity and destination validation (N5); notification cleanup never blocks an account operation, `isolationPending` persists across restarts, identity invalidation is never debounced; the unsigned iOS Simulator build runs in CI (15.3) |
+| 10 | 2026-12-05 | Development-only merge exception (1.2) |
 | 9 | 2026-12-05 | N6 audit (14.9): two defects fixed (stale-record housekeeping never ran; the per-subscription row didn't show Blocked), deviations documented, practical runtime checklist (18.3) by environment |
 | 8 | 2026-12-04 | N5 implementation (14.8) with the approved notification-centre scope addition; confirmed reminder list in the scheduling status; per-subscription control in details and the form; validated tap routing (warm, resume, cold) behind the scheduler queue; legacy note as a persistent explanation; N6 validation plan (18.2) |
 | 7 | 2026-12-04 | N4 implementation (14.7): settings screen, Settings row, deliberate permission flow, status and denied states, illustrative preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet`; preference writes serialized in the scheduler queue; documented deviations (illustrative preview instead of the next real renewal, upcoming list only after a scheduling run, the one-time legacy note moved to N5) |

@@ -54,8 +54,9 @@ has not been reviewed on a simulator or device. N5 (per-subscription
 reminders, tap routing and, as an approved scope addition, the notification
 centre behind the dashboard bell) is implemented and passes CI. N6's
 automated work (audit, two fixes, spec 14.9) is done; the runtime
-checklist (spec 18.3) has not been performed. Phase 7 is not merged
-without the user's explicit approval. Phase 8 (monetization, membership,
+checklist (spec 18.3) has not been performed. Phase 7 was merged into
+`main` on 2026-12-05 under a development-only exception (spec 1.2): not
+approved for production; every runtime check stays mandatory. Phase 8 (monetization, membership,
 profile and Settings) has an M0 revision 2 specification awaiting
 approval: no payments code, RevenueCat, membership or profile screens,
 or premium restrictions.
