@@ -22,6 +22,7 @@ class _FailingOverrides implements NotificationPreferencesRepository {
 
   final NotificationPreferencesRepository inner;
   bool fail = false;
+  bool failStale = false;
   int writes = 0;
 
   @override
@@ -45,7 +46,10 @@ class _FailingOverrides implements NotificationPreferencesRepository {
   Future<int> importLegacy() => inner.importLegacy();
 
   @override
-  Future<int> removeStaleOverrides() => inner.removeStaleOverrides();
+  Future<int> removeStaleOverrides() async {
+    if (failStale) throw StateError('disk full');
+    return inner.removeStaleOverrides();
+  }
 
   @override
   Future<void> recordZone(String zoneId) => inner.recordZone(zoneId);
@@ -309,6 +313,35 @@ void main() {
       await pumpEventQueue();
       expect(switched, ['switch']);
       expect(idle, isTrue);
+    });
+  });
+
+  group('housekeeping (N6, section 8.4)', () {
+    test('the record of a deleted subscription is removed by the next '
+        'reconcile, and its reminders are cancelled', () async {
+      final s = scheduler();
+      await s.reconcile();
+      expect(settings.settings.overrides.keys, {uid(1), uid(2)});
+      subs = [subs.first];
+      final status = await s.reconcile();
+      expect(status.state, ReminderScheduleState.scheduled);
+      expect(settings.settings.overrides.keys, {uid(1)});
+      expect(
+        {
+          for (final p in os.pendingPayloads)
+            if (p != null && p.kind != ReminderKind.replenish) p.subscriptionId,
+        },
+        {uid(1)},
+      );
+    });
+
+    test('a failed cleanup never blocks scheduling', () async {
+      subs = [subs.first];
+      settings.failStale = true;
+      final status = await scheduler().reconcile();
+      expect(status.state, ReminderScheduleState.scheduled);
+      expect(settings.settings.overrides.containsKey(uid(2)), isTrue);
+      expect(os.pendingPayloads, isNotEmpty);
     });
   });
 }

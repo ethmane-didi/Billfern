@@ -340,6 +340,15 @@ class NotificationScheduler {
       return _publish(generation, await _cancelAllPending(generation, state));
     }
 
+    // 8.4: records of deleted or ended subscriptions are removed. Best
+    // effort: a failure never blocks scheduling and is retried next run.
+    try {
+      await settings.removeStaleOverrides();
+    } on Object {
+      // Retried on the next reconcile.
+    }
+    if (!current()) return _status;
+
     // 5.3: subscriptions without a record are seeded from their legacy
     // choice the first time the planner sees them.
     try {

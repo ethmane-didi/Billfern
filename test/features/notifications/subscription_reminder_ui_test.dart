@@ -1,6 +1,8 @@
 import 'package:billfern/app.dart';
 import 'package:billfern/core/router/app_router.dart';
+import 'package:billfern/features/notifications/data/notification_gateway.dart';
 import 'package:billfern/features/notifications/domain/reminder_override.dart';
+import 'package:billfern/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:billfern/features/notifications/presentation/providers/notification_settings_providers.dart';
 import 'package:billfern/features/notifications/presentation/providers/subscription_reminder_providers.dart';
 import 'package:billfern/features/notifications/presentation/reminder_settings_copy.dart';
@@ -15,6 +17,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/app_harness.dart';
+import '../../helpers/fixed_clock.dart';
+import 'fake_notification_gateway.dart';
 import 'notification_fixtures.dart' show rsub, uid;
 
 /// Writes always fail.
@@ -245,6 +249,18 @@ void main() {
             .path,
         AppRoutes.notifications,
       );
+    });
+
+    testWidgets('blocked notifications are named on the row', (tester) async {
+      final os = FakeNotificationGateway(now: () => fixedNow)
+        ..permissionValue = NotificationPermission.denied;
+      final ui = await _pump(
+        tester,
+        overrides: [notificationGatewayProvider.overrideWithValue(os)],
+      );
+      await ui.open(_netflix.id);
+      expect(find.text(ReminderSettingsCopy.blockedSummary), findsOneWidget);
+      expect(os.requestPermissionCalls, 0, reason: 'never prompts');
     });
 
     testWidgets('sample subscriptions get no reminder controls', (

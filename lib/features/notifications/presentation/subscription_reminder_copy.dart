@@ -2,6 +2,7 @@ import '../../../shared/models/subscription.dart';
 import '../domain/notification_preferences.dart';
 import '../domain/reminder_override.dart';
 import '../domain/reminder_rules.dart';
+import 'reminder_settings_copy.dart';
 
 /// What a subscription's reminder row says (specification section 14.3).
 class SubscriptionReminderSummary {
@@ -72,9 +73,15 @@ abstract final class SubscriptionReminderCopy {
   static SubscriptionReminderSummary summary(
     Subscription subscription,
     NotificationPreferences preferences,
-    ReminderOverride choice,
-  ) {
-    final globalNote = preferences.enabled ? null : globalOff;
+    ReminderOverride choice, {
+    bool blocked = false,
+  }) {
+    // 9.4: the row says when nothing will be delivered.
+    final globalNote = !preferences.enabled
+        ? globalOff
+        : blocked
+        ? ReminderSettingsCopy.blockedSummary
+        : null;
     if (subscription.isPaused || subscription.isEnded) {
       return SubscriptionReminderSummary(
         value: subscription.isEnded ? 'None' : 'None while paused',

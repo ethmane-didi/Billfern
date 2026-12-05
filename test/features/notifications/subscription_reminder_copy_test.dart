@@ -1,4 +1,5 @@
 import 'package:billfern/features/notifications/domain/reminder_override.dart';
+import 'package:billfern/features/notifications/presentation/reminder_settings_copy.dart';
 import 'package:billfern/features/notifications/presentation/subscription_reminder_copy.dart';
 import 'package:billfern/features/notifications/presentation/widgets/subscription_reminder_sheet.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
@@ -135,6 +136,33 @@ void main() {
           monthly,
           off,
           ReminderOverride.inherit(monthly.id),
+        ).globalNote,
+        SubscriptionReminderCopy.globalOff,
+      );
+    });
+
+    test('blocked notifications are named on the row (section 9.4), unless '
+        'reminders are off anyway', () {
+      final choice = ReminderOverride.inherit(monthly.id);
+      expect(
+        SubscriptionReminderCopy.summary(
+          monthly,
+          prefs(),
+          choice,
+          blocked: true,
+        ).globalNote,
+        ReminderSettingsCopy.blockedSummary,
+      );
+      expect(
+        SubscriptionReminderCopy.summary(monthly, prefs(), choice).globalNote,
+        isNull,
+      );
+      expect(
+        SubscriptionReminderCopy.summary(
+          monthly,
+          prefs().copyWith(enabled: false),
+          choice,
+          blocked: true,
         ).globalNote,
         SubscriptionReminderCopy.globalOff,
       );

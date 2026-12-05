@@ -26,6 +26,7 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
+import '../../../notifications/data/notification_gateway.dart';
 import '../../../notifications/presentation/providers/notification_settings_providers.dart';
 import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
@@ -313,10 +314,13 @@ class _ReminderFactRow extends ConsumerWidget {
       final choice = ref
           .read(subscriptionRemindersProvider.notifier)
           .effective(sub);
+      // Read without prompting (never requests permission).
+      final permission = ref.watch(notificationPermissionProvider).value;
       final summary = SubscriptionReminderCopy.summary(
         sub,
         preferences,
         choice,
+        blocked: permission == NotificationPermission.denied,
       );
       value = summary.value;
       caption = summary.caption;
