@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/data/local_store.dart';
 import '../../../../shared/providers/clock_provider.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
@@ -154,6 +155,11 @@ class MembershipController extends Notifier<MembershipView> {
   late PurchaseProvider _provider;
   MembershipCacheRepository? _sessionCache;
 
+  /// The store this build was made for. Riverpod rebuilds lazily, so after
+  /// a store switch the generation only advances at the next read; the
+  /// store check closes that window.
+  LocalStore? _store;
+
   @override
   MembershipView build() {
     final store = ref.watch(activeLocalStoreProvider);
@@ -161,6 +167,7 @@ class MembershipController extends Notifier<MembershipView> {
     final debug = ref.watch(membershipDebugOverrideProvider);
     final generation = ++_generation;
     _refreshQueued = false;
+    _store = store;
     if (store == null) {
       _cache = _sessionCache ??= InMemoryMembershipCacheRepository();
       _identity = PurchaseIdentity.anonymous;
@@ -214,7 +221,13 @@ class MembershipController extends Notifier<MembershipView> {
 
   DateTime _now() => ref.read(clockProvider)();
 
-  bool _isCurrent(int generation) => ref.mounted && generation == _generation;
+  /// Whether work started for [generation] may still publish: the
+  /// provider is alive, hasn't rebuilt since, and the active store (the
+  /// identity) is still the one it was built for.
+  bool _isCurrent(int generation) =>
+      ref.mounted &&
+      generation == _generation &&
+      identical(ref.read(activeLocalStoreProvider), _store);
 
   /// Asks the provider again (manual retry, resume, connectivity).
   Future<void> refresh() {
