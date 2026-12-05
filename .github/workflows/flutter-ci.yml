@@ -42,9 +42,9 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.47.2"
-  # Phase 5 checkpoint (362) + A1 (47) + A2 (32) + A3 (36) + A4 (22) + A5 (22) + A6 (9) + A6 scenario regression (4). Raise it when tests are
+  # Phase 5 checkpoint (362) + A1 (47) + A2 (32) + A3 (36) + A4 (22) + A5 (22) + A6 (9) + A6 scenario regression (4) + Phase 7 N1 (114) + N2 (79) + N3 (91) + N4 (65) + N5 (89) + N6 (4). Raise it when tests are
   # added; the job fails if fewer pass, so missing tests can't go unnoticed.
-  MIN_TESTS: "534"
+  MIN_TESTS: "976"
 
 jobs:
   flutter:

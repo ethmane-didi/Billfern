@@ -15,7 +15,6 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../shared/models/billing_cycle.dart';
-import '../../../../shared/models/reminder_preference.dart';
 import '../../../../shared/models/subscription.dart';
 import '../../../../shared/models/subscription_catalog_item.dart';
 import '../../../../shared/models/subscription_category.dart';
@@ -33,6 +32,12 @@ import '../../../../shared/widgets/gradient_scaffold.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
+import '../../../notifications/domain/notification_preferences.dart';
+import '../../../notifications/domain/reminder_override.dart';
+import '../../../notifications/presentation/providers/notification_settings_providers.dart';
+import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
+import '../../../notifications/presentation/subscription_reminder_copy.dart';
+import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
 import '../../domain/subscription_draft.dart';
 
 enum _FormMode { custom, catalog, edit }
@@ -190,6 +195,30 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
 
   bool get _isEdit => widget.existing != null;
 
+  /// The stored reminder choice when editing (or its legacy equivalent).
+  late final ReminderOverride? _storedReminder = widget.existing == null
+      ? null
+      : ref
+            .read(subscriptionRemindersProvider.notifier)
+            .effective(widget.existing!);
+
+  /// The reminder choice (Default for a new subscription). Stored in the
+  /// identity's local notification settings after the subscription is
+  /// saved; the synced legacy `reminder` field is never changed by it.
+  late ReminderChoice _reminder = switch (_storedReminder) {
+    final stored? => ReminderChoice.of(stored),
+    null => ReminderChoice.inherit,
+  };
+
+  Future<void> _pickReminder() async {
+    final picked = await pickSubscriptionReminder(
+      context,
+      initial: _reminder,
+      cycle: _draft.billingCycle,
+    );
+    if (picked != null && mounted) setState(() => _reminder = picked);
+  }
+
   @override
   void dispose() {
     for (final controller in [
@@ -273,10 +302,19 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
       existing: widget.existing,
     );
     final notifier = ref.read(subscriptionsProvider.notifier);
+    final reminders = ref.read(subscriptionRemindersProvider.notifier);
     if (_isEdit) {
       await notifier.update(subscription);
     } else {
       await notifier.add(subscription);
+    }
+    // Only an actual change is stored, so an imported choice kept as is
+    // stays imported.
+    var reminderFailed = false;
+    final stored = _storedReminder;
+    if (stored == null || !_reminder.sameAs(stored)) {
+      final result = await reminders.set(_reminder.toOverride(subscription.id));
+      reminderFailed = result == ReminderSaveResult.failed;
     }
     if (!mounted) return;
     if (_isEdit) {
@@ -284,9 +322,13 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
     } else {
       context.go(AppRoutes.subscriptionDetails(subscription.id));
     }
+    final saved = _isEdit ? 'Changes saved.' : '${subscription.name} added.';
     showComingSoon(
       context,
-      _isEdit ? 'Changes saved.' : '${subscription.name} added.',
+      reminderFailed
+          ? "$saved Its reminder choice couldn't be saved. Try again from "
+                'its details.'
+          : saved,
     );
   }
 
@@ -484,20 +526,8 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
             ),
             const SizedBox(height: AppSpacing.lg),
             _Section(
-              label: 'Reminder',
-              caption: 'Saved now; notifications arrive in a later update.',
-              child: Wrap(
-                spacing: AppSpacing.xs,
-                children: [
-                  for (final reminder in ReminderPreference.values)
-                    ChoicePill(
-                      label: reminder.label,
-                      selected: reminder == _draft.reminder,
-                      onSelected: () =>
-                          _update(_draft.copyWith(reminder: reminder)),
-                    ),
-                ],
-              ),
+              label: SubscriptionReminderCopy.title,
+              child: _ReminderField(choice: _reminder, onTap: _pickReminder),
             ),
             const SizedBox(height: AppSpacing.lg),
             _Section(
@@ -566,10 +596,9 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.label, required this.child, this.caption});
+  const _Section({required this.label, required this.child});
 
   final String label;
-  final String? caption;
   final Widget child;
 
   @override
@@ -582,7 +611,6 @@ class _Section extends StatelessWidget {
           header: true,
           child: Text(label, style: AppTypography.titleSmall),
         ),
-        if (caption != null) Text(caption!, style: AppTypography.caption),
         const SizedBox(height: AppSpacing.xs),
         child,
       ],
@@ -727,6 +755,80 @@ class _ConvertedHint extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs, left: AppSpacing.md),
       child: Text(parts.join(' · '), style: AppTypography.caption),
+    );
+  }
+}
+
+/// The reminder choice as a row that opens the Default / Off / Custom
+/// control (section 14.3).
+class _ReminderField extends ConsumerWidget {
+  const _ReminderField({required this.choice, required this.onTap});
+
+  final ReminderChoice choice;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preferences = ref.watch(notificationSettingsProvider);
+    final days = SubscriptionReminderCopy.phrase([
+      ...choice.offsetsDays,
+      if (choice.renewalDay) ReminderOffsets.renewalDay,
+    ]);
+    final value = switch (choice.mode) {
+      ReminderOverrideMode.inherit => SubscriptionReminderCopy.defaultSummary(
+        preferences,
+      ),
+      ReminderOverrideMode.off => 'Off',
+      ReminderOverrideMode.custom => 'Custom: ${days ?? 'no days selected'}',
+    };
+    final caption = choice.origin == ReminderOverrideOrigin.legacy
+        ? 'Kept from your earlier reminder choice'
+        : null;
+    return Semantics(
+      container: true,
+      button: true,
+      label: ['${SubscriptionReminderCopy.title}, $value', ?caption].join('. '),
+      excludeSemantics: true,
+      child: PressableScale(
+        onPressed: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: AppSizes.inputHeight),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                LucideIcons.bell,
+                size: AppSizes.iconMd,
+                color: AppColors.textPrimary,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(value, style: AppTypography.bodyMedium),
+                    if (caption != null)
+                      Text(caption, style: AppTypography.caption),
+                  ],
+                ),
+              ),
+              const Icon(
+                LucideIcons.chevronRight,
+                size: AppSizes.iconMd,
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

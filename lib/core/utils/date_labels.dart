@@ -18,6 +18,10 @@ abstract final class DateLabels {
   /// Full month name, e.g. "November".
   static String month(DateTime date) => DateFormat.MMMM().format(date);
 
+  /// Short weekday and date, e.g. "Thu, Dec 31".
+  static String weekdayShortDate(DateTime date) =>
+      DateFormat('EEE, MMM d').format(date);
+
   /// Header date, e.g. "Tuesday, Nov 24".
   static String weekdayDate(DateTime date) =>
       DateFormat('EEEE, MMM d').format(date);

@@ -76,6 +76,22 @@ final subscriptionIdGeneratorProvider = Provider<String Function()>(
   (ref) => Uuid.v4,
 );
 
+/// Advances whenever subscriptions are written or re-read (local edits,
+/// sync pulls, guest-data merges, erase), in either data mode. Renewal
+/// reminders listen to it and reconcile from the **personal** repository,
+/// so a sync pull is noticed even while sample data is shown.
+class SubscriptionDataRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final subscriptionDataRevisionProvider =
+    NotifierProvider<SubscriptionDataRevision, int>(
+      SubscriptionDataRevision.new,
+    );
+
 /// Every tracked subscription, de-duplicated by id (first occurrence wins),
 /// plus the mutations the app performs on them.
 ///
@@ -95,7 +111,10 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
     return List.unmodifiable(all.where((sub) => seen.add(sub.id)));
   }
 
-  void _refresh() => state = _dedupe(_repository.fetchAll());
+  void _refresh() {
+    state = _dedupe(_repository.fetchAll());
+    ref.read(subscriptionDataRevisionProvider.notifier).bump();
+  }
 
   /// Re-reads the repository after changes made outside this notifier
   /// (e.g. remote changes applied by synchronization).

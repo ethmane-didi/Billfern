@@ -17,7 +17,7 @@ find subscriptions they no longer need, and save money.
 
 The home screen shows:
 
-- A personalised greeting and a notifications button
+- A greeting (the name is still a placeholder until the personal profile arrives in Phase 8) and a notifications button that opens the notification centre
 - Monthly spending, the change versus last month, the number of active subscriptions
   and a projected yearly total
 - Upcoming renewals for the next 30 days
@@ -62,8 +62,8 @@ logos are kept separately in `assets/logos/`.
 - **Add:** search the catalog or browse popular services, filter by category, or
   create a custom subscription. Picking a service fills in its name, logo, category
   and brand colour. You enter the amount, currency, billing cycle (weekly, monthly,
-  quarterly, yearly or a custom interval) and the next renewal date, plus an
-  optional reminder preference, plan, website and notes.
+  quarterly, yearly or a custom interval) and the next renewal date, plus
+  reminders (Default, Off or Custom), plan, website and notes.
 - **Details:** original price and currency, converted monthly and yearly estimates,
   schedule, category, reminder and notes, with edit, pause or resume, and delete
   (with confirmation).
@@ -114,6 +114,67 @@ The Analytics tab shows, in your display currency:
     accessibility and responsive-layout checks, real exchange rates, and the
     Phase 5 hosted backend and device validation. Insights are computed
     locally by rules, not AI, and send nothing to any server.
+- **Renewal reminders (Phase 7, in development):** a free feature that
+  reminds you before renewals with local notifications on your phone, offline
+  and without an account. Open **Settings → Renewal reminders**.
+  - **Defaults:** off until you turn them on; 1 and 3 days before at 9:00; an
+    extra reminder 30 days before yearly and other long plans; renewal-day
+    reminder off; names and prices shown.
+  - **Settings:** reminder days (1, 3, 7, 14 or 30 days before, any
+    combination, or none), the renewal day, the time of day in 15-minute
+    steps, the yearly-plan reminder, and "Hide names and prices" for the lock
+    screen. A preview shows an example reminder (never one of your
+    subscriptions), and the screen lists the next reminders set on the phone.
+  - **Permission:** Billfern asks for notification permission only after you
+    tap "Turn on reminders" and confirm an explanation, never on launch or
+    when Settings opens. If notifications are turned off for Billfern, the
+    screen says reminders won't be delivered and offers "Open Settings"; it
+    checks again when you come back.
+  - **Status:** the screen keeps three things apart: whether reminders are on,
+    whether the phone allows notifications, and whether the reminders were
+    actually set. It says "Reminders are on" only after they were set, and
+    reports failures, a time zone it couldn't confirm, or a cleanup after an
+    account change, with "Try again".
+  - **Privacy:** settings are saved on this device and aren't synced; the
+    notification text is stored by the phone's operating system; "Hide names
+    and prices" removes names, prices and dates from every reminder.
+  - **Limitations:** reminders cover the next 60 days, at most 48 at a time,
+    and are refreshed only while Billfern is open (no background execution).
+    If you don't open Billfern for a long time, later reminders stop after one
+    notice. After a time-zone change, reminders follow the new zone the next
+    time Billfern opens. Delivery also depends on the phone's notification,
+    Focus and battery settings.
+  - **Validation status:** the planning logic (N1), the native integration
+    (N2), scheduling and account isolation (N3) and the settings screen (N4)
+    are implemented and covered by automated tests, and the Android APK and
+    unsigned iOS Simulator builds pass in CI. N5 adds the notification
+    centre, per-subscription reminders and opening a subscription from a
+    reminder, also covered by automated tests. N6's audit fixed two
+    defects (records of deleted subscriptions are now cleaned up; a
+    subscription's reminder row says when notifications are blocked). Delivery,
+    taps on a real notification, the native permission prompt, the
+    time-zone reading on a device, lock-screen privacy, Android reboot,
+    VoiceOver and TalkBack, and a visual review on a simulator or device
+    have **not** been done yet (the N6 plan in the Phase 7 specification).
+  - **Development-only merge:** Phase 7 was merged into `main` on
+    2026-12-05 under an explicitly approved development-only exception.
+    Its automated tests and native compilation pass; notification
+    delivery, the permission prompt, taps, accessibility and the visual
+    review are still unverified, every runtime check in the Phase 7
+    specification (section 18.3) remains mandatory, and Phase 7 isn't
+    approved for production release.
+  - **Notification centre:** the dashboard bell opens it. It shows whether
+    reminders are on and allowed, every reminder the phone has confirmed
+    for the next 60 days (subscription, renewal date, expected amount in
+    its own currency, reminder time), and opens a subscription's details or
+    the reminder settings. Billfern keeps no history of notifications that
+    were already shown; the bell's dot means renewals due within a week.
+  - **Per subscription:** a subscription's details and edit form offer
+    Default (follow the settings), Off or Custom days. A reminder chosen
+    in an earlier version is kept and explained until you change it.
+  - **Opening a reminder** opens that subscription's details; a reminder
+    for another account, a removed subscription or sample data opens a
+    safe screen with a short explanation instead.
 - **Smart suggestions:** local rules flag possible duplicates, overlapping services,
   annual renewals coming up and your largest subscription, with potential monthly
   and yearly savings.
@@ -363,6 +424,19 @@ CI. Migrations and Edge Functions are deployed manually, after approval.
 - The local-user script refuses any API URL that is not `127.0.0.1` or
   `localhost`.
 
+**App builds** (Phase 7), on pushes to `main` and `feat/**` that touch the
+app, plus manual runs. No secrets, signing or uploads; a successful build is
+not proof that notifications are delivered.
+
+- `flutter-ci.yml`: format, analysis and the full Flutter test suite, with a
+  minimum test count.
+- `android-build.yml` (Ubuntu): debug APK with Android platform 37, plus
+  checks of the merged manifest and the reminder icon.
+- `ios-build.yml` (standard `macos-26` runner, free for public repositories):
+  unsigned iOS Simulator debug build, plus checks of the bundle id, the
+  minimum iOS version, the absence of push entitlements, and that the
+  notification plugin and the device channel are linked.
+
 **Estimated runner costs** (check GitHub's current pricing):
 - Standard GitHub-hosted runners are free for public repositories.
 - A Track 1 run takes about 10–15 minutes (image pulls, Flutter setup, tests); a
@@ -464,7 +538,7 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 
 - Subscription management, with active and paused subscriptions
 - Monthly and annual spending summaries
-- Upcoming renewal timeline and reminders
+- Upcoming renewal timeline and renewal reminders (in development)
 - Categories and spending analytics
 - AI-powered savings recommendations and insights
 - Premium plans
@@ -481,7 +555,8 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 | Charts | FL Chart |
 | Local storage | sembast (one database per identity), shared_preferences |
 | Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
-| Planned | OpenAI (insights), RevenueCat (monetization), Flutter Local Notifications (reminders) |
+| Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
+| Planned | OpenAI (insights), RevenueCat (monetization) |
 
 ## Architecture
 
