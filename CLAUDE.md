@@ -43,7 +43,7 @@ premium plans.
 
 Phase 7: **Renewal Notifications** on `feat/renewal-notifications` (from `main`
 at `d6ed413`, after the Phase 6A merge), following
-`docs/specifications/phase-07-renewal-notifications.md` (revision 8). Only the
+`docs/specifications/phase-07-renewal-notifications.md` (revision 9). Only the
 milestones the user has approved are in scope; each later milestone needs its
 own approval. N1 (pure domain, preferences and planner) is implemented. N2
 (native integration) is implementation-complete; the unsigned iOS Simulator
@@ -52,11 +52,13 @@ taps, simulator zone id) is outstanding. N3 (scheduling and reconciliation)
 is implemented. N4 (the notification settings UI) is implemented; the screen
 has not been reviewed on a simulator or device. N5 (per-subscription
 reminders, tap routing and, as an approved scope addition, the notification
-centre behind the dashboard bell) is implemented and passes CI; runtime
-validation is the N6 plan (spec 18.2), none of it performed yet. Phase 7 is
-not merged without the user's explicit, documented exception. Phase 8
-(monetization) has an M0 draft specification only: no payments code, no
-RevenueCat, no premium restrictions.
+centre behind the dashboard bell) is implemented and passes CI. N6's
+automated work (audit, two fixes, spec 14.9) is done; the runtime
+checklist (spec 18.3) has not been performed. Phase 7 is not merged
+without the user's explicit approval. Phase 8 (monetization, membership,
+profile and Settings) has an M0 revision 2 specification awaiting
+approval: no payments code, RevenueCat, membership or profile screens,
+or premium restrictions.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
@@ -98,8 +100,9 @@ RevenueCat, no premium restrictions.
 | 4 — Analytics | Analytics screen, history revisions, upcoming payments, smart suggestions (`docs/specifications/phase-04-analytics.md`) | ✅ Done |
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
-| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 runtime validation outstanding |
-| Later | AI insights (6B), monetization (8): see `docs/specifications/` | ⏳ |
+| 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 📝 M0 revision 2 awaiting approval; nothing implemented |
+| Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
 recent rows open subscription details. The insight preview opens the top insight's
@@ -782,6 +785,12 @@ action.
     with the pure `NotificationTapResolver` (onboarding, malformed, scope,
     replenish, sample, existence) and de-duplicates the last eight by id
     and payload. Messages: `otherAccount`, `sampleModeMessage`, `notFound`.
+  - N6 (spec 14.9): the reconcile runs `removeStaleOverrides` (best
+    effort) so records of deleted or ended subscriptions are removed, and
+    the details Reminders row shows "Blocked — reminders won't be
+    delivered" (`SubscriptionReminderCopy.summary(blocked:)`, permission
+    read without prompting).
+    CI on `370f21a`: Flutter CI 47560962844 (push) and 47560966881 (pull request), 976 passed, 0 failed, 0 skipped; Android APK 47560962815 and iOS Simulator 47560962995 green.
   - Small copy drawn directly on the gradient uses
     `AppColors.textMutedOnGradient` (textMuted is below 4.5:1 on the
     darker gradient stops).

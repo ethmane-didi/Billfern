@@ -1,405 +1,737 @@
-# Billfern — Phase 8: Billfern Pro and Monetization
+# Billfern — Phase 8: Billfern Pro, Membership, Profile and Settings
 
 ## 1. Status and Approval Gates
 
-**Status: M0 draft (2026-12-04), awaiting review. Nothing in this document
-is implemented.** No payment SDK, product, entitlement check, paywall or
-feature restriction exists in the app. This specification does not by
-itself authorize implementation: every milestone (section 14) needs the
-user's explicit approval, and M1 can't start until the Phase 7 integration
-strategy is approved (Phase 7 is on `feat/renewal-notifications`, PR #4,
-not merged).
+**Status: M0 revision 2 (2026-12-05), awaiting the user's approval.
+Nothing in this document is implemented.** There is no payment SDK,
+store product, entitlement check, paywall, membership screen, profile
+screen or feature restriction in the app. This document doesn't authorize
+implementation by itself: every milestone (section 17) needs the user's
+explicit approval, and M1 starts only after this M0 revision is approved.
 
-Before implementation:
+Rules for every milestone:
 
 - Read `CLAUDE.md`, `README.md`, this document and the Phase 5, 6 and 7
-  specifications completely.
-- Work happens on a branch the user approves (proposed
-  `feat/monetization`, created from `main` after Phase 7 is merged). No
-  monetization code goes into the notification branch.
-- Re-verify every external fact in section 15 on the day M3 starts: store
+  specifications completely before starting.
+- Work happens on `feat/monetization`, created from `main` after Phase 7
+  is merged (section 18). No monetization, membership or profile code goes
+  into `feat/renewal-notifications`.
+- No new dependency, Supabase migration, hosted Supabase change, store
+  product or RevenueCat project without the approval named in the
+  milestone.
+- Re-verify every external fact in section 20 on the day M3 starts: store
   rules, SDK versions and deadlines change often.
 
-Research for this draft was done on 2026-12-04 against pub.dev, the
-RevenueCat documentation and Google's Play Billing deprecation pages
-(section 15).
+### 1.1 Revision history
 
-## 2. Business Model
+| Rev | Date | Change |
+|---|---|---|
+| 2 | 2026-12-05 | Approved decisions: pricing, five-active free limit, C2 (sync free), C3 (insights split), C6 (analytics split, from the implemented analytics). Added personal profile, guest profile, secure email change, complete Settings architecture, "My membership", membership lifecycle, offline entitlement policy, feedback and reviews, required dependencies, backend and external configuration, milestones M0–M5 with tests and boundaries, integration strategy. Corrected the analytics matrix (there is no all-time trend). Replaced the profiles-migration purchase id with the Supabase user id (no migration) |
+| 1 | 2026-12-04 | First M0 draft |
 
-Billfern uses a **freemium subscription** model with one paid tier,
-**Billfern Pro**, sold as an auto-renewing subscription through the Apple
-App Store and Google Play.
+## 2. Objective
 
-| Plan | Proposed launch price | Billing |
+Turn Billfern into an app customers can pay for with confidence:
+
+- a fair freemium model (Free stays useful; Pro adds depth)
+- a membership the customer can see, restore and manage through the
+  store that sold it
+- a personal profile they control
+- a Settings screen where every row does something real
+
+Billfern never holds a customer's own financial records behind a paywall
+(section 12).
+
+## 3. Approved Business Model
+
+| Plan | Launch price (proposed, set in the stores) | Billing |
 |---|---|---|
 | Billfern Free | €0 | — |
-| Billfern Pro Monthly | €2.99 / month | Auto-renewing, monthly |
-| Billfern Pro Yearly | €19.99 / year | Auto-renewing, yearly |
+| Billfern Pro Monthly | €2.99 per month | Auto-renewing, monthly |
+| Billfern Pro Yearly | €19.99 per year | Auto-renewing, yearly |
 
-- These are **proposed** prices. They are configured in App Store Connect
-  and the Google Play Console (with each store's local price tiers), never
-  in the app. The app only ever displays the localized price string and
-  period the store returns through the SDK.
-- With the proposed prices the yearly plan costs 44% less than twelve
-  monthly payments (€19.99 vs €35.88). The paywall computes this from the
-  store prices of the products actually offered (section 9.3); it is never
-  a hard-coded "save 44%".
-- Introductory offers and free trials are **not** proposed for launch.
-  They can be added later through store configuration plus a spec update
-  (trial eligibility differs per store and must be read from the SDK).
-- Family Sharing (Apple) is off at launch; revisit after launch.
+- **No free trial** at launch. Trials or introductory offers later need a
+  specification update (eligibility differs per store and must come from
+  the SDK).
+- **Prices are never hard-coded.** They are configured in App Store
+  Connect and the Google Play Console (local price tiers per storefront).
+  The app shows only the localized price string, amount and period that
+  the store returns through the SDK. €2.99 and €19.99 appear only in this
+  document and store configuration, never in Dart code or copy.
+- **Savings are calculated** from the real monthly and yearly products of
+  the current offering (section 14.3). With the proposed euro prices that
+  is 44% (€19.99 versus 12 × €2.99 = €35.88), but the app never contains
+  "44%".
+- Family Sharing (Apple) is off at launch.
 
-## 3. Feature Allocation
+## 4. Free and Pro Feature Matrix (decided)
 
-### 3.1 Proposed allocation
+Based on what is implemented today (inspected 2026-12-05). Nothing that
+doesn't exist is listed as a Pro benefit.
 
-| Feature | Free | Pro |
-|---|---|---|
-| Track subscriptions | Up to 5 current subscriptions | Unlimited |
-| Dashboard, spending overview, renewals, categories | ✓ | ✓ |
-| Basic analytics (overview, 6-month trend, categories, upcoming payments) | ✓ | ✓ |
-| Advanced analytics (12-month and all-time trends, yearly summaries, period comparisons) | — | ✓ |
-| Renewal reminders, notification centre, per-subscription reminders | ✓ (always free) | ✓ |
-| Service catalogue and logos | ✓ | ✓ |
-| Offline use, multiple currencies | ✓ | ✓ |
-| Smart Insights: dashboard top-insight preview | ✓ | ✓ |
-| Smart Insights: full Insights screen, details, review marks | — | ✓ |
-| Savings scenarios | — | ✓ |
-| Advanced budget (monthly budget with status levels) | — | ✓ |
-| Optional account, cloud backup and sync | See 3.2 | ✓ |
-| Data export, erase, account deletion | ✓ (always free) | ✓ |
+### 4.1 Always free
 
-AI features (Phase 6B) are **not** part of this allocation and must not be
-advertised: nothing AI-powered ships today. The paywall and store listing
-describe only implemented features (section 9.4).
-
-### 3.2 Conflicts with existing specifications, and recommendations
-
-| # | Conflict | Recommendation |
-|---|---|---|
-| C1 | Phase 7 (section 2 and the definition of done) makes renewal reminders, their preferences and per-subscription reminders a **core free feature**; the notification centre was added as free in N5 | Keep all of them free, as proposed. M1 adds a test that no reminder path consults the entitlement |
-| C2 | Phase 5 accounts and sync are implemented as free, and users may already have synced data when Phase 8 ships. Gating sync could strand data in the cloud or on one device | **Recommended:** keep sign-in, backup and sync free at launch and decide later with real usage data. **If sync becomes Pro:** existing accounts keep full sync (grandfathered), every user keeps sign-in, restore of their own cloud data, export and account deletion, and an expired Pro never deletes cloud or local data (section 4) |
-| C3 | Phase 6A Smart Insights are implemented and shown in Analytics and on the dashboard | Keep the dashboard's top-insight preview free (it is the best advertisement for Pro), gate the full Insights screen, details and scenarios. Analytics' Phase 4 smart suggestions section stays free (it existed before 6A) |
-| C4 | The 5-subscription limit vs offline-first data that already exists | Existing records are never hidden or deleted (section 4.1). The limit only blocks **adding** a new current subscription |
-| C5 | Sample data shows 14 subscriptions and every feature | Sample mode is a demo: it shows Pro features with a "Sample data" banner and never counts toward the limit; nothing it shows is a purchase |
-| C6 | "Basic" vs "advanced" analytics isn't defined in Phase 4 | Use the split in 3.1 (6-month trend free, longer periods Pro). Confirm before M1, because it changes the Analytics screen |
-
-**Decision needed from the user before M1:** C2 (sync), C3 (insights
-split) and C6 (analytics split).
-
-### 3.3 Counting rule for the free limit
-
-- The limit counts **current** subscriptions of the active identity
-  (active and paused); ended (archived) subscriptions, sample data and
-  history don't count.
-- At the limit, "Add subscription" opens the paywall; it never fails
-  silently. Editing, pausing, resuming and deleting are always allowed.
-
-## 4. Data Ownership (never lose access to records)
-
-Users never lose access to their financial records because Pro ended.
-
-### 4.1 Rules
-
-- **Never delete, hide or lock** subscriptions, history, budgets, review
-  marks or reminder settings when Pro ends.
-- Existing records stay visible and editable; deleting, exporting and
-  erasing are always allowed.
-- Only **creating** new items beyond the free limit, and **opening**
-  Pro-only screens, depend on the entitlement.
-- Pro-only state (a budget, insight review marks) is kept while Pro is
-  inactive and comes back unchanged after renewing.
-
-### 4.2 Situations
-
-| Situation | Behaviour |
+| Area | Included |
 |---|---|
-| Free user above the limit (existing data, or after expiry) | Sees and edits everything; adding a current subscription opens the paywall with "You have N subscriptions; Free includes 5. Everything you track stays." |
-| Pro expires (not renewed) | Entitlement inactive after the store's expiry (and any grace period). Pro screens show a calm "Billfern Pro has ended" state with Renew and Restore. No data changes |
-| Cancelled (auto-renew off) | Pro stays active until the period ends; Settings shows "Ends on <date>" |
-| Refunded | The store revokes the purchase; the entitlement becomes inactive at the next refresh. Same as expiry; nothing is deleted |
-| Billing failure | Store grace period (if enabled in the store and RevenueCat) keeps Pro active; Settings shows "There's a problem with your payment" with Manage subscription. After the grace period: as expiry |
-| Offline | The SDK's cached CustomerInfo decides (section 7.6). Data is always available offline; only Pro screens depend on the cache |
-| Account transitions (sign-in, sign-out, deletion) | Section 7.5. Each identity's Pro state is its own; one identity's purchase is never shown as another's |
-| Account deletion | Deletes Billfern data only. It does **not** cancel a store subscription: the app says so and links to Manage subscription before deletion |
-| Restore purchases | Section 7.4 |
-| Existing cloud data | Never deleted or blocked by entitlement changes; see C2 |
+| Tracking | Up to five **active** subscriptions (section 5); every existing record viewable, editable, pausable and deletable regardless of plan |
+| Catalogue | 82-service catalogue, logos, custom subscriptions |
+| Dashboard | Greeting, this month's spending and yearly projection, stat chips (active count, due this week), upcoming renewals, category donut, trend card, recently added, the **top-insight preview** |
+| Renewals | Subscriptions list (search, filters, sort), details, upcoming renewals |
+| Analytics (C6) | Overview (this month, month-over-month comparison, projected yearly, active count), spending trend at **3 and 6 months**, category breakdown (slices and percentages), upcoming payments for **7 and 30 days** |
+| Multi-currency | Every currency, display-currency choice, conversion notes |
+| Reminders (C1) | Renewal reminders, global settings, per-subscription reminders, the notification centre |
+| Account (C2) | Optional account, cloud backup and sync on every device, guest → account migration, conflict resolution |
+| Profile | Personal profile, initials avatar, email review and secure email change |
+| Data | Export, erase this device, sign out, account deletion |
+| Sample mode | The whole app, Pro features included, with the "Sample data" banner (a demo, never a purchase) |
 
-## 5. Entitlement Model
+### 4.2 Billfern Pro
 
-- One entitlement: **`pro`** (RevenueCat entitlement identifier).
-- `ProStatus` (pure Dart, M1): `unknown` (not loaded yet), `free`,
-  `active(expiresAt?, willRenew, period, store, isGracePeriod)`,
-  `expired(expiredAt)`. Built from RevenueCat `CustomerInfo` by an adapter;
-  widgets never read SDK types.
-- `FeatureAccess` (pure, M1): one function per gate, for example
-  `canAddSubscription(currentCount, status)`, `canOpenInsights(status)`,
-  each returning `allowed` or `requiresPro(reason)`. All gates live in
-  one file and are unit-tested. `unknown` is treated generously for
-  existing data and strictly only for new Pro-only actions.
-- `EntitlementRepository` interface with `NoEntitlementRepository` (always
-  free; the default in tests and until M3) and the RevenueCat
-  implementation (M3).
-- A development-only override (`--dart-define=BILLFERN_PRO_OVERRIDE=…`,
-  ignored in release builds) lets M1 and M2 be built and tested without
-  billing.
+| Area | Pro adds (existing capabilities only) |
+|---|---|
+| Tracking | Unlimited active subscriptions |
+| Smart Insights (C3) | The Insights overview (`/analytics/insights`): savings overview card, all priority recommendations, spending patterns, upcoming-renewal insights, dismissed insights; insight details with evidence and related subscriptions; review marks |
+| Savings scenarios (C3) | The scenario sheet (cancel or pause, monthly / annualized / avoidable figures) |
+| Budget (C3) | The monthly budget: editor, `BudgetOverviewCard`, budget levels and budget insights |
+| Analytics (C6) | The **12-month** trend period; the yearly summaries card (year to date and next 12 months); category drill-down (the subscriptions inside each slice); upcoming payments for **90 days**; the full smart-suggestions list beyond the first suggestion |
 
-## 6. Product, Offering and Identifier Plan
+### 4.3 Decisions behind the matrix
+
+- **C1 (reminders):** always free (Phase 7 definition of done). M1 adds a
+  test that no reminder path reads the entitlement.
+- **C2 (sync), decided:** accounts, backup and sync stay available to Free
+  and Pro. Existing synced data is never paywalled. Sync stays subject to
+  the Phase 5 architecture and its outstanding hosted and device
+  validation; no production Supabase change is part of this decision.
+  *Operating cost (for later review):* every synced user costs database
+  rows, egress and Auth MAU on Supabase; the free tier and Pro pricing
+  should be reviewed against real usage (rows per user, sync requests per
+  day) before scaling. Possible later levers that don't strand data:
+  rate limits per user, history retention for ended records, or a
+  Pro-only extra (for example more devices) — each a separate approval.
+- **C3 (insights), decided:** the dashboard's top-insight preview stays
+  free and keeps showing the top insight's title, message and key figure.
+  Its "See all insights" opens the paywall for Free members. Pro gets the
+  complete Insights experience (4.2). Critical information stays free:
+  renewal dates, prices, the subscriptions themselves, upcoming payments
+  and reminders are never behind Pro. Nothing AI-powered is advertised;
+  Phase 6B stays behind its own hosted security gates.
+- **C6 (analytics), decided:** Free members can understand their
+  recurring spending (4.1). Pro adds the existing advanced views (4.2).
+  Evaluated and **not** listed because they don't exist: advanced
+  visualizations beyond the current charts, per-subscription comparison
+  screens, advanced budget analysis beyond the budget levels. They become
+  Pro benefits only when implemented and approved.
+- **Analytics' smart suggestions:** the first suggestion and the combined
+  potential-savings card stay free (the same transparency as the dashboard
+  preview); the full list is Pro.
+
+### 4.4 What a gate looks like
+
+A Pro-only area shows a calm, inline "Included with Billfern Pro" card in
+place of the content, with "See Billfern Pro" (opens the paywall) and the
+reason in one sentence. Never a blurred copy of the user's own figures,
+never a modal on entering a tab, never during onboarding.
+
+## 5. Free Subscription Limit
+
+### 5.1 Counting rule
+
+- **Counted:** the active identity's personal subscriptions that are
+  current and **active**: `!isPaused && !isEnded` (the `Subscription`
+  lifecycle helpers; `status` is never read directly).
+- **Not counted:** paused subscriptions, ended (archived) records,
+  history, sample data, and other identities' data.
+- `FreeLimit.maxActive = 5`, one constant in the domain layer.
+
+### 5.2 What the limit restricts
+
+| Action | Free, under 5 active | Free, at or above 5 active |
+|---|---|---|
+| Add a subscription | Allowed | Opens the limit explanation and paywall (never a silent failure) |
+| Resume a paused subscription (reactivation) | Allowed | Opens the limit explanation and paywall |
+| View, edit, pause, delete | Allowed | Allowed |
+| Export, erase, sign out, delete account | Allowed | Allowed |
+| Reminders for every subscription | Allowed | Allowed |
+| Records arriving by sync pull, guest → account merge, conflict "keep this device" | Never blocked | Never blocked |
+
+Explanation copy (proposed): "Billfern Free includes 5 active
+subscriptions. You have N. Everything you already track stays here — you
+can edit, pause or delete any of it. Billfern Pro removes the limit."
+
+### 5.3 Boundaries
+
+- The limit is a **local UX gate**, not a server rule: sync never rejects
+  records because of it, so data never gets stuck between devices.
+- Not enforced until M1's entitlement architecture is approved and M3
+  can deliver real purchases (section 17). Until M3 every build behaves
+  as today (no limit), except with the development override.
+
+## 6. Personal Profile
+
+### 6.1 Current state (inspected 2026-12-05)
+
+- **Defect to fix in M2:** the dashboard greeting and avatar use a
+  hard-coded mock profile (`currentUserProvider` returns "Alex Morgan";
+  `spending_overview.dart` shows "Good morning, Alex" and the header "AM"
+  initials) for every user. M2 replaces it with the real profile.
+- Accounts are passwordless (email one-time codes). `SignedIn` carries the
+  user id and email. `profiles` holds only `display_currency` and
+  timestamps. No display name is stored anywhere.
+
+### 6.2 Screen (`/settings/profile`, `ProfileScreen`, M2)
+
+Opened from the Settings account card and the Account section row.
+
+- Initials avatar (no photo upload; no image storage).
+- Display name: current value, editable field, Save and Cancel (Cancel
+  discards unsaved edits; leaving with unsaved edits asks first, like the
+  subscription form).
+- Email (signed in): read-only value with "Change email" (6.5).
+- Authentication status: "Signed in", "Session expired — sign in again",
+  "Using Billfern without an account".
+- Loading, validation ("Use 1–40 characters", trimmed, no control
+  characters, no all-whitespace) and recoverable errors ("Couldn't save
+  that change. Try again." keeps the input).
+- Nothing else is asked for: no phone number, date of birth or address.
+
+### 6.3 Storage (recommended: no migration)
+
+| Identity | Where the display name lives |
+|---|---|
+| Guest | Device-local, in the guest's own identity file (`billfern.db`, a `profile` store), never synced |
+| Account | Supabase Auth **user metadata** `display_name`, written with `auth.updateUser(UserAttributes(data: …))`, plus a local copy in the account's identity file for offline use |
+
+- **Why user metadata:** it already exists, is owner-writable through the
+  authenticated Auth API, is deleted with `auth.users` on account
+  deletion, and needs no table, column, migration or RLS change.
+- **Offline:** the edit is saved locally first (shown immediately) with a
+  `pendingUpload` flag and pushed on the next sync run; failures retry
+  with the existing backoff and never block the UI.
+- **Conflicts:** user metadata has no server timestamp, so the rule is the
+  same as a single-field profile: a pending local edit wins and is
+  uploaded; otherwise the server value replaces the local copy on sign-in
+  and on each sync run. (If true two-device conflict detection is wanted
+  later, add `display_name` to `profiles` with the existing
+  `ProfileSyncPolicy` — a migration that needs its own approval.)
+- **Identity isolation:** the name is read only from the active identity
+  (the same `LocalStore` switching as Phase 5); sign-out shows the guest's
+  own name or the guest state; a name never crosses identities.
+- **Guest → account:** the guest name is offered as the account's name
+  during the existing import consent only if the account has none; never
+  uploaded without that step.
+- **Privacy:** the display name is never sent to RevenueCat, notification
+  payloads, logs or analytics. Notifications never contain it.
+
+### 6.4 Greeting and initials
+
+`currentUserProvider` becomes identity-aware: display name if set, else
+the part of the email before "@" is **not** used (it may be personal);
+instead a neutral greeting ("Good morning") and a person icon. Initials
+come from the display name only.
+
+### 6.5 Secure email change (M3, passwordless preserved)
+
+- Uses Supabase's verified flow: `auth.updateUser(UserAttributes(email:
+  newEmail))`, then the code sent by email is entered and checked with
+  `verifyOTP(type: OtpType.emailChange, email: newEmail, token: code)`.
+- Hosted settings required (user approval, section 16): "Secure email
+  change" on (confirmation on both addresses) and the email-change
+  template containing `{{ .Token }}` so codes work without deep links
+  (`detectSessionInUri` stays false).
+- The local email shown changes only after Supabase confirms the change.
+  Never a local-preference email. No passwords are introduced.
+- Codes reuse `OtpCode` (6–10 digits, no "6-digit" copy). Errors use the
+  typed `AuthFailureKind` messages; no raw server text or emails in logs.
+- RevenueCat isn't affected (the purchase identity isn't the email).
+
+### 6.6 Guest profile
+
+- Guests keep full free functionality; nothing requires an account.
+- Settings shows "Using Billfern without an account" with Create account
+  and Sign in (existing flows), and the guest's optional local name.
+- Profile management is never a Pro feature.
+
+## 7. Settings Architecture (M2)
+
+Every row does something real. A row whose capability isn't configured in
+a build (for example no support URL yet) is **not shown** — never a
+"Coming soon" button. The existing "Premium plans are coming soon."
+footer is removed in M2 (replaced by My membership).
+
+| Section | Row | Destination | Status today | Needs |
+|---|---|---|---|---|
+| ACCOUNT | Account card (initials, name, email or guest state) | `/settings/profile` | Guest/account card exists | M2 |
+| | Personal profile | `/settings/profile` | New | M2 |
+| | My membership | `/settings/membership` | New | M2 (UI), M3 (store) |
+| | Account and cloud sync | `/settings/account` (the existing `AccountSyncSection` moved to its own screen: sync status, Sync now / Retry, conflicts, import review) | Exists inline | M2 (move, no behaviour change) |
+| PREFERENCES | Renewal reminders | `/settings/notifications` | Exists | — |
+| | Display currency | `/settings/currency` | Exists | — |
+| SUPPORT AND ABOUT | Send feedback | Feedback sheet (section 15.2) | New | Support channel configured; `url_launcher` |
+| | Rate Billfern | Store review (15.1) | New | `in_app_review` |
+| | Help and support | Support URL | New | URL configured; `url_launcher` |
+| | Privacy policy | URL | New | Published policy; `url_launcher` |
+| | Terms of service | URL | New | Published terms; `url_launcher` |
+| | About (logo, tagline, attribution) and app version | Existing card + version line | Card exists | `package_info_plus` (or the existing native channel) |
+| DATA AND SECURITY | Export my data | Builds the existing `DataExportService` JSON and opens the share sheet | Service exists, no UI | `share_plus` |
+| | Erase data on this device | Existing | Exists | — |
+| | Sign out | Existing confirmation | Exists | — |
+| | Delete account | Existing typed confirmation, plus the membership notice (12.2) | Exists | M2 notice |
+
+Other preferences: none are genuinely supported beyond these (the app is
+light-only by design), so none are added.
+
+Configuration: support email or URL, help URL, privacy URL and terms URL
+come from build-time config (`config/app_links.json`, committed example
+only, never invented); a row appears only when its value is present and
+valid (`https://` or `mailto:`).
+
+## 8. My Membership (`/settings/membership`, M2 UI, M3 data)
+
+This is the customer's **Billfern** membership, never the Netflix or
+Spotify subscriptions they track. Copy always says "membership" or
+"Billfern Pro", never "subscription" alone.
+
+### 8.1 Free members
+
+- "Billfern Free" and its included features (4.1).
+- Usage: "N of 5 active subscriptions" (paused and archived not counted,
+  explained in one line).
+- Upgrade: monthly and yearly options with the store's localized prices
+  and the calculated saving (14.3), opening the paywall.
+- Restore purchases.
+- Terms of service and Privacy policy (when configured).
+
+### 8.2 Pro members
+
+- "Billfern Pro", billing period (Monthly / Yearly) and store (App Store /
+  Google Play) **as reported by the provider**.
+- Status line from the lifecycle (section 9): "Renews on [date]", "Ends on
+  [date] — automatic renewal is off", "There's a problem with your
+  payment", "Purchase pending", "Couldn't confirm your membership".
+- Price: shown only when the provider returns it for the active product;
+  otherwise omitted, never guessed.
+- Manage membership (9.3), Restore purchases, billing support (the store's
+  own support for refunds and charges; Billfern support for everything
+  else), Terms and Privacy.
+
+### 8.3 Rules
+
+- Never fabricate billing data: any field the provider doesn't supply is
+  omitted.
+- Unavailable states: "Purchases aren't available in this build" (no
+  keys), "Connect to the internet to load prices" (offline, no cached
+  offering), "The store isn't available right now. Try again." — each with
+  a recovery action where one exists. The rest of the app is unaffected.
+
+## 9. Membership Lifecycle and Entitlements
+
+### 9.1 Model (M1, pure Dart)
+
+- One entitlement: **`pro`**, with the monthly and yearly products.
+- `MembershipStatus` (sealed): `unknown` (never loaded for this identity),
+  `free`, `active(period, store, expiresAt?, willRenew, inGracePeriod,
+  inBillingRetry)`, `expired(expiredAt?)`, plus a separate
+  `PurchaseActivity` (`idle`, `purchasing`, `pending`, `restoring`,
+  `failed(kind)`), and `verifiedAt` (when the provider last confirmed it).
+- `FeatureAccess` (pure): one function per gate (`canAddSubscription`,
+  `canResumeSubscription`, `canOpenInsights`, `canOpenScenarios`,
+  `canUseBudget`, `analyticsPeriodAllowed`, `canSeeYearlySummaries`,
+  `canDrillIntoCategory`, `upcomingWindowAllowed`, `suggestionsVisible`),
+  returning `allowed` or `requiresPro(reason)`. All gates in one file.
+- `EntitlementRepository` interface: `NoEntitlementRepository` (always
+  Free; the default in tests and until M3), the RevenueCat
+  implementation (M3), and a debug-only override
+  (`--dart-define=BILLFERN_PRO_OVERRIDE=free|pro|expired|unknown`,
+  compiled out of release builds) for M1–M2 development and tests.
+- `MembershipController` (Riverpod, identity-scoped like `LocalStore`):
+  resets to `unknown` on every identity change, then loads for the new
+  identity; never shows a previous identity's state.
+
+### 9.2 States and behaviour
+
+| Situation | Status | App behaviour |
+|---|---|---|
+| Free | `free` | Free matrix; upgrade offered where relevant |
+| Active monthly / yearly | `active` | Pro matrix; "Renews on [date]" |
+| Purchase processing | activity `purchasing` | Buttons disabled, progress shown; the store sheet is the confirmation |
+| Successful purchase | `active` after the SDK returns `pro` active | Success only then; never from a local flag |
+| Pending (Ask to Buy, slow payment) | activity `pending` | "Purchase pending. You'll get Pro when it's approved." No access yet |
+| User cancelled the store sheet | activity back to `idle` | No error message |
+| Failed purchase | activity `failed(kind)` | Plain message by kind (network, store unavailable, not allowed, already owned → offer Restore); nothing charged is implied |
+| Cancelled, still paid | `active`, `willRenew = false` | Full Pro until `expiresAt`; "Ends on [date]" |
+| Grace period | `active`, `inGracePeriod` | Full Pro; "There's a problem with your payment" + Manage |
+| Billing retry (after grace) | `expired` or `active` exactly as the provider reports | Follows the provider; payment-problem line + Manage |
+| Expired | `expired` | Free matrix; nothing deleted; "Billfern Pro has ended" with Renew and Restore |
+| Refund / revoked | `expired` at the next refresh | Same as expired; nothing deleted |
+| Restored | `active` if the store account owns `pro` | "Billfern Pro restored"; else "No Billfern Pro purchase found for this store account" |
+| Offline / service unavailable | last verified state, see 9.4 | Data always available |
+| Unknown | `unknown` | Existing data and free features unaffected; Pro-only screens show "Checking your membership…" then the result |
+| Sign-in | `unknown` → load | `logIn(appUserId)` then refresh (9.5) |
+| Sign-out | `unknown` → load | `logOut()`; the device's store account may restore its own purchase; the previous account's Pro is never shown |
+| Account switch | as sign-out then sign-in | Never mixed |
+| Account deletion | n/a | Deletes Billfern data only; the store membership continues until cancelled — the deletion sheet says so and offers Manage membership first (Apple guideline 5.1.1(v)) |
+
+### 9.3 Managing the membership
+
+- "Manage membership" opens the store's own subscription management
+  (the SDK's management URL, or the store's standard subscriptions page):
+  upgrade between monthly and yearly, cancel, change payment method.
+- Billfern never cancels, downgrades or changes a plan by changing local
+  state; the status updates only when the provider reports the change.
+- Cancelling never removes access before the paid period ends.
+- Monthly ↔ yearly changes are the stores' own flows (Apple subscription
+  group upgrades/crossgrades; Google base-plan change through the SDK
+  with the store's proration); Billfern displays the result.
+
+### 9.4 Offline entitlement policy
+
+Missing network never means a lost membership.
+
+- The provider's cached customer info is the offline source; Billfern
+  also keeps the last verified status per identity in the identity's own
+  file (never shared between identities).
+- If the last verified status is `active` and its `expiresAt` hasn't
+  passed: Pro, no warning.
+- If `expiresAt` has passed while offline: Pro continues for an **offline
+  grace of 7 days** after `expiresAt` (proposed; decision in 17), with
+  "Connect to the internet to confirm your membership" in My membership.
+  After that, Pro-only screens show the same message with Retry; nothing
+  is deleted, free features continue.
+- If nothing was ever verified (`unknown`) offline: free features work;
+  Pro-only screens say "Connect to the internet to check Billfern Pro".
+- A successful refresh always replaces the cached state.
+
+### 9.5 Purchase identity
+
+- **No email address, name or display name** is ever sent to RevenueCat.
+- Guests: RevenueCat's anonymous App User ID.
+- Accounts: the Supabase **user id** (a random UUID v4, never derived from
+  personal data) as the App User ID. This needs no migration. It is
+  treated as a secret-ish identifier: never logged, never shown. (Revision
+  1's separate opaque purchase id in `profiles` remains an alternative if
+  the user wants the two systems unlinkable by id; it needs a migration.)
+- Sign-in: `logIn(userId)`; RevenueCat aliases or transfers per the
+  project's restore behaviour. Recommended setting: **Transfer to new App
+  User ID** (a store account's purchase follows the person who restores
+  it). A purchase belongs to one Billfern account at a time; My
+  membership explains this.
+- Sign-out: `logOut()`.
+
+## 10. Payment Infrastructure
+
+### 10.1 Provider
+
+**RevenueCat** with native App Store (StoreKit 2) and Google Play Billing:
+server-side receipt validation, entitlements, grace periods, refunds and
+store notifications without Billfern server code. Alternatives
+considered: `in_app_purchase` (needs our own receipt validation, webhook
+handling and entitlement state: more code and security surface);
+Adapty / Qonversion (no advantage). Final technical verification is part
+of M3's first step.
+
+### 10.2 Dependencies (each needs approval at its milestone)
+
+| Package | Purpose | Milestone |
+|---|---|---|
+| `purchases_flutter` (12.x at 2026-12-04) | Purchases, entitlements, restore, management URL | M3 |
+| `url_launcher` | Privacy, terms, help, feedback (`mailto:`), manage-membership fallback | M2 |
+| `in_app_review` | Rate Billfern (system review prompt and store listing) | M2 |
+| `package_info_plus` | App version and build (or extend the existing `com.billfern.app/device` channel instead: no dependency) | M2 |
+| `share_plus` | Share the data export file | M2 |
+
+`purchases_ui_flutter` is not used (custom paywall).
+
+### 10.3 Compatibility (verified 2026-12-04; re-verify at M3)
+
+- `purchases_flutter` 12.0.0: Flutter ≥ 3.41 / Dart ≥ 3.11 (Billfern
+  3.47.2 / ^3.13), Kotlin ≥ 2.1 (2.4.0), compileSdk ≥ 35 (37), Swift
+  Package Manager on iOS (Billfern uses SPM, no Podfile). The purchasing
+  activity must be `standard` or `singleTop` (`MainActivity` is
+  `singleTop`).
+- Google Play requires Play Billing Library 8 or later for new apps and
+  updates (Google's deadline 31 August 2026, extension to 1 November
+  2026); the version comes from the RevenueCat SDK and is checked against
+  Google's live table at M3.
+
+### 10.4 Keys and environments
+
+- Only RevenueCat **public SDK keys** (iOS and Android) are compiled in,
+  via `--dart-define-from-file=config/revenuecat.json` (git-ignored;
+  `config/revenuecat.example.json` committed). Missing keys → purchases
+  unavailable, the app stays usable as Free.
+- **Never** in the app, repository, CI logs or artifacts: RevenueCat
+  secret keys, App Store Connect API keys, the In-App Purchase key, the
+  Play service-account JSON, signing keys, webhook secrets.
+- Separate RevenueCat projects (or apps) for development and production;
+  sandbox (Apple) and license testers (Google) for development.
+
+### 10.5 Verification
+
+- The app never trusts a local flag; Pro comes only from the provider's
+  validated entitlement.
+- Gates are UI gates over the user's own data; nothing secret depends on
+  them. Any future server-side Pro feature must verify server-side
+  (RevenueCat webhook → trusted Edge Function), a separate approval.
+
+## 11. Identifiers
 
 | Item | Identifier (proposed) |
 |---|---|
 | Entitlement | `pro` |
-| Offering (default) | `default` |
-| Packages | `$rc_monthly`, `$rc_annual` (RevenueCat standard package types) |
-| Apple subscription group | `Billfern Pro` |
-| Apple product ids | `com.billfern.app.pro.monthly`, `com.billfern.app.pro.yearly` |
-| Google subscription | `billfern_pro` with base plans `monthly` (P1M) and `yearly` (P1Y), auto-renewing |
+| Offering | `default` |
+| Packages | `$rc_monthly`, `$rc_annual` |
+| Apple subscription group | Billfern Pro |
+| Apple products | `com.billfern.app.pro.monthly`, `com.billfern.app.pro.yearly` |
+| Google subscription | `billfern_pro`, base plans `monthly` (P1M) and `yearly` (P1Y), auto-renewing |
 
-- Prices live only in the stores; the offering decides which packages the
-  paywall shows, so plans can change without an app release.
-- The paywall is Billfern's own UI (section 9) built from the offering's
-  packages. RevenueCat's hosted paywall UI is not used.
+## 12. Data Ownership and Downgrade
 
-## 7. Payment Architecture
+### 12.1 Rules
 
-### 7.1 Provider recommendation
+- Never automatically delete, hide or lock: tracked subscriptions,
+  history (revisions, pauses, ended records), budgets, review marks,
+  dismissals, reminder settings, profile data or synced data.
+- After Pro ends: every record stays viewable, editable, pausable and
+  deletable; export, account management, account deletion and renewal
+  reminders keep working. Only the approved Pro areas (4.2) and the
+  add/resume limit (5.2) change.
+- Pro-only state (the budget, review marks) is kept and returns unchanged
+  when Pro is active again. While Free, the budget no longer drives
+  insights or cards; it is not deleted.
+- Users above five active subscriptions keep all of them.
 
-**RevenueCat with native App Store and Google Play billing** is
-recommended:
+### 12.2 Account deletion and membership
 
-- one SDK for StoreKit 2 and Play Billing, with receipt validation on
-  RevenueCat's servers (no Billfern server code for verification)
-- entitlements, grace periods, refunds and cancellations handled
-  consistently across platforms
-- server-to-server store notifications handled by RevenueCat
-- free tier up to a revenue threshold (verify current pricing before M3)
+The deletion sheet adds: "Deleting your account doesn't cancel Billfern
+Pro. Manage it in the App Store / Google Play." with Manage membership,
+shown when the status is `active`.
 
-Alternatives considered: `in_app_purchase` (official plugin; would need our
-own server-side receipt validation, entitlement state and store webhook
-handling: more code and more security surface) and Adapty/Qonversion
-(similar to RevenueCat; no advantage for Billfern).
+## 13. Security and Privacy
 
-### 7.2 SDK and platform compatibility (verified 2026-12-04, re-verify at M3)
+- No secrets in the app or repository (10.4); CI uses no store or
+  RevenueCat secrets.
+- Never log receipts, purchase tokens, App User IDs, customer info,
+  emails, names or display names.
+- Feedback never auto-attaches financial records, tokens or personal data
+  (15.2).
+- The entitlement is identity-scoped (9.1, 9.5); tests prove no leakage
+  between guest and accounts.
+- Store privacy forms: App Privacy "Purchases" and Play Data safety
+  "Purchase history" declared at M5.
 
-- `purchases_flutter` **12.0.0** is the current major version on pub.dev.
-  It needs Flutter 3.41 / Dart 3.11 or later (Billfern: Flutter 3.47.2,
-  Dart ^3.13: compatible), Kotlin 2.1.0 or later (Billfern: 2.4.0),
-  `compileSdk` 35 or later (Billfern: 37) and Swift Package Manager on iOS
-  (Billfern's iOS project already uses SPM; there is no Podfile).
-- The Android activity that starts purchases needs `launchMode` standard
-  or `singleTop` (Billfern's `MainActivity` is `singleTop`).
-- `purchases_ui_flutter` is **not** needed (custom paywall).
-- Google Play: new apps and updates must use a supported Play Billing
-  Library version; Google's reminder states Billing Library 8 or later by
-  31 August 2026 (extension possible to 1 November 2026). The bundled
-  version comes from the RevenueCat SDK; confirm it against Google's live
-  deprecation table at M3.
-- Adding the dependency is a separate approval (CLAUDE.md: no new
-  dependency without approval).
+## 14. Paywall (M2 UI, M3 live)
 
-### 7.3 Keys and environments
+### 14.1 Content
 
-- Only RevenueCat **public SDK keys** (one for iOS, one for Android) are
-  compiled into the app, via `--dart-define-from-file`
-  (`config/revenuecat.json`, git-ignored, with a committed
-  `config/revenuecat.example.json`). Missing keys mean **purchases
-  unavailable**: the app stays fully usable as Free and Pro screens explain
-  that purchases aren't available in this build.
-- **Never** compiled in: RevenueCat secret API keys, App Store Connect API
-  keys, Play service-account JSON, signing keys or webhook secrets. These
-  live only in RevenueCat's dashboard, the store consoles or a secret
-  manager.
-- Separate RevenueCat projects (or apps) for development and production;
-  development builds use sandbox (Apple) and license-test accounts
-  (Google). Production keys are never used in debug builds.
+- Billfern's own design (midnight, yellow, mint, lavender, cream,
+  Manrope, light theme, existing tokens, `PrimaryButton`,
+  `SecondaryButton`, `ChoicePill`, `AppCard`); not a separate premium
+  visual language.
+- Value proposition in one line, the Pro benefits from 4.2 only, and a
+  Free vs Pro comparison.
+- Monthly and yearly options: localized price, "per month" / "per year",
+  the yearly per-month equivalent and the calculated saving.
+- One "Continue" button for the selected plan; the store sheet confirms.
+- "Continue with Free" (always visible, full size), "Restore purchases",
+  Terms and Privacy.
+- Auto-renewal disclosure: price, period, renews until cancelled, how to
+  cancel in the store settings.
+- Loading (skeleton, no fake prices), offline, unavailable and error
+  states.
 
-### 7.4 Customer identity
+### 14.2 Never
 
-- **No email addresses, names or Supabase emails** are sent to RevenueCat
-  as App User IDs or attributes.
-- **Guests** use RevenueCat's anonymous App User ID. A guest can buy Pro;
-  the purchase belongs to the store account (Apple ID / Google account).
-- **Accounts** use a random, opaque, per-account purchase id stored in the
-  account's `profiles` row (for example a UUID generated on first use), not
-  the Supabase user id, so the purchase system can't be joined with
-  Billfern's database by id alone. This needs a Phase 8 migration
-  (separate approval; no Supabase change before then).
-- Sign-in: `logIn(purchaseId)` then `syncPurchases` (RevenueCat aliases
-  anonymous purchases when the account has no conflicting history; verify
-  the exact rules in the "Identifying Customers" and "Restore Behavior"
-  documentation at M3).
-- Sign-out: `logOut()` (back to an anonymous id); Pro is then whatever the
-  device's store account restores, never the previous account's state.
-- Restore behaviour (RevenueCat project setting): **Transfer to new App
-  User ID**, the RevenueCat default, so a store account's purchase follows
-  the person who restores it. Document that a purchase can only belong to
-  one Billfern account at a time.
+Countdowns or "today only", fabricated reviews or ratings, scarcity,
+guaranteed savings, hidden or tiny close buttons, pre-selected extras,
+hidden cancellation, confusing periods, any fake success, AI claims.
+Wording tests enforce banned phrases (as Phases 4 and 6).
 
-### 7.5 Account transitions
+### 14.3 Savings calculation
 
-- Entitlement state is identity-scoped like Phase 5 data: the
-  `EntitlementController` resets to `unknown` on every identity change and
-  reloads for the new identity; no cached Pro state crosses identities.
-- Deleting an account doesn't cancel the store subscription; the deletion
-  flow says so and offers "Manage subscription" first.
+`saving = 1 − yearlyPrice / (12 × monthlyPrice)` using the providers'
+price amounts in micros, integer arithmetic, both products in the **same
+currency**, floored to a whole percent, shown only if positive. Otherwise
+no saving is shown.
 
-### 7.6 Offline entitlement caching
+### 14.4 Entry points
 
-- RevenueCat caches `CustomerInfo` on the device. Offline, the cached
-  entitlement is used; with no cache, the status is `unknown` and Pro-only
-  **new** actions show "Connect to the internet to check Billfern Pro"
-  while all existing data stays available.
-- An active entitlement whose cached expiry has passed is treated as
-  expired until refreshed (no indefinite offline Pro).
+Adding or resuming beyond the free limit, a Pro gate (4.4), My
+membership, and "See all insights" for Free members. Never at first
+launch, during onboarding, over reminders or notification taps, or more
+than once per user action.
 
-### 7.7 Purchase flow and verification
+## 15. Reviews and Feedback (M2)
 
-- Purchase: the user selects a package and confirms in the store's own
-  sheet; Billfern shows success only after the SDK returns an active `pro`
-  entitlement. Cancellation is not an error. Pending purchases (for
-  example Ask to Buy, slow payment methods) show "Purchase pending".
-- Verification is RevenueCat's server-side receipt validation; the app
-  never trusts a local flag. Optionally (later), RevenueCat webhooks can
-  mirror entitlement state to Supabase through a trusted Edge Function
-  for server-side features (separate approval).
-- Management: "Manage subscription" opens the store's subscription page
-  (the SDK's `managementURL`, or the store's standard URL).
+### 15.1 Rate Billfern
 
-## 8. Settings: Billfern Pro Section
+- A Settings row only (voluntary). It opens the store listing
+  (`in_app_review`'s `openStoreListing`), which always works when tapped.
+- The system review prompt (`requestReview`) may be used at most after a
+  clear success moment (for example the third subscription added, at
+  least 7 days after install), at most once per app version, never during
+  onboarding, a purchase, deletion or a notification flow. The OS limits
+  it further and may show nothing.
+- No rating is required or rewarded; nothing unlocks with a review.
 
-Replaces the "Premium plans are coming soon." footer only when M2/M3
-functionality is real. Contents:
+### 15.2 Send feedback
 
-- Current plan (Free / Billfern Pro Monthly / Yearly), status and, when
-  known, "Renews on <date>", "Ends on <date>", or the payment-problem
-  state.
-- "Upgrade to Billfern Pro" (opens the paywall) for Free users.
-- Monthly and yearly prices from the store, a feature comparison (section
-  3.1).
-- "Restore purchases", "Manage subscription", Terms of Service and
-  Privacy Policy links.
-- Loading, unavailable (no keys, no network, store not set up) and error
-  states, each with a recovery action.
+- A sheet with three choices: Report a problem, Suggest an improvement,
+  Ask for help. Each opens the configured channel (`mailto:` support
+  address or support URL) with a subject naming the choice.
+- The pre-filled body contains only what the user can see and remove:
+  app version, platform and OS version — shown in the sheet, with a
+  switch "Include app and device version" (on by default, explained).
+  Never subscriptions, amounts, tokens, emails, ids or logs.
+- If no channel is configured in the build, the row isn't shown.
+- **External configuration required (not invented here):** support email
+  address or contact URL, help page, privacy policy, terms of service.
 
-## 9. Paywall
+## 16. Required Backend and External Configuration
 
-### 9.1 Content
+### 16.1 Backend changes
 
-- Billfern's design system (midnight, yellow, mint, lavender, cream,
-  Manrope, light theme, existing tokens and components).
-- Clear benefits: only implemented Pro features (section 3.1).
-- Monthly and yearly options with the store's localized price and billing
-  period, the yearly option's per-month equivalent and its saving
-  (section 9.3).
-- One primary "Continue" button that starts the store purchase for the
-  selected plan; the store sheet is the explicit confirmation.
-- "Continue with Free", "Restore purchases", Terms and Privacy links.
-- Auto-renewal disclosure: price, period, that it renews until cancelled,
-  and how to cancel (required by both stores).
-
-### 9.2 Not allowed
-
-- Misleading urgency (countdowns, "only today"), fabricated testimonials or
-  ratings, guaranteed-savings claims, pre-selected add-ons, hidden or tiny
-  close buttons, or any button that pretends a purchase happened.
-- AI claims for features that don't exist.
-
-### 9.3 Savings calculation
-
-`saving = 1 − yearlyPrice / (12 × monthlyPrice)`, computed with exact
-integer micros from the store's price amounts of the **same currency**,
-rounded down to a whole percent, and shown only when both products are in
-the same currency and the saving is positive. Never hard-coded.
-
-### 9.4 Entry points
-
-Adding a subscription beyond the limit, opening a Pro screen, the Settings
-Pro section, and the Insights preview's "See all insights" (when C3 is
-approved). Never at first launch, never repeatedly, and never over a
-reminder or notification flow.
-
-## 10. Apple and Google Configuration Required
-
-**Apple (App Store Connect):**
-
-- Paid Applications Agreement signed, banking and tax forms complete.
-- Subscription group "Billfern Pro" with the two auto-renewable products,
-  localized display names and descriptions, prices per storefront, and
-  review screenshots.
-- In-App Purchase capability on the App ID; a shared secret or App Store
-  Connect API key (In-App Purchase key) uploaded to RevenueCat; App Store
-  Server Notifications v2 pointed at RevenueCat.
-- Sandbox testers for M4.
-- Privacy policy URL, Terms of Use (standard EULA or custom), and the App
-  Privacy "Purchases" data type declared.
-- Consider the App Store Small Business Program.
-
-**Google (Play Console):**
-
-- Payments profile and merchant account set up.
-- Subscription `billfern_pro` with base plans `monthly` and `yearly`,
-  prices per country, grace period and account hold configured.
-- A service account with the required Play Console permissions, its JSON
-  key uploaded to RevenueCat (never to the repo); Real-time Developer
-  Notifications (Pub/Sub) pointed at RevenueCat.
-- License testers and an internal testing track for M4 (Play needs an
-  uploaded build before products can be purchased).
-- Data safety form updated for purchases.
-
-## 11. Security
-
-- No secret keys in the app, repository, CI logs or artifacts.
-- Never log receipts, purchase tokens, App User IDs or customer info.
-- No email or Supabase user id as a purchase identifier (7.4).
-- Entitlement checks are advisory UI gates; nothing sensitive depends on
-  them (all data is the user's own). Server-side features, if any, must
-  verify entitlements server-side.
-- The SDK is initialized only on iOS and Android with valid keys; tests
-  and desktop use `NoEntitlementRepository`.
-
-## 12. Accessibility and Wording
-
-- The paywall and Pro section follow the existing accessibility rules
-  (48 px targets, AA contrast, semantics labels for prices and periods,
-  header semantics, overflow sweep on the standard sizes).
-- Prices are read as plain text ("€19.99 per year").
-- Wording tests ban urgency, guarantees and AI claims, as in Phase 4 and 6.
-
-## 13. Testing Strategy
-
-- Pure tests: `ProStatus` mapping, every `FeatureAccess` gate, the limit
-  counting rule, the savings calculation (currencies, rounding, missing
-  products), identity resets.
-- Provider tests with a fake entitlement repository: purchase, cancel,
-  pending, restore, expiry, refund, grace period, offline with and without
-  cache, sign-in and sign-out, account deletion warning.
-- Widget tests: paywall (both plans, disclosure, restore, close, no
-  fake success), Settings Pro section states, gates (add beyond limit,
-  Pro screens), data-ownership checks (nothing hidden after expiry),
-  accessibility and overflow.
-- Regression: reminders, the notification centre and per-subscription
-  reminders never consult the entitlement (C1).
-- Manual (M4): Apple sandbox and Google license-test purchases, restore on
-  a second device, cancellation, refund (Apple sandbox and Play test
-  refunds), expiry with accelerated sandbox renewals, account switching.
-
-## 14. Milestones
-
-Each milestone needs explicit approval, ends with CI green, and updates the
-documentation.
-
-| Milestone | Content | Acceptance criteria | Gate |
+| Change | Needed for | Migration? | Approval |
 |---|---|---|---|
-| **M0 — Specification and architecture** | This document; decisions on C2, C3, C6, prices and identifiers | User approves the document and the open decisions | User approval |
-| **M1 — Entitlements and feature access** | `ProStatus`, `FeatureAccess`, `EntitlementRepository` + `NoEntitlementRepository`, identity-scoped `EntitlementController`, the counting rule, the development override; no SDK, no UI gates enforced in release | Pure and provider tests (13); reminders unaffected; no dependency added | User approval |
-| **M2 — Pro settings, pricing and paywall UI** | Settings Pro section, paywall, feature comparison, gate UX behind the development override, with a fake offering | Widget, accessibility, wording and overflow tests; no purchase can succeed without a store; the "coming soon" footer stays until M3 | User approval |
-| **M3 — RevenueCat and store integration** | `purchases_flutter` (approved dependency), keys via config, RevenueCat entitlement repository, purchase/restore/manage, identity linking (needs the approved `profiles` migration), offline cache | CI green on Flutter, Android and iOS builds; no secrets; release builds without keys stay Free | User approval (dependency and migration) |
-| **M4 — Sandbox validation** | Sandbox and license-test purchases, restore, cancellation, refund, expiry, grace period, account transitions, offline | Every case reported as passed, failed or not performed, honestly | User approval |
-| **M5 — Security, regression and release readiness** | Secret scan, logging audit, full regression, store metadata, privacy forms, review notes | Checklist complete; no open launch blockers in scope | User approval |
+| None for M1 and M2 | — | No | — |
+| Display name in Auth user metadata | M3 profile sync | No (existing Auth API) | M3 approval |
+| Hosted Auth: "Secure email change" on; email-change template with `{{ .Token }}` | M3 email change | No (dashboard settings on the dev project first, production later) | Explicit, per project |
+| Optional: `profiles.display_name` with `ProfileSyncPolicy` | Only if two-device conflict detection is wanted | Yes (new file; revoke/grant discipline; pgTAP) | Separate approval |
+| Optional: RevenueCat webhook → Edge Function | Only for server-side Pro features | Edge Function + table | Separate approval |
 
-## 15. Sources (checked 2026-12-04)
+No production Supabase change happens without explicit approval.
 
-- purchases_flutter on pub.dev: <https://pub.dev/packages/purchases_flutter>
+### 16.2 External services
+
+- **RevenueCat:** projects for development and production, entitlement
+  `pro`, offering `default`, Apple and Google apps with their store
+  credentials (uploaded in RevenueCat's dashboard only), restore behaviour
+  "Transfer".
+- **Apple:** Paid Applications Agreement, banking and tax; In-App Purchase
+  capability; subscription group and two products with localized names,
+  prices and review screenshots; In-App Purchase key for RevenueCat; App
+  Store Server Notifications v2 to RevenueCat; sandbox testers; privacy
+  policy URL, terms (standard EULA or custom); App Privacy update.
+- **Google:** payments profile; subscription `billfern_pro` with two base
+  plans, grace period and account hold; service account for RevenueCat;
+  Real-time Developer Notifications; license testers and an internal
+  testing track (products need an uploaded build); Data safety update.
+- **Billfern:** published privacy policy and terms URLs, support email or
+  contact URL, help page, store listings.
+
+## 17. Milestones
+
+Each milestone: explicit approval to start, CI green (format, analyze,
+full suite with no skips, Android APK, unsigned iOS Simulator, backend
+when touched), `MIN_TESTS` raised, documentation updated, and an honest
+report (automated vs compiled vs runtime).
+
+### M0 — Architecture and product specification (this document)
+
+- **Scope:** pricing, matrix, profile, membership, Settings, payment
+  infrastructure, identity, offline policy, data ownership, downgrade,
+  security, gates.
+- **Acceptance:** the user approves this revision, including the open
+  choices: offline grace length (9.4, proposed 7 days), purchase identity
+  (9.5, proposed Supabase user id), profile storage (6.3, proposed user
+  metadata), the dependency list (10.2).
+- **Boundary:** documentation only.
+
+### M1 — Entitlement and membership foundation
+
+- **Scope:** `MembershipStatus`, `PurchaseActivity`, `FeatureAccess`,
+  `FreeLimit` and the counting rule, `EntitlementRepository` +
+  `NoEntitlementRepository` + debug override, identity-scoped
+  `MembershipController`, last-verified cache per identity, offline
+  policy as pure logic. No SDK, no UI gates, no dependency.
+- **Tests:** every gate × every status; counting rule (paused, ended,
+  sample, other identity); offline policy (before/after expiry, grace
+  end, never verified); identity reset on sign-in, sign-out, switch,
+  deletion, erase; no reminder path reads the entitlement; savings
+  calculation (same and different currencies, rounding, missing product).
+- **Acceptance:** all pure and provider tests green; release builds
+  behave exactly as before (override compiled out).
+
+### M2 — Settings and customer-facing UI
+
+- **Scope:** Settings restructure (section 7), `ProfileScreen` (guest and
+  account, local name storage), real greeting and initials (6.4),
+  `/settings/account`, `MembershipScreen` and paywall with a **fake
+  offering** behind the debug override, Free/Pro comparison, gate cards,
+  limit explanation, feedback sheet, Rate Billfern, legal links, version,
+  export via share sheet. Dependencies `url_launcher`, `in_app_review`,
+  `share_plus` and (optional) `package_info_plus` — each approved.
+- **Tests:** widget tests for every screen and state (loading, empty,
+  error, offline, unavailable), no fake success, wording bans, gates and
+  data ownership (nothing hidden after expiry), the greeting never shows
+  mock data, rows hidden when unconfigured, accessibility guidelines,
+  overflow sweep (iPhone SE to 16 Pro Max at 1.0× and 1.35×).
+- **Boundary:** no purchase can succeed; release builds don't enforce
+  gates.
+
+### M3 — Native payment and account integration
+
+- **Scope:** `purchases_flutter` (approved), keys via config, RevenueCat
+  `EntitlementRepository`, offerings, purchase, restore, management,
+  `logIn`/`logOut` on identity changes, profile sync to user metadata,
+  secure email change (hosted settings approved), deletion notice.
+  Enforcement of gates and the free limit switched on only when this
+  milestone is approved for release builds.
+- **Tests:** adapter mapping from fake customer-info fixtures, identity
+  transitions, error kinds, email-change flow with a fake Auth
+  repository, profile offline upload; CI builds without keys stay Free.
+
+### M4 — Purchase and profile lifecycle validation (runtime)
+
+- Sandbox and license-test cases: purchase monthly and yearly, pending,
+  cancelled sheet, failure, cancellation (still active), expiry, refund,
+  grace period, billing retry, restore on a second device, plan change,
+  offline before/after expiry, sign-in/out/switch, account deletion with
+  an active membership, profile edit offline and on two devices, email
+  change. Each reported as passed, failed or not performed, with
+  evidence.
+
+### M5 — Commercial release hardening
+
+- Full regression, secret scan, logging audit, privacy review (App
+  Privacy, Data safety), accessibility validation (VoiceOver, TalkBack),
+  store compliance (auto-renewal disclosure, restore, deletion), legal
+  documents published, support readiness, production configuration
+  review, release notes. No open release blocker (section 19).
+
+## 18. Git and Integration Strategy
+
+1. Finish Phase 7 on `feat/renewal-notifications`: N6 automated work
+   (done), then the manual runtime checklist (Phase 7 spec 18.2).
+2. Merge PR #4 into `main` only with the user's explicit approval — after
+   the runtime checks, or under an explicit, documented development-only
+   exception (as Phase 6A). Merge commit (keeps the reviewed history);
+   tag `phase-7-baseline` on the merge.
+3. This specification travels with PR #4 (documentation only).
+4. Create `feat/monetization` from the updated `main`. M1–M5 happen there,
+   one milestone per approval, with their own PR.
+5. Fixes to notifications found later go to a `fix/…` branch from `main`,
+   never into `feat/monetization`.
+
+## 19. Release Blockers
+
+Billfern isn't production-ready while any remains:
+
+- Phase 7 native runtime notification validation (V4–V19).
+- Phase 6A manual Smart Insights review.
+- Phase 5 hosted backend and device validation; production Supabase
+  approval.
+- Production exchange-rate source (mock rates are development-only).
+- Launcher icon (symbol-only asset not supplied).
+- Privacy policy, terms of service, support channel, store listings.
+- Apple and Google developer accounts, agreements, tax and banking.
+- RevenueCat production configuration and purchase lifecycle validation
+  (M4).
+- The mock dashboard profile (6.1) replaced by real data (M2).
+
+## 20. Sources (checked 2026-12-04; re-verify at M3)
+
+- purchases_flutter: <https://pub.dev/packages/purchases_flutter>
 - RevenueCat Flutter installation:
   <https://www.revenuecat.com/docs/getting-started/installation/flutter>
 - RevenueCat, Identifying Customers:
@@ -410,15 +742,5 @@ documentation.
   <https://developer.android.com/google/play/billing/deprecation-faq>
 - RevenueCat, Play Billing 8 migration:
   <https://revenuecat.com/blog/engineering/play-billing-8-migration/>
-
-## 16. Commercial Launch Blockers (outside this phase's code)
-
-- Phase 7 merged after its N6 runtime validation (or an approved
-  documented exception).
-- Phase 6A manual review (deferred under the approved exception).
-- Phase 5 hosted and device validation.
-- Production exchange-rate source (mock rates are development-only).
-- Launcher icon (symbol-only asset not yet supplied).
-- Privacy policy, Terms of Service, support URL and store listings.
-- Apple and Google developer accounts, agreements and tax/banking setup.
-- Production Supabase project review and approval.
+- Supabase Auth `updateUser` and email change (to re-verify at M3):
+  <https://supabase.com/docs/reference/dart/auth-updateuser>

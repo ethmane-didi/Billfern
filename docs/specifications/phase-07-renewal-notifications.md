@@ -2,8 +2,8 @@
 
 ## 1. Starting Point and Approval Gates
 
-**Status: N5 implemented (2026-12-04) on `feat/renewal-notifications`;
-N6 runtime validation outstanding.** N0 was specification-approved on
+**Status: N6 automated work done (2026-12-05) on
+`feat/renewal-notifications`; runtime validation outstanding.** N0 was specification-approved on
 2026-12-03 and every decision in section 22 is approved. N1 (the pure
 domain, preferences and planner), N2 (the native adapter, time zones and
 platform configuration; the unsigned iOS Simulator and Android APK builds
@@ -51,6 +51,7 @@ the installed Flutter SDK (3.47.2).
 | 4 | 2026-12-04 | N1 refinements (approved): `timezone` promotion and the IANA integration move to N2 (N1 defines a `ZoneRules`/`TimeZoneResolver` interface tested with fixtures); Default is an explicit stored record, so "no record" means only "legacy choice not imported yet"; the replenishment payload uses the sentinel `sub` `"-"` with offset 0 and opens notification settings |
 | 5 | 2026-12-04 | N2 implementation notes: the plugin exposes no Android `publicVersion`, so full-detail notifications use `NotificationVisibility.private` with the system's redacted lock-screen text (13.2); reminders are handed to the plugin as UTC instants (15.4); permission "not determined" vs "denied" is tracked per session (15.4); AGP stays 9.1.0 because the CI APK build passes (D14) |
 | 6 | 2026-12-04 | N3 implementation (approved architecture): `NotificationScheduler` and `ReminderSchedulingController` (8.6); new requirements assigned to milestones (18.1): persisted device-level permission-request history and a bounded, de-duplicated, identity-cleared tap buffer (N3), final tap identity and destination validation (N5); notification cleanup never blocks an account operation, `isolationPending` persists across restarts, identity invalidation is never debounced; the unsigned iOS Simulator build runs in CI (15.3) |
+| 9 | 2026-12-05 | N6 audit (14.9): two defects fixed (stale-record housekeeping never ran; the per-subscription row didn't show Blocked), deviations documented, practical runtime checklist (18.3) by environment |
 | 8 | 2026-12-04 | N5 implementation (14.8) with the approved notification-centre scope addition; confirmed reminder list in the scheduling status; per-subscription control in details and the form; validated tap routing (warm, resume, cold) behind the scheduler queue; legacy note as a persistent explanation; N6 validation plan (18.2) |
 | 7 | 2026-12-04 | N4 implementation (14.7): settings screen, Settings row, deliberate permission flow, status and denied states, illustrative preview, upcoming list, `AppSwitch`, `SettingsToggleRow`, `TimeOfDaySheet`; preference writes serialized in the scheduler queue; documented deviations (illustrative preview instead of the next real renewal, upcoming list only after a scheduling run, the one-time legacy note moved to N5) |
 | 2 | 2026-12-03 | Review refinements: approved decisions recorded; native IANA time zone; explicit DST rules; 48-notification cap on both platforms; payload schedule fingerprint; partial-failure recovery; serialized operations and identity generations; strict payload validation; legacy reminder mapping; new defaults; renewal reminders confirmed as a free feature; verified platform requirements |
@@ -1107,8 +1108,8 @@ Notifications, the centre and per-subscription reminders are free.
   - **SCHEDULED REMINDERS:** every reminder the OS confirmed in the last
     run (`ReminderScheduleStatus.scheduled`, at most 48): logo and name
     (looked up in the active identity's personal repository), "Renews
-    <date> · <price in its own currency>", "Reminder <date · time> ·
-    <N days before | On the renewal day | 30 days before · yearly plan>";
+    [date] · [price in its own currency]", "Reminder [date · time] ·
+    [N days before | On the renewal day | 30 days before · yearly plan]";
     rows open the subscription's details. A reminder whose subscription
     was removed since the run is shown as "A subscription" and opens
     nothing. With `hideDetails` on, a note says names are shown in the app
@@ -1184,6 +1185,46 @@ Notifications, the centre and per-subscription reminders are free.
   4.34–4.46:1 on the darker gradient stops. Tap-target, label and contrast
   guidelines are asserted in widget tests; VoiceOver and TalkBack are N6.
 - **Validation (automated and compiled only):** 89 new tests; CI on `5e48e6a`: Flutter CI 47403945742 (push) and 47403959387 (pull request): 972 passed, 0 failed, 0 skipped; iOS Simulator build 47403959420 and Android APK 47403959407 green (the Android run was re-run after a Maven Central 429). No runtime check has been performed.
+
+### 14.9 N6 audit and hardening (revision 9)
+
+The implementation was audited on 2026-12-05 against sections 5–14 and 21
+(bell, centre, global and per-subscription settings, native adapter,
+permission, scheduling, payloads, warm and cold taps, isolation, privacy,
+sample mode, accessibility, recovery, limits, time zones, wording).
+
+**Defects found and fixed:**
+
+| # | Requirement | Defect | Fix | Regression tests |
+|---|---|---|---|---|
+| D1 | 8.4: "Ended or deleted: the override is removed by housekeeping" | `removeStaleOverrides` existed but was never called, so records of deleted or ended subscriptions stayed in the identity file forever | The reconcile runs it (after the permission check, before the legacy import); best effort: a failure never blocks scheduling and is retried next run | `notification_scheduler_n5_test.dart` (deleted record removed and its reminders cancelled; failed cleanup still schedules) |
+| D2 | 9.4: "Each subscription's reminder row shows Blocked" | The details row said nothing when notifications were blocked (only the sheet did) | `SubscriptionReminderCopy.summary(blocked:)`; the row reads permission without prompting and shows "Blocked — reminders won't be delivered" (globally off still wins) | `subscription_reminder_copy_test.dart`, `subscription_reminder_ui_test.dart` (never prompts) |
+
+**Validation (automated and compiled only):** 4 new tests; CI on `370f21a`: Flutter CI 47560962844 (push) and 47560966881 (pull request), 976 passed, 0 failed, 0 skipped; Android APK 47560962815 and iOS Simulator 47560962995 green. No runtime check performed.
+
+**Checked without defects:** foreground presentation (Darwin
+`defaultPresent*` and per-notification `present*` alert, banner, list,
+sound; no badge), no logging anywhere in the feature, payload strictness
+(12.2), tap rules (12.3) including identity changes in progress, the
+48 cap and lead time, time-zone resolution and per-`fireAt` checks,
+`hideDetails`, Android private visibility, sample isolation, erase (a new
+file gets a new scope), permission re-read on resume, contrast on the
+gradient (fixed in N5).
+
+**Documented deviations (kept, wording-level):**
+
+- 14.3: when reminders are globally off, the per-subscription sheet
+  explains it and links to Reminder settings (where "Turn on reminders"
+  and the explanation live) instead of embedding the permission flow in a
+  bottom sheet. The sheet never prompts.
+- 14.3: days not shorter than the billing period are omitted with a
+  caption naming them, rather than shown disabled.
+- 14.3: the default summary in the sheet omits the reminder time
+  ("Default: 1 and 3 days before"); the time is on the settings screen.
+- 12.3: an ended subscription's tap opens the Subscriptions list with
+  "This subscription is no longer in your list." (ended records have no
+  details screen), not a details screen with its status.
+- 14.2 item 9: the legacy note is persistent, not one-time (N5).
 
 ## 15. Native Configuration (N2, implemented)
 
@@ -1433,6 +1474,76 @@ Resource rules (CLAUDE.md) apply: the Billfern Simulator only, one
 platform at a time, resource checks first. Phase 7 is not merged while V4–
 V19 are outstanding unless the user approves a documented development-only
 exception.
+
+### 18.3 N6 manual runtime checklist (for the user)
+
+Prepared 2026-12-05. **Nothing here has been performed.** Record each
+result as passed, failed (with what happened) or not performed, with the
+date, device and OS version. Never mark a check passed without seeing it.
+
+**Before starting (resources):** close heavy apps, check free memory and
+storage (`df -h /`, at least 15 GiB before a build), use only the existing
+Billfern Simulator, one platform at a time. Use a test guest or a
+`billfern-test-` account, never personal data you want to keep.
+
+**Making a reminder fire soon (no debug code needed):** in Reminder
+settings set the time to the next quarter hour at least 2 minutes ahead,
+turn on "On the renewal day", then add a subscription whose next renewal
+is **today**. Its renewal-day reminder fires at that time. Open the
+notification centre to confirm it is listed before locking the screen.
+
+#### A. Already covered by automated tests (CI, no action)
+
+Planner, ids, payloads, wall-clock and DST rules, the reconcile (cap 48,
+duplicates, failures, isolation), tap resolution, settings, centre and
+sheet UI states, guideline checks for tap targets, labels and contrast,
+overflow sweeps. These prove logic, not OS behaviour.
+
+#### B. iOS Simulator (existing Billfern Simulator)
+
+| # | Steps | Expected |
+|---|---|---|
+| S1 (V4) | Needs a Billfern that has never asked: a fresh install (uninstalling deletes Billfern's data on the simulator, so do it only with test data). Open Settings → Renewal reminders, then the bell → notification centre | No system prompt on launch or when either screen opens |
+| S2 (V4) | Tap "Turn on reminders" → read the sheet → "Not now" | No prompt; reminders stay off |
+| S3 (V4) | "Turn on reminders" → "Continue" | System prompt appears once; Allow → status "Reminders are on…" after a moment |
+| S4 (V5, V6) | Create the "fires soon" subscription; keep Billfern in the background | Banner at the chosen time with the name, price and "today" wording |
+| S5 (V6) | Repeat with Billfern open in the foreground | Banner still shown (foreground presentation) |
+| S6 (V7) | Tap the delivered banner while Billfern runs in the background | The subscription's details open in the Subscriptions tab; back → list |
+| S7 (V8) | Schedule another; quit Billfern from the app switcher; tap the banner | Billfern launches and opens the details once |
+| S8 (V11) | Simulator Settings → Notifications → Billfern → off; return to Billfern | Blocked card, "Blocked — reminders won't be delivered" on the settings row, the centre and the subscription's Reminders row; "Open Settings" opens Billfern's notification settings; turning them back on and returning refreshes the status |
+| S9 (V13) | Turn on "Hide names and prices"; let a reminder fire on the lock screen (Device → Lock) | No name, price or date in the notification |
+| S10 (V18) | Visual review: settings, centre (on, off, empty, list), details Reminders row and sheet, form row, small screen (iPhone SE) and large text | Matches the design system; nothing clipped |
+| S11 (V19) | Open and close Billfern several times | The centre's count stays the same; no duplicate banners |
+| S12 (V10, partial) | Schedule as guest; sign in to a test account before it fires | The guest's reminder is removed; nothing from the guest fires under the account |
+
+#### C. Physical iPhone required
+
+| # | Why not the simulator | Steps / expected |
+|---|---|---|
+| D1 (V12) | The simulator follows the Mac's time zone | Settings → General → Date & Time → set a different zone manually; reopen Billfern → reminders move to 9:00 local; the zone id is read |
+| D2 (V16) | VoiceOver isn't available in the Simulator | Navigate settings, centre, sheet and details row: every control announced with role and value; status changes announced |
+| D3 (V13) | "Show Previews" behaviour on a real lock screen | With previews "When Unlocked", locked notification shows no content |
+| D4 (V9, V19) | The notice fires days later, at the 48th reminder's time, so its tap can't be triggered quickly (the cap itself can be checked on the simulator) | Add 16 or more monthly subscriptions with 1 and 3 days; the centre lists 47 reminders and the 'later' note; when the notice is delivered, tapping it opens Reminder settings |
+| D5 (V10) | Real account switching with delivered notifications | Delivered reminders of a previous account are removed after sign-in; tapping a stale one opens Home with "This reminder was for a different account." |
+
+#### D. Android device (or emulator when resources allow)
+
+| # | Steps | Expected |
+|---|---|---|
+| A1 (V4) | Android 13+: as S1–S3 | No prompt until "Continue"; then the POST_NOTIFICATIONS prompt |
+| A2 (V5–V8) | As S4–S7 | Delivery may be a few minutes late (inexact by design); taps route correctly, cold start included |
+| A3 (V11) | App info → Notifications off | Blocked states; "Open Settings" opens Billfern's notification settings |
+| A4 (V13) | Secure lock screen, "Hide sensitive content" | Redacted system text on the lock screen; with "Hide names and prices" all text generic |
+| A5 (V14) | Schedule, then `adb reboot` (or restart the phone) without opening Billfern | Pending reminders still fire after reboot |
+| A6 (V15) | `adb shell dumpsys deviceidle force-idle` across a fire time | Delivered late, not lost |
+| A7 (V17) | TalkBack on: settings, centre, sheet, details row | Controls announced with role and state |
+| A8 (V12) | Change the time zone in system settings; reopen Billfern | Reminders move to the new local time |
+
+#### E. Release blockers
+
+V4–V19 above, plus: no runtime check may be reported as passed without
+evidence. Phase 7 isn't merged until they are done or the user approves
+a documented development-only exception.
 
 ### 18.1 Requirements added after N2 (revision 6)
 

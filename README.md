@@ -17,7 +17,7 @@ find subscriptions they no longer need, and save money.
 
 The home screen shows:
 
-- A personalised greeting and a notifications button
+- A greeting (the name is still a placeholder until the personal profile arrives in Phase 8) and a notifications button that opens the notification centre
 - Monthly spending, the change versus last month, the number of active subscriptions
   and a projected yearly total
 - Upcoming renewals for the next 30 days
@@ -149,7 +149,9 @@ The Analytics tab shows, in your display currency:
     are implemented and covered by automated tests, and the Android APK and
     unsigned iOS Simulator builds pass in CI. N5 adds the notification
     centre, per-subscription reminders and opening a subscription from a
-    reminder, also covered by automated tests (972 tests in CI). Delivery,
+    reminder, also covered by automated tests. N6's audit fixed two
+    defects (records of deleted subscriptions are now cleaned up; a
+    subscription's reminder row says when notifications are blocked). Delivery,
     taps on a real notification, the native permission prompt, the
     time-zone reading on a device, lock-screen privacy, Android reboot,
     VoiceOver and TalkBack, and a visual review on a simulator or device
