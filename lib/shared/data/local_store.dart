@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sembast/sembast.dart';
 
 import '../../features/insights/data/insight_state_repository.dart';
+import '../../features/membership/data/membership_cache_repository.dart';
 import '../../features/notifications/data/notification_preferences_repository.dart';
 import '../../features/sync/data/sync_store.dart';
 import 'subscription_database.dart';
@@ -52,7 +53,7 @@ class LocalIdentity {
 
 /// An opened local database for one [identity]: subscriptions, insight
 /// state (budget, review marks, dismissals), renewal-reminder settings,
-/// plus sync state for accounts.
+/// the membership verification cache, plus sync state for accounts.
 class LocalStore {
   LocalStore({
     required this.identity,
@@ -60,6 +61,7 @@ class LocalStore {
     required this.subscriptions,
     required this.insightState,
     required this.notificationSettings,
+    required this.membership,
     this.sync,
   });
 
@@ -75,6 +77,11 @@ class LocalStore {
   /// file (device-local, never synced), so they share this identity's
   /// isolation, erase and deletion.
   final NotificationPreferencesRepository notificationSettings;
+
+  /// The last verified Billfern Pro membership in the same file
+  /// (device-local, never synced), so it shares this identity's
+  /// isolation, erase and deletion and is never read for another identity.
+  final MembershipCacheRepository membership;
 
   /// Outbox, versions, cursor and conflicts. `null` for the guest store.
   final SyncStore? sync;
@@ -124,6 +131,7 @@ class SembastLocalStoreOpener implements LocalStoreOpener {
         database,
         subscriptions,
       ),
+      membership: await SembastMembershipCacheRepository.open(database),
       sync: sync,
     );
   }
