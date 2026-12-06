@@ -17,7 +17,7 @@ find subscriptions they no longer need, and save money.
 
 The home screen shows:
 
-- A greeting (the name is still a placeholder until the personal profile arrives in Phase 8) and a notifications button that opens the notification centre
+- A greeting with your optional display name and a notifications button that opens the notification centre
 - Monthly spending, the change versus last month, the number of active subscriptions
   and a projected yearly total
 - Upcoming renewals for the next 30 days
@@ -549,14 +549,18 @@ Billfern will offer **Billfern Free** and **Billfern Pro** (monthly or
 yearly, priced in the App Store and Google Play; no free trial). The plan
 is in `docs/specifications/phase-08-monetization.md`.
 
-- **Current state (milestones M1 and M2, `feat/monetization`):**
+- **Current state (milestones M1, M2 and the M3 development integration,
+  `feat/monetization`):**
   - **Profile:** Settings → Personal profile lets you set an optional
-    display name used in the dashboard greeting and avatar. It is saved
-    **on this device only**, separately for the guest and for each
-    account; it isn't synced to your account yet. Without a name the
-    greeting is neutral ("Good morning") and the avatar shows an icon.
-    Your email is never used as a name and can't be changed in the app
-    yet.
+    display name used in the dashboard greeting and avatar. Guests keep
+    it on this device. When you're signed in it is also saved to your
+    account (Supabase user metadata), works offline and is sent when
+    you're back online; the screen says whether it's saved on this device
+    only, waiting to sync, synced, or failed (retried automatically). Your
+    email is never used as a name.
+  - **Email change** (verified codes to both addresses) is built but
+    hidden until the hosted Supabase settings are approved
+    (`--dart-define=BILLFERN_EMAIL_CHANGE=true` turns it on).
   - **Settings** is grouped into Account (profile, My membership,
     account and sync), Preferences, Support (shown only when the build
     configures real destinations), About (version) and Data & security
@@ -565,12 +569,26 @@ is in `docs/specifications/phase-08-monetization.md`.
   - **My membership and the Billfern Pro plans screen** show your
     membership state, the planned Free allowance (five active
     subscriptions; paused and ended ones don't count) and what Pro adds.
-  - **No purchase is possible:** every build reports purchases as
-    unavailable, shows no price and never grants Pro. Development builds
-    can simulate purchase states with
+  - **Payments (RevenueCat, `purchases_flutter`)** are integrated for
+    development only. Builds without RevenueCat keys, including CI and
+    every build today, report purchases as unavailable, show no price and
+    never grant Pro. With a public SDK key
+    (`config/revenuecat.example.json` → `config/revenuecat.json`,
+    git-ignored, passed with `--dart-define-from-file`), the plans screen
+    shows the store's prices and can buy, restore and manage Pro.
+    RevenueCat's Test Store works in debug builds only. Test Store,
+    sandbox and development-preview purchases are labelled. No RevenueCat
+    project, store product or real purchase exists yet.
+  - **Pro needs an account:** guests keep every free feature and can see
+    the plans; buying or restoring asks you to sign in first, keeps the
+    plan you chose, offers the usual choice for your guest data, and
+    never starts a payment by itself.
+  - Development builds can also simulate purchase states with
     `--dart-define=BILLFERN_PURCHASE_PREVIEW=success|pending|cancel|error`
     or `BILLFERN_PRO_OVERRIDE`; both are labelled "Development preview"
     and ignored in release builds.
+  - **Deleting your account doesn't cancel a store subscription:** cancel
+    it in the App Store or Google Play first.
   - **Nothing is enforced:** no feature is restricted and adding
     subscriptions isn't limited.
   - **Support destinations** come from build defines
@@ -579,8 +597,10 @@ is in `docs/specifications/phase-08-monetization.md`.
     `BILLFERN_PLAY_STORE_LISTED=true`); none is configured yet, so those
     rows are hidden. Feedback opens your own mail app with only what you
     typed and, if you keep it, the app version.
-  - These screens pass automated tests and compile for iOS and Android,
-    but haven't been reviewed on a simulator or device yet.
+  - These screens pass automated (mocked) tests and compile for iOS and
+    Android, but haven't been reviewed on a simulator or device, and no
+    purchase has been made against the Test Store, Apple sandbox or
+    Google license testing yet (milestone M4).
 - **Your data is never held back:** when limits arrive, records above
   the free limit stay viewable, editable, pausable and deletable, records
   from other devices are never rejected, and nothing is deleted, hidden
@@ -589,8 +609,9 @@ is in `docs/specifications/phase-08-monetization.md`.
   paid period ends, plus seven days. This check runs on the device and
   isn't tamper-proof; purchases are always verified by the store's
   provider.
-- **Privacy:** purchases will be linked to the account's random user id,
-  never to an email address or a name.
+- **Privacy:** purchases are linked to the account's random user id,
+  never to an email address or a name. Your display name is never sent to
+  the payment provider.
 
 ## Tech stack
 
@@ -606,7 +627,8 @@ is in `docs/specifications/phase-08-monetization.md`.
 | Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
 | Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
 | Links and sharing | `url_launcher`, `share_plus` |
-| Planned | OpenAI (insights), RevenueCat (monetization) |
+| Payments | RevenueCat (`purchases_flutter` 12.1.0; development integration, not configured) |
+| Planned | OpenAI (insights) |
 
 ## Architecture
 

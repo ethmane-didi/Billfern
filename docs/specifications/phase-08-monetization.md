@@ -2,15 +2,16 @@
 
 ## 1. Status and Approval Gates
 
-**Status: revision 4 (2026-12-06). M0 approved; M1 (entitlement and
-membership foundation) and M2 (profile, Settings, membership and paywall
-UI) implemented on `feat/monetization`; M3 awaits approval.** M2 added
-the personal profile, the Settings redesign, My membership and the
-paywall (section 17, "M2 implementation"). There is still no payment SDK,
-store product, real purchase or feature restriction: without a purchase
-provider nothing is priced or purchasable, and every feature stays
-available. This document doesn't authorize implementation by itself:
-every milestone (section 17) needs the user's explicit approval.
+**Status: revision 5 (2026-12-06). M0 approved; M1 (entitlement and
+membership foundation), M2 (profile, Settings, membership and paywall
+UI) and the M3 development integration (RevenueCat provider, account-
+bound purchases, display-name sync, verified email change) implemented
+on `feat/monetization`; M4 awaits approval.** M3 is development-only
+(section 17, "M3 implementation"): no RevenueCat project, store product,
+hosted Supabase setting or backend change exists, builds without keys
+stay Free with purchases unavailable, and no feature is restricted. This
+document doesn't authorize implementation by itself: every milestone
+(section 17) needs the user's explicit approval.
 
 Rules for every milestone:
 
@@ -29,6 +30,7 @@ Rules for every milestone:
 
 | Rev | Date | Change |
 |---|---|---|
+| 5 | 2026-12-06 | M3 development integration (section 17, "M3 implementation"): `purchases_flutter` 12.1.0, `RevenueCatPurchaseProvider`, environments, account required before purchase (Apple 5.1.1(v) risk recorded), ownership cases mapped to 9.5, transfer configuration recommended (not applied), Test Store instructions, display-name sync, email change behind a flag with the two hosted settings, RevenueCat data on deletion (backend change proposed only), M4 acceptance criteria |
 | 4 | 2026-12-06 | M2 implemented (section 17, "M2 implementation"): profile stored on this device per identity (remote sync stays M3), placeholder profile removed, Settings in Account / Preferences / Support / About / Data & security, My membership, paywall, development purchase preview, feedback, rating link, version, export, deletion notice (12.2). Deviations from the plan recorded there |
 | 3 | 2026-12-05 | M0 approved with the decisions below; M1 implemented. Offline grace of 7 days approved with safeguards (9.4); purchase identity approved with safeguards and the restore/transfer cases to approve before M3 (9.5); profile storage in user metadata approved, Supabase dashboard changes need separate approval (6.3, 6.5); dependencies approved in principle, each added only with its milestone (10.2). Model names updated to the implementation (9.1, 9.6) |
 | 2 | 2026-12-05 | Approved decisions: pricing, five-active free limit, C2 (sync free), C3 (insights split), C6 (analytics split, from the implemented analytics). Added personal profile, guest profile, secure email change, complete Settings architecture, "My membership", membership lifecycle, offline entitlement policy, feedback and reviews, required dependencies, backend and external configuration, milestones M0–M5 with tests and boundaries, integration strategy. Corrected the analytics matrix (there is no all-time trend). Replaced the profiles-migration purchase id with the Supabase user id (no migration) |
@@ -899,6 +901,276 @@ decision for gates and the free limit.
   transitions, error kinds, email-change flow with a fake Auth
   repository, profile offline upload; CI builds without keys stay Free.
 
+### M3 implementation (2026-12-06)
+
+Development integration only. Nothing external was configured: no
+RevenueCat project, store product, hosted Supabase setting or backend
+change. Builds without RevenueCat keys behave exactly as before (Free,
+purchases unavailable). Nothing is enforced (section 15 of the brief):
+no screen reads `proFeatureAccessProvider`.
+
+**Dependency.** `purchases_flutter` 12.1.0 (pinned `^12.1.0`, resolved
+exactly 12.1.0; native iOS 5.106.0, Android 11.5.0, Play Billing 9.1.0).
+Requirements met: Flutter ≥ 3.41 (CI 3.47.2), Dart ≥ 3.11, iOS 13+ (we
+target 15.0, Swift Package Manager), Android minSdk 24 (Flutter default),
+compileSdk ≥ 35 (we use 37). No other dependency changed.
+
+**Provider** (`features/membership/data/revenuecat/`):
+
+- `RevenueCatPurchaseProvider` implements the M1 `PurchaseProvider`
+  interface; `MembershipController` stays the single membership state.
+  `RevenueCatSdk` wraps the static plugin API so tests use
+  `FakeRevenueCatSdk`.
+- **Identity.** App User ID = the Supabase user UUID
+  (`PurchaseIdentity.account`). Never an email, name, device id, token or
+  financial data. Guests are never identified (no call, no customer).
+  The SDK is configured lazily: with the account's id on first use, or
+  anonymously only when a guest opens the plans screen (prices only; the
+  anonymous id is aliased by RevenueCat on the later `logIn`). `logIn`
+  on account changes; `logOut` is never called (it would create a new
+  anonymous customer).
+- **Safety.** Before every purchase, restore and customer read the SDK's
+  current App User ID must equal the expected account, and an epoch
+  counter (incremented on every `identify`) drops answers and listener
+  updates that span an identity change. A mismatch fails as
+  `accountRequired`; nothing is bought or restored for the wrong account.
+- **Mapping.** Entitlement `pro` only. Active → `EntitlementSnapshot.active`
+  (period from the product or plan id, store, expiry, will-renew,
+  billing issue, sandbox). An entitlement reported active but already
+  past its expiry is treated as unverifiable (`storeUnavailable`), so the
+  offline policy decides. A failed signature check is
+  `verificationFailed`. Refunds cannot be told apart from expiry in the
+  SDK model; both map to `expired`. `requestDate` is not used as server
+  time (it may come from the SDK cache).
+- **Offerings.** The current offering's monthly and annual packages;
+  prices come only from the store (`StoreProduct.priceString` as label,
+  `price` → micros for the per-month equivalent and saving). Packages with
+  a non-positive price, an invalid currency, an empty label or a
+  non-subscription product are skipped.
+- **Errors.** Every `PlatformException` maps to a `PurchaseFailure`
+  (cancelled → `PurchaseActivity.cancelled`, payment pending →
+  `pending`, `receiptAlreadyInUse`/`purchaseBelongsToOtherUser` →
+  `ownedByAnotherAccount`, network → `network`, store problems →
+  `storeUnavailable`, ...). No platform message is shown or logged.
+- **Management.** RevenueCat's `managementURL` when https, else the
+  store's own subscription page.
+
+**Environments** (`RevenueCatConfig`, build defines; example
+`config/revenuecat.example.json`, real file git-ignored):
+
+| Environment | How | Labelled |
+|---|---|---|
+| Unconfigured (default, CI, production today) | no keys | — (purchases unavailable) |
+| Development preview | `BILLFERN_PURCHASE_PREVIEW` (debug/profile only, `null` in release) | "Development preview" |
+| RevenueCat Test Store | `BILLFERN_BILLING=testStore` + `REVENUECAT_TEST_STORE_API_KEY` (`test_…`), **debug builds only** | "RevenueCat Test Store" |
+| Platform sandbox | `BILLFERN_BILLING=store` + `appl_…`/`goog_…` key, sandbox / license-test account | "Sandbox purchase" (from `EntitlementInfo.isSandbox`) |
+| Production | same as sandbox with a production store account | none |
+
+Keys are checked: secret keys (`sk_…`) are refused, the prefix must match
+the store, placeholders are refused, and a Test Store key outside a debug
+build is refused (RevenueCat's SDK also crashes release builds that use
+one). Only public SDK keys may be used.
+
+**Account required before purchase.** Guests keep every free feature and
+see plans and prices. "Sign in to continue" explains why an account is
+needed (`MembershipCopy.accountReason`: Pro belongs to an account so it
+works on every device and can be restored), keeps the selected plan
+(`AppRoutes.upgradeFor(plan)`), runs the existing sign-in and the
+existing guest-data consent (`importGuestDataThen(returnTo)`), then
+returns to the plans screen with the plan selected. A payment never
+starts automatically. Restore also signs in first. Guest data is never
+lost or merged without consent.
+
+**Platform rules (conflict to accept).** Apple 5.1.1(v) says apps may not
+require registration unless the feature is account-based, and reviews
+have rejected apps that require registration before buying in-app
+purchases that are not account-based. Billfern's position: Pro is an
+account membership (it follows the account across devices, which 3.1.2(a)
+asks of subscriptions, and it is restored by signing in); registration
+is email-only with no personal data; every free feature works without an
+account; Restore is always visible. This is a review risk, not a
+violation; if App Review objects, the fallback is anonymous purchase
+with transfer on sign-in (RevenueCat aliasing), which needs a new
+decision. Google Play has no equivalent rule.
+
+**Ownership cases** (brief → section 9.5):
+
+| Brief case | Behaviour | Spec 9.5 |
+|---|---|---|
+| 1 Guest uses Free | Free (`accountRequired`), no RevenueCat call or customer | — (new) |
+| 2 Guest starts purchase | sign in first, plan kept, no automatic payment | replaces 9.5 case 1 (guest buys; now impossible) |
+| 3 Guest signs in to an existing account | account's own membership; guest cache never merged; guest data only through the consent screen | 9.5 case 2 |
+| 4 Existing Pro signs in | `logIn` → Pro from RevenueCat | 9.5 case 3 |
+| 5 Same account, another device | Pro after sign-in; Restore available | 9.5 case 4 |
+| 6 Several accounts on one device | each identity its own cache; previous Pro never shown; epoch and App User ID checks | 9.5 case 5 |
+| 7 Shared store account | with "Keep with original App User ID": `receipt_already_in_use` → "owned by another Billfern account"; never transferred silently; support can transfer in the RevenueCat dashboard | 9.5 case 6 |
+| 8 Reinstall | sign in → Pro; Restore available | 9.5 case 7 |
+| 9 Deletion and re-creation | deletion doesn't cancel the store subscription (notice + Manage); the purchase stays with the deleted user's id; a new account with the same email doesn't receive it; recovery through support (dashboard transfer) or the future backend change below; never by email | 9.5 case 9 |
+| (9.5 case 8 "restore for guest and account") | guests sign in first | changed |
+
+**Transfer configuration (recommendation; not applied).** RevenueCat
+Project settings → Restore behavior → **"Keep with original App User
+ID"**. Reasons: it is the option RevenueCat documents for apps that
+require an account before purchase; it never moves Pro between Billfern
+accounts silently (shared store accounts, case 7); the anonymous-to-
+account aliasing on `logIn` still works. Consequences: case 7 and
+case 9 need support (RevenueCat's customer transfer), and "Track new
+purchases from server-to-server notifications" must stay off (it is
+incompatible with this option). Re-test on Android: a community report
+describes inconsistent transfer behaviour between platforms. The other
+options were rejected: "Transfer to new App User ID" (default) moves Pro
+silently between accounts; "Transfer if there are no active
+subscriptions" still moves an expired or other-account history and is
+reported inconsistent; the legacy alias option merges customers.
+**The RevenueCat project setting must not be changed until the user
+approves this configuration.**
+
+**RevenueCat Test Store (instructions; nothing done).**
+
+1. In RevenueCat, create (or open) the Billfern project.
+2. Apps and providers → Test configuration → add the Test Store app.
+3. Product catalog → Products: create `com.billfern.app.pro.monthly`
+   (1 month) and `com.billfern.app.pro.yearly` (1 year) for the Test
+   Store, with test prices €2.99 and €19.99.
+4. Product catalog → Entitlements: create `pro` and attach both
+   products.
+5. Product catalog → Offerings: create the default offering with a
+   `$rc_monthly` package (monthly product) and a `$rc_annual` package
+   (yearly product); make it current.
+6. Project settings → API keys: copy the Test Store **public** key
+   (`test_…`). Never copy a secret key.
+7. Copy `config/revenuecat.example.json` to `config/revenuecat.json`
+   (git-ignored), set `BILLFERN_BILLING` to `testStore` and paste the key
+   into `REVENUECAT_TEST_STORE_API_KEY`.
+8. Run a **debug** build with both files:
+   `flutter run --dart-define-from-file=config/supabase.json --dart-define-from-file=config/revenuecat.json`.
+   (A release or profile build refuses the key.)
+9. Sign in with a test account, open Settings → My membership → See
+   Billfern Pro plans: the plans show the Test Store prices and the
+   "RevenueCat Test Store" label.
+10. Buy, then use the Test Store dialog to simulate success, failure and
+    cancellation; check Restore, sign-out, a second account, and the
+    customer in RevenueCat's dashboard (App User ID = the Supabase user
+    UUID, never an email).
+11. Record each result in the M4 checklist with evidence. Test Store
+    subscriptions renew on an accelerated schedule up to five times.
+
+**Store products (prepared, not created).** Apple:
+`com.billfern.app.pro.monthly`, `com.billfern.app.pro.yearly` in one
+subscription group. Google: subscription `billfern_pro` with base plans
+`monthly` and `yearly` (`RevenueCatProducts`). None is activated.
+
+**Offline entitlement.** The M1 policy (section 9.4) is unchanged and is
+the only offline rule. RevenueCat's SDK keeps its own customer-info cache
+and may answer from it offline; Billfern treats an SDK answer as a fresh
+verification only when the entitlement is active and its expiry is still
+in the future, so a stale cached "active" past expiry falls back to the
+7-day grace instead of extending Pro. `requestDate` is not used as a
+server clock.
+
+**Display-name sync** (section 6.3). Stored in Supabase Auth user
+metadata (`display_name`) through `SupabaseProfileRemote`
+(`updateUser(data:)`, `getUser`); never used for authorization, never
+sent to RevenueCat. Every edit is saved locally first and marked
+`pendingSync`; sync runs on activation, after saves, on resume and on
+reconnect, outside the save queue, and its result is applied only if
+the local record and the identity are unchanged. Conflict rule: a
+pending local edit wins; otherwise the account's value is adopted; a name
+saved before sync existed is uploaded when the account has none. States
+shown: saved on this device only (guest or local-only build), pending,
+syncing, synced, failed (retried). No migration. The spec 6.3 idea of
+offering the guest's name to a new account at import is deferred.
+
+**Email change** (section 6.5). `EmailChangeScreen`
+(`/settings/profile/email`) and `EmailChangeController` over
+`SupabaseEmailChangeGateway` (`updateUser(email:)`,
+`verifyOTP(type: emailChange)` for each address,
+`resend(type: emailChange)`). Handles invalid email, address in use,
+same address, wrong or expired codes, resend limits, cancel, one of two
+confirmations, account switch (dropped), network failure and session
+expiry. The account email in the app changes only when Supabase returns
+the user with the new email. **Hidden** until
+`--dart-define=BILLFERN_EMAIL_CHANGE=true`, which must wait for the two
+hosted settings:
+
+1. **Authentication → Providers → Email → "Secure email change"**:
+   current hosted value not checked (Supabase's default is on);
+   proposed **on**. Both the current and the new address must confirm,
+   so a stolen session can't move the account to an attacker's address.
+   With it on, the app needs both codes (implemented).
+2. **Authentication → Email templates → "Change email address"**:
+   current hosted template not checked (Supabase's default sends a
+   confirmation link); proposed: include `{{ .Token }}` (the one-time
+   code) instead of `{{ .ConfirmationURL }}`, matching the app's
+   passwordless code flow (no deep links, `detectSessionInUri: false`).
+
+Effect on OTP sign-in: none (the "Magic link" / sign-in template is
+unchanged; the new address becomes the sign-in address only after
+confirmation). Only the "Change email address" template changes. SMTP:
+Supabase's built-in mailer is rate limited (a few emails an hour) and
+meant for testing; each change sends two emails and each resend two
+more, so a custom SMTP provider is needed before release. Rollback:
+restore the previous template text and setting; pending changes simply
+expire. Security: codes are short-lived and single-use; with secure
+change on, a session alone cannot change the email.
+
+**Account deletion and memberships.** Deletion stays available with an
+active membership and never claims to cancel the store subscription
+(`MembershipCopy.deletionNotice`: cancel in the store; a new account with
+the same email does not receive the purchase; contact support).
+RevenueCat customer data: today it stays in RevenueCat under the deleted
+user's UUID (no personal data besides purchase records). **Proposed
+backend change (not made):** the `delete-account` Edge Function deletes
+the RevenueCat customer with a server-side secret key
+(`DELETE /v1/subscribers/{app_user_id}`), stored as a Supabase function
+secret. Needs approval, a secret, and a decision on whether support
+transfers should remain possible (deleting the customer makes recovery
+impossible).
+
+**Tests (mocked unless stated).** `revenuecat_provider_test.dart`
+(configuration, mapping, identity, stale answers, offers for guests,
+initialization retry, purchase, restore, updates, management),
+`membership_account_test.dart` (ownership cases and environments),
+`purchase_account_flow_test.dart` (guest sign-in flow, plan kept, no
+automatic purchase, guest-data consent), `profile_sync_test.dart`
+(remote load, offline edit, pending, retry, failure, removal, conflict
+rule, account switch, sign-out, deletion, stale answers, codec),
+`email_change_test.dart` (every 6.5 case, the screen). Nothing here was
+run against RevenueCat, the Test Store, Apple sandbox, Google license
+testing, production stores or hosted Supabase.
+
+CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the first M3 run, 47681704648 on `8117522`, had 3 failing new tests, fixed in `30f657c`); Android APK 47681704637 and iOS Simulator 47681704694 green on `8117522`. All purchase, profile-sync and email-change results are mocked: nothing ran against RevenueCat, the Test Store, Apple sandbox, Google license testing or hosted Supabase.
+
+### M4 acceptance criteria (proposed; needs approval)
+
+Each case reported as passed, failed or not performed, with evidence
+(screenshots, RevenueCat customer page, store receipts), on a real
+device for each platform:
+
+1. External setup done with approval: RevenueCat project, Test Store,
+   entitlement `pro`, offering, restore behaviour per this section; the
+   two Supabase settings; custom SMTP for email change.
+2. Test Store (debug): monthly and yearly purchase, simulated failure,
+   cancellation, Restore, renewal and expiry, labels.
+3. Apple sandbox and Google license testing: purchase both plans,
+   cancelled sheet, pending (Ask to Buy / slow card), failure, cancel in
+   the store (stays Pro until the end), expiry, refund, billing retry and
+   grace, plan change, restore on a second device, reinstall.
+4. Identity: guest flow (plan kept, no automatic payment), sign-in to an
+   account with and without Pro, sign-out, switching accounts, shared
+   store account (owned by another account message), account deletion
+   with an active membership and re-creation; App User ID in RevenueCat
+   is the user UUID for every case.
+5. Offline: Pro before expiry offline, after expiry within and beyond 7
+   days, clock moved back.
+6. Profile: edit offline, reconnect, edit on two devices, removal,
+   sign-out and switch.
+7. Email change: both codes, wrong and expired codes, resend limit,
+   cancel, address in use, sign-in with the new address afterwards.
+8. VoiceOver and TalkBack on the paywall, My membership, profile and
+   email change; no layout overflow at large text.
+9. No premium restriction is active (still M5 / separate approval).
+
 ### M4 — Purchase and profile lifecycle validation (runtime)
 
 - Sandbox and license-test cases: purchase monthly and yearly, pending,
@@ -949,12 +1221,26 @@ Billfern isn't production-ready while any remains:
 - Apple and Google developer accounts, agreements, tax and banking.
 - RevenueCat production configuration and purchase lifecycle validation
   (M4).
+- RevenueCat project, Test Store, entitlement, offering and the approved
+  restore behaviour ("Keep with original App User ID" recommended, M3);
+  App Store Connect and Play Console products; public SDK keys.
+- The two hosted Supabase settings for email change (secure email
+  change on, code template) and a custom SMTP provider; email change
+  stays hidden until then.
+- Apple review risk of requiring an account before purchase (5.1.1(v));
+  fallback decision if App Review objects.
+- RevenueCat customer data on account deletion (backend change proposed,
+  not approved).
+- M3 screens (paywall sign-in flow, profile sync states, email change)
+  reviewed on a simulator and devices.
+- Enforcement of gates and the free limit (not implemented; separate
+  approval).
 - ~~The mock dashboard profile (6.1) replaced by real data (M2).~~
   Done in M2 (the greeting and avatar use the identity's own profile).
 - M2 screens reviewed on a simulator and devices (layout, VoiceOver,
   TalkBack, share sheet, mail hand-off, external links).
 
-## 20. Sources (checked 2026-12-04; re-verify at M3)
+## 20. Sources (checked 2026-12-04; re-verified 2026-12-06 for M3)
 
 - purchases_flutter: <https://pub.dev/packages/purchases_flutter>
 - RevenueCat Flutter installation:
@@ -969,3 +1255,7 @@ Billfern isn't production-ready while any remains:
   <https://revenuecat.com/blog/engineering/play-billing-8-migration/>
 - Supabase Auth `updateUser` and email change (to re-verify at M3):
   <https://supabase.com/docs/reference/dart/auth-updateuser>
+- RevenueCat documentation, "Test Store" and "Restoring Purchases"
+  pages: <https://www.revenuecat.com/docs>
+- App Review Guidelines 3.1 and 5.1.1:
+  <https://developer.apple.com/app-store/review/guidelines/>

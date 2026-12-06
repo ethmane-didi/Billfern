@@ -61,16 +61,20 @@ tagged `phase-7-baseline` (a development baseline, not a release).
 
 **Phase 8** (monetization, membership, profile and Settings) is on
 `feat/monetization` (from `main` at `d12a0a4`), following
-`docs/specifications/phase-08-monetization.md` (revision 4). M0 is
-approved. M1 (entitlement and membership foundation) and M2 (personal
-profile, Settings redesign, My membership, paywall UI) are implemented;
-see Membership and Profile, Settings and support below. M3 needs its own
-approval. Still not in the app: RevenueCat or any payment SDK, real
-purchases, remote profile sync, email change, and any premium
-restriction or enforcement. M2 added `url_launcher` (direct) and
-`share_plus`; no migration or Supabase dashboard change has been made.
-CI on `3320f62`: Flutter CI 47634223035, 1,149 passed, 0 failed, 0
-skipped. The M2 screens have not been reviewed on a simulator or device.
+`docs/specifications/phase-08-monetization.md` (revision 5). M0 is
+approved. M1 (entitlement and membership foundation), M2 (personal
+profile, Settings redesign, My membership, paywall UI) and the M3
+development integration (RevenueCat provider, account-bound purchases,
+display-name sync, verified email change) are implemented; see
+Membership and Profile, Settings and support below. M4 (runtime
+validation) needs its own approval. Not done and not allowed without
+approval: any RevenueCat project, store product or transfer setting,
+real purchases, hosted Supabase settings (secure email change, the
+email-change template), backend changes (RevenueCat customer deletion),
+and any premium restriction or enforcement. M3 added `purchases_flutter`
+12.1.0; no migration or Supabase dashboard change has been made. The M2
+and M3 screens have not been reviewed on a simulator or device.
+CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the first M3 run, 47681704648 on `8117522`, had 3 failing new tests, fixed in `30f657c`); Android APK 47681704637 and iOS Simulator 47681704694 green on `8117522`. All purchase, profile-sync and email-change results are mocked: nothing ran against RevenueCat, the Test Store, Apple sandbox, Google license testing or hosted Supabase.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
@@ -94,8 +98,10 @@ skipped. The M2 screens have not been reviewed on a simulator or device.
   debounced). Never switch or destroy a local store around it.
 - Renewal dates come only from `Subscription.billingDatesBetween`. Never add a
   second renewal engine.
-- **Do not integrate** OpenAI or any AI service (Phase 6B), RevenueCat,
-  payments, banking or exchange-rate APIs until asked.
+- **Do not integrate** OpenAI or any AI service (Phase 6B), banking or
+  exchange-rate APIs until asked. RevenueCat is integrated only through
+  `RevenueCatPurchaseProvider` (Phase 8 M3); never add another payment
+  path.
 - No Supabase changes or migrations; never change `Subscription`,
   `SubscriptionCodec` or the synced `reminder` field.
 - Preserve every Phase 5 and 6A rule (offline-first, identity isolation, sync,
@@ -113,7 +119,7 @@ skipped. The M2 screens have not been reviewed on a simulator or device.
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 4); M1 (membership foundation, not enforced) and M2 (profile, Settings, membership and paywall UI; no real purchases) implemented on `feat/monetization`; M3–M5 need approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 5); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag; nothing configured externally) implemented on `feat/monetization`; M4–M5 need approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -139,6 +145,7 @@ weights and chart styling, using Billfern's tokens and brand.
 | Local storage | `sembast` (pure-Dart document DB: subscriptions) and `shared_preferences` (small settings), plus `path_provider` |
 | Backend | `supabase_flutter` (auth, RPC, Edge Functions), `flutter_secure_storage` (session in Keychain / Keystore), `http` (request-timeout client), `connectivity_plus` (reconnect signal) |
 | Links and sharing | `url_launcher` (configured help, legal, review, `mailto:` feedback and store-management links) and `share_plus` (data export share sheet), Phase 8 M2 |
+| Payments | `purchases_flutter` 12.1.0 (RevenueCat; Phase 8 M3, behind `RevenueCatPurchaseProvider`; public SDK keys only, from `config/revenuecat.json`) |
 | Notifications | `flutter_local_notifications` 23.0.4 (scheduled by the N3 reconciler) and `timezone` 0.11.2 (direct; bundled `latest_all` IANA database) |
 
 Identifiers: Dart package `billfern` (`package:billfern/…` imports), bundle ID / application ID
@@ -1079,6 +1086,40 @@ membership screens only display state. Spec sections 9, 9.6, 14 and 17
     `linkOpenerProvider`, else store guidance).
   - The account deletion sheet adds `MembershipCopy.deletionNotice`
     while Pro is active (spec 12.2).
+- **M3 RevenueCat** (`data/revenuecat/`, spec 17 "M3 implementation"):
+  - `RevenueCatPurchaseProvider` over the `RevenueCatSdk` wrapper
+    (`PluginRevenueCatSdk`; tests use `FakeRevenueCatSdk`). App User ID =
+    Supabase user UUID; guests are never identified; configured lazily
+    (account id, or anonymous only for a guest's plans screen); `logIn`
+    on account changes, **never `logOut`**. Every purchase, restore,
+    read and listener update checks the SDK's App User ID and an epoch;
+    a mismatch is `accountRequired`.
+  - `RevenueCatMapping`: entitlement `pro`; active past expiry →
+    `storeUnavailable` (offline policy decides); failed signature →
+    `verificationFailed`; refunds look like expiry; `requestDate` is
+    never a server clock. Offers: current offering's monthly and annual
+    packages, store prices only.
+  - `RevenueCatConfig` (`BILLFERN_BILLING` = `store` | `testStore`,
+    `REVENUECAT_APPLE_API_KEY`, `REVENUECAT_GOOGLE_API_KEY`,
+    `REVENUECAT_TEST_STORE_API_KEY`): refuses `sk_` keys, wrong
+    prefixes, placeholders and Test Store outside debug builds. No key
+    → `null` → `UnavailablePurchaseProvider`.
+    `purchaseProviderProvider` = preview ?? `storePurchaseProviderProvider`
+    (set in `main`) ?? unavailable.
+  - `BillingEnvironment` (`unavailable`, `developmentPreview`,
+    `testStore`, `store`) and `EntitlementSnapshot.isSandbox` drive the
+    labels (`MembershipCopy.environmentLabel`).
+  - **Account required** (`PurchaseProvider.requiresAccount`): a guest is
+    `FreeMembership(accountRequired)` with `MembershipView.requiresSignIn`
+    and no provider call; purchase and restore return
+    `failed(accountRequired)`. The UI calls `startPurchaseSignIn`
+    (explanation sheet → `AppRoutes.signIn(returnTo:
+    AppRoutes.upgradeFor(plan))` → guest-data consent via
+    `importGuestDataThen` → plans with the plan kept). Never start a
+    payment automatically.
+  - Recommended RevenueCat restore behaviour: "Keep with original App
+    User ID" (not applied; needs approval). Never change external
+    RevenueCat or store settings without approval.
 - **Development preview:** `PreviewPurchaseProvider`
   (`--dart-define=BILLFERN_PURCHASE_PREVIEW=success|pending|cancel|error`,
   `null` in release builds) with fixture offers €2.99 / €19.99; every
@@ -1134,9 +1175,18 @@ Spec section 17 ("M2 implementation"). Not reviewed on a simulator or
 device.
 
 - **Profile** (`features/profile/`): an optional display name per
-  identity, **saved on this device only** (`LocalStore.profile`, store
-  `profile` in the identity's own file; remote sync is M3, and the screen
-  says so for accounts). `DisplayName.check` trims, collapses whitespace,
+  identity in `LocalStore.profile` (store `profile` in the identity's own
+  file), synced for accounts (M3) to Supabase user metadata
+  `display_name` through `ProfileRemote` (`SupabaseProfileRemote`;
+  `profileRemoteProvider`, `null` in tests and local-only builds).
+  Saves are local first and marked `pendingSync`; `ProfileController.sync`
+  runs on activation, after saves, on resume and on reconnect, outside
+  the save queue, applying a result only if the record and identity are
+  unchanged. Conflict rule: pending local edit wins, else the account's
+  value; an unsynced M2 name is uploaded when the account has none.
+  `profileSyncStatusProvider` (`localOnly`, `pending`, `syncing`,
+  `synced`, `failed`) drives `ProfileCopy.storageNote`. Metadata is never
+  used for authorization or sent to RevenueCat. `DisplayName.check` trims, collapses whitespace,
   allows any script and emoji, at most 50 grapheme clusters, refuses
   control and bidirectional-override characters; empty removes the name.
   `ProfileController` (`profileProvider`) serializes saves and returns
@@ -1151,7 +1201,17 @@ device.
   Cancel, Remove name (confirmed), unsaved-change guard (`PopScope` and
   the back button), read-only sign-in email, guest sign-in link; an
   identity change while open replaces the field and shows a notice. No
-  email change, password or photo upload. Wording in `ProfileCopy`.
+  password or photo upload. Wording in `ProfileCopy`.
+- **Email change** (M3, `features/account/`): `EmailChangeScreen`
+  (`/settings/profile/email`, `AppRoutes.emailChange`),
+  `EmailChangeController` (`emailChangeProvider`) over
+  `EmailChangeGateway` (`SupabaseEmailChangeGateway`: `updateUser`,
+  `verifyOTP(type: emailChange)` per address, `resend`). Both addresses
+  confirm; the email in the app changes only through
+  `AuthController.accountUpdated` after Supabase returns the new user.
+  Hidden unless `BILLFERN_EMAIL_CHANGE=true` and a gateway exists
+  (`emailChangeEnabledProvider`); keep it off until the two hosted
+  settings (spec 17, M3) are approved.
 - **Settings** (`SettingsScreen`, non-lazy `SingleChildScrollView` so
   every row exists for tests and screen readers): ACCOUNT (profile card,
   My membership row, `AccountSyncSection`), PREFERENCES, SUPPORT (only
