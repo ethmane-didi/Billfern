@@ -869,6 +869,11 @@ billing problem, manage, restore, unverified, development preview,
 layout and accessibility), `test/features/support/support_domain_test.dart`
 and `test/shared/widgets/profile_widgets_test.dart`.
 
+**CI on `3320f62`:** Flutter CI 47634223035, 1,149 passed, 0 failed,
+0 skipped (1,056 before M2; `MIN_TESTS` raised to 1149). A save that
+outlives its identity reports `stale` even when the old file is already
+closed (found in CI and fixed).
+
 **Outstanding manual validation (not performed):** the screens on the
 Billfern Simulator and a device (layout, VoiceOver and TalkBack, Dynamic
 Type), keyboard behaviour while editing the name, the iOS and Android

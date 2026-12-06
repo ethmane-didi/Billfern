@@ -69,7 +69,8 @@ approval. Still not in the app: RevenueCat or any payment SDK, real
 purchases, remote profile sync, email change, and any premium
 restriction or enforcement. M2 added `url_launcher` (direct) and
 `share_plus`; no migration or Supabase dashboard change has been made.
-The M2 screens have not been reviewed on a simulator or device.
+CI on `3320f62`: Flutter CI 47634223035, 1,149 passed, 0 failed, 0
+skipped. The M2 screens have not been reviewed on a simulator or device.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
