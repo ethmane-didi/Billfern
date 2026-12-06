@@ -59,6 +59,21 @@ Future<void> _openMembership(WidgetTester tester) async {
   expect(find.byType(MembershipScreen), findsOneWidget);
 }
 
+/// Scrolls the membership screen's lazy list until [finder] is built.
+Future<void> _scrollMembershipTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    300,
+    scrollable: find
+        .descendant(
+          of: find.byType(MembershipScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openPaywall(WidgetTester tester) async {
   final router = GoRouter.of(tester.element(find.byType(Navigator).first));
   unawaited(router.push(AppRoutes.upgrade));
@@ -115,8 +130,10 @@ void main() {
       expect(find.text(MembershipCopy.developmentPreview), findsNothing);
       // Paused subscriptions don't count.
       expect(find.text('3 of 5 active subscriptions'), findsOneWidget);
-      expect(find.text(MembershipCopy.ownership), findsOneWidget);
+      await _scrollMembershipTo(tester, find.text('Billfern Pro adds'));
       expect(find.text('Billfern Pro adds'), findsOneWidget);
+      await _scrollMembershipTo(tester, find.text(MembershipCopy.ownership));
+      expect(find.text(MembershipCopy.ownership), findsOneWidget);
     });
 
     testWidgets('the paywall shows no price and nothing can be bought', (

@@ -2,14 +2,15 @@
 
 ## 1. Status and Approval Gates
 
-**Status: M0 revision 3 (2026-12-05). M0 approved; M1 (entitlement and
-membership foundation) implemented on `feat/monetization`; M2 awaits
-approval.** M1 is pure domain logic, a purchase-provider interface and
-an identity-scoped controller (section 9.6). There is still no payment
-SDK, store product, paywall, membership screen, profile screen or feature
-restriction in the app: nothing a user sees has changed. This document
-doesn't authorize implementation by itself: every milestone (section 17)
-needs the user's explicit approval.
+**Status: revision 4 (2026-12-06). M0 approved; M1 (entitlement and
+membership foundation) and M2 (profile, Settings, membership and paywall
+UI) implemented on `feat/monetization`; M3 awaits approval.** M2 added
+the personal profile, the Settings redesign, My membership and the
+paywall (section 17, "M2 implementation"). There is still no payment SDK,
+store product, real purchase or feature restriction: without a purchase
+provider nothing is priced or purchasable, and every feature stays
+available. This document doesn't authorize implementation by itself:
+every milestone (section 17) needs the user's explicit approval.
 
 Rules for every milestone:
 
@@ -28,6 +29,7 @@ Rules for every milestone:
 
 | Rev | Date | Change |
 |---|---|---|
+| 4 | 2026-12-06 | M2 implemented (section 17, "M2 implementation"): profile stored on this device per identity (remote sync stays M3), placeholder profile removed, Settings in Account / Preferences / Support / About / Data & security, My membership, paywall, development purchase preview, feedback, rating link, version, export, deletion notice (12.2). Deviations from the plan recorded there |
 | 3 | 2026-12-05 | M0 approved with the decisions below; M1 implemented. Offline grace of 7 days approved with safeguards (9.4); purchase identity approved with safeguards and the restore/transfer cases to approve before M3 (9.5); profile storage in user metadata approved, Supabase dashboard changes need separate approval (6.3, 6.5); dependencies approved in principle, each added only with its milestone (10.2). Model names updated to the implementation (9.1, 9.6) |
 | 2 | 2026-12-05 | Approved decisions: pricing, five-active free limit, C2 (sync free), C3 (insights split), C6 (analytics split, from the implemented analytics). Added personal profile, guest profile, secure email change, complete Settings architecture, "My membership", membership lifecycle, offline entitlement policy, feedback and reviews, required dependencies, backend and external configuration, milestones M0–M5 with tests and boundaries, integration strategy. Corrected the analytics matrix (there is no all-time trend). Replaced the profiles-migration purchase id with the Supabase user id (no migration) |
 | 1 | 2026-12-04 | First M0 draft |
@@ -784,6 +786,9 @@ membership.
 
 ### M2 — Settings and customer-facing UI
 
+**Status: implemented (2026-12-06) on `feat/monetization`; see "M2
+implementation" below.**
+
 - **Scope:** Settings restructure (section 7), `ProfileScreen` (guest and
   account, local name storage), real greeting and initials (6.4),
   `/settings/account`, `MembershipScreen` and paywall with a **fake
@@ -798,6 +803,84 @@ membership.
   overflow sweep (iPhone SE to 16 Pro Max at 1.0× and 1.35×).
 - **Boundary:** no purchase can succeed; release builds don't enforce
   gates.
+
+### M2 implementation (2026-12-06)
+
+**Status: implemented on `feat/monetization`; automated tests and
+compiled builds only. Not reviewed on a simulator or device.**
+
+| Area | Where | Notes |
+|---|---|---|
+| Profile domain | `features/profile/domain/` | `DisplayName` (trimmed, inner whitespace collapsed, at most 50 user-perceived characters, any script and emoji, no control or bidirectional-override characters, empty = no name; initials from the first and last words; greeting from the first word), `LocalProfile` (`ProfileOrigin.thisDevice`), `UserProfile` (guest, local-only, account; email only for accounts, never used as a name) |
+| Profile storage | `features/profile/data/profile_repository.dart` | `profile` store, key `local`, in the identity's own file (`LocalStore.profile`); strict `LocalProfileCodec` (schema 1); unreadable records load empty and are left in place; in-memory repository without a store |
+| Profile state | `profile_providers.dart` | `ProfileController` (`profileProvider`): serialized saves returning `saved`, `unchanged`, `invalid`, `stale` or `failed`, identity-checked by generation **and** active store (the M1 timing window); `currentProfileProvider` hides the name while the account state and active store disagree, so sign-in and sign-out never pair one identity's name with the other |
+| Profile screen | `/settings/profile`, `ProfileScreen`, `ProfileCopy` | Avatar preview, name field with counter and accessible errors, Save / Cancel / Remove name (confirmed), unsaved-change guard (back button and system back), snackbar results, failure keeps the input, an identity change with the screen open replaces the field and says so, read-only sign-in email for accounts, sign-in link for guests, "Saved on this device only" note. No email change, password or photo |
+| Dashboard | `DashboardHeader`, `SpendingOverview`, `ProfileAvatar` | `currentUserProvider` and the "Alex Morgan" mock are deleted. Greeting "Good morning" or "Good morning, Ana"; initials or a neutral person icon |
+| Settings | `SettingsScreen`, `settings_row.dart` | ACCOUNT (profile card, My membership, the existing account and sync card), PREFERENCES, SUPPORT (configured rows only), ABOUT (version when the platform reports it, About card), DATA & SECURITY (Export my data, Erase, Sign out and Delete account, moved from the account card with their confirmations). Non-lazy scroll view. "Premium plans are coming soon." removed |
+| Membership | `/settings/membership`, `MembershipScreen`, `MembershipCopy`, `membership_widgets.dart` | Every `MembershipState` and `PurchaseActivity` from `membershipProvider`: plan, status, source (confirmed, cached, offline grace), billing problem, known Pro facts only (plan, renewal or end date, automatic renewal, store), usage against the proposed five-active allowance (paused, ended and sample excluded; above it "nothing is removed"), Free features, Pro additions, ownership note, Compare plans / See plans, Manage (provider link, else store guidance), Restore and Check again only when purchases are available |
+| Paywall | `/membership/upgrade` (root navigator), `PaywallScreen` | Value line, plans from `MembershipController.loadOffers` (yearly selected by default, store price labels, per-month equivalent and saving from micros via `MembershipPricing` and `MembershipSavings`, same currency only), Continue for the selected plan, renewal disclosure, Continue with Free, Restore, Free/Pro comparison, ownership note, legal links when configured; loading, unavailable, empty and failed (retry) states; pending, failed and cancelled purchases. Without a provider: no price and the purchase action disabled with an explanation |
+| Development preview | `data/purchase_preview.dart` | `PreviewPurchaseProvider` (`--dart-define=BILLFERN_PURCHASE_PREVIEW=success\|pending\|cancel\|error`), `null` in release builds; fixture offers €2.99 / €19.99 (EUR), in-memory entitlement per identity, labelled "Development preview" everywhere (`PurchaseProvider.isDevelopmentPreview`, `MembershipView.isDevelopmentPreview`, also for `BILLFERN_PRO_OVERRIDE`) |
+| Support | `features/support/` | `SupportLinks` from defines (`BILLFERN_SUPPORT_EMAIL`, `BILLFERN_HELP_URL`, `BILLFERN_PRIVACY_URL`, `BILLFERN_TERMS_URL`, `BILLFERN_APP_STORE_ID`, `BILLFERN_PLAY_STORE_LISTED`; https only, no credentials); feedback sheet (three kinds, typed message, removable app-version line, opens the user's mail app; nothing attached automatically); Rate Billfern opens the store's review page; `DataExportAction` shares the personal export JSON |
+| App version | `core/platform/app_info.dart`, native `appVersion` on `com.billfern.app/device` | `AppVersion` validated; `null` (row hidden) on any failure |
+| Deletion notice | `_DeleteAccountSheet` | While Pro is active: "Deleting your account doesn't cancel Billfern Pro…" with Manage membership when purchases are available (12.2) |
+
+**Dependencies:** `url_launcher` ^6.3.3 (already resolved through
+`supabase_flutter`; no new native code; https, `mailto:` and store
+links) and `share_plus` ^13.3.1 (export share sheet; adds a FileProvider
+on Android, minimum SDK 21 and iOS 12, both below Billfern's). Not
+added: `in_app_review` (rating opens the store's write-review page;
+there is no automatic prompt) and `package_info_plus` (the existing
+device channel reports the version). No `purchases_flutter`.
+
+**Deviations from the plan (approved brief takes precedence):**
+
+- Display names allow up to 50 characters and may be empty (removing the
+  name) instead of "1–40 characters" (6.2).
+- The account and sync card stays inline in Settings → ACCOUNT instead of
+  a separate `/settings/account` screen (no behaviour change; fewer
+  moving parts).
+- Support configuration uses `--dart-define` values (they can come from a
+  `--dart-define-from-file` JSON) instead of a new `config/app_links.json`
+  reader.
+- Rate Billfern is a store link only (15.1's optional system prompt is
+  not implemented).
+- The remote profile (Auth user metadata) is M3: account names are saved
+  on this device only and the screen says so.
+- "Session expired" is shown by the account card (existing), not the
+  profile screen.
+
+**Nothing is enforced:** no screen reads `proFeatureAccessProvider`, and
+adding, resuming, analytics, insights, budgets and scenarios behave as
+before. No Supabase change, migration or auth setting.
+
+**Tests:** `test/features/profile/` (domain, codec, repository,
+controller with identity isolation, stale saves across sign-in, failure,
+rapid saves, deletion, erase; profile and Settings screens with
+navigation, validation, cancel, discard guard, removal, guest and account
+flows, identity change with the screen open, failed save, configured
+links, feedback composition, export, deletion notice, overflow sweep and
+tap-target guidelines), `test/features/membership/membership_presentation_test.dart`
+(pricing, savings, wording bans, pending never Pro, unknown facts
+omitted, preview provider, offers, management, acknowledgement),
+`membership_screens_test.dart` (production default, paywall with offers,
+default plan, savings across currencies, empty and failed plans,
+pending / cancelled / failed / verified purchases, Pro, cancelled Pro,
+billing problem, manage, restore, unverified, development preview,
+layout and accessibility), `test/features/support/support_domain_test.dart`
+and `test/shared/widgets/profile_widgets_test.dart`.
+
+**Outstanding manual validation (not performed):** the screens on the
+Billfern Simulator and a device (layout, VoiceOver and TalkBack, Dynamic
+Type), keyboard behaviour while editing the name, the iOS and Android
+share sheets with a real export, the mail app hand-off, external links,
+the native `appVersion` reply, and the development preview flows.
+
+**Required before or in M3:** approval of the nine restore and transfer
+cases (9.5) and the two Supabase email settings (6.5); RevenueCat and
+store products; `purchases_flutter`; the remote display name (Auth user
+metadata, 6.3) with a visible synced state; secure email change;
+published privacy, terms and support destinations; the enforcement
+decision for gates and the free limit.
 
 ### M3 — Native payment and account integration
 
@@ -861,7 +944,10 @@ Billfern isn't production-ready while any remains:
 - Apple and Google developer accounts, agreements, tax and banking.
 - RevenueCat production configuration and purchase lifecycle validation
   (M4).
-- The mock dashboard profile (6.1) replaced by real data (M2).
+- ~~The mock dashboard profile (6.1) replaced by real data (M2).~~
+  Done in M2 (the greeting and avatar use the identity's own profile).
+- M2 screens reviewed on a simulator and devices (layout, VoiceOver,
+  TalkBack, share sheet, mail hand-off, external links).
 
 ## 20. Sources (checked 2026-12-04; re-verify at M3)
 

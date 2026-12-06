@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:billfern/app.dart';
 import 'package:billfern/core/router/app_destination.dart';
 import 'package:billfern/features/account/presentation/providers/account_providers.dart';
 import 'package:billfern/features/account/presentation/screens/sign_in_screen.dart';
 import 'package:billfern/features/dashboard/presentation/widgets/dashboard_header.dart';
+import 'package:billfern/features/membership/data/purchase_provider.dart';
+import 'package:billfern/features/membership/presentation/membership_copy.dart';
+import 'package:billfern/features/membership/presentation/providers/membership_providers.dart';
 import 'package:billfern/features/profile/data/profile_repository.dart';
 import 'package:billfern/features/profile/domain/local_profile.dart';
 import 'package:billfern/features/profile/domain/user_profile.dart';
@@ -15,15 +20,18 @@ import 'package:billfern/features/support/domain/support_links.dart';
 import 'package:billfern/features/support/presentation/providers/support_providers.dart';
 import 'package:billfern/features/sync/presentation/providers/sync_providers.dart';
 import 'package:billfern/shared/data/local_store.dart';
+import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/providers/catalog_providers.dart';
 import 'package:billfern/shared/providers/local_store_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/fake_cloud.dart';
 import '../../helpers/fixed_clock.dart';
+import '../membership/fake_purchase_provider.dart';
 import '../notifications/notification_fixtures.dart' show rsub;
 
 const double _dpr = 3;
@@ -69,6 +77,8 @@ class _FailingProfile implements ProfileRepository {
   }
 }
 
+Subscription _seed() => rsub(1, name: 'Netflix', anchor: DateTime(2026, 12, 1));
+
 Finder get _profileCard =>
     find.bySemanticsLabel(RegExp('^${ProfileCopy.settingsTitle}, '));
 
@@ -95,6 +105,7 @@ Future<({ProviderContainer container, _FailingProfile? profile})> _pumpStore(
   WidgetTester tester, {
   bool failSaves = false,
   Size size = const Size(393, 1400),
+  List<Override> overrides = const [],
 }) async {
   tester.view
     ..physicalSize = size * _dpr
@@ -129,6 +140,7 @@ Future<({ProviderContainer container, _FailingProfile? profile})> _pumpStore(
         localStoreOpenerProvider.overrideWithValue(opener),
         initialLocalStoreProvider.overrideWithValue(guest),
         syncDebounceProvider.overrideWithValue(Duration.zero),
+        ...overrides,
       ],
       child: const BillfernApp(),
     ),
@@ -300,11 +312,41 @@ void main() {
     });
   });
 
+  group('account deletion and membership', () {
+    testWidgets("the deletion sheet says it doesn't cancel an active Pro", (
+      tester,
+    ) async {
+      final purchases = FakePurchaseProvider()
+        ..customers[PurchaseIdentity.account(
+          '0a000000-0000-4000-8000-00000000000a',
+        )] = activePro(
+          expiresAt: DateTime.utc(2026, 12, 24),
+        );
+      await _pumpStore(
+        tester,
+        overrides: [purchaseProviderProvider.overrideWithValue(purchases)],
+      );
+      await _signIn(tester, 'alex@example.test');
+      await tapVisible(tester, find.text('Delete account'));
+      expect(find.text('Delete your account?'), findsOneWidget);
+      expect(find.text(MembershipCopy.deletionNotice), findsOneWidget);
+      expect(find.text(MembershipCopy.manage), findsOneWidget);
+    });
+
+    testWidgets('without Pro the deletion sheet is unchanged', (tester) async {
+      await _pumpStore(tester);
+      await _signIn(tester, 'alex@example.test');
+      await tapVisible(tester, find.text('Delete account'));
+      expect(find.text('Delete your account?'), findsOneWidget);
+      expect(find.text(MembershipCopy.deletionNotice), findsNothing);
+    });
+  });
+
   group('profile screen', () {
     testWidgets('a name personalises the dashboard and Settings', (
       tester,
     ) async {
-      await pumpBillfern(tester);
+      await pumpBillfern(tester, seed: [_seed()]);
       expect(find.text('Good morning'), findsOneWidget);
       expect(find.byKey(const ValueKey('neutral-avatar')), findsOneWidget);
 
@@ -388,7 +430,7 @@ void main() {
 
     testWidgets('removing the name asks first and restores the neutral '
         'greeting', (tester) async {
-      await pumpBillfern(tester);
+      await pumpBillfern(tester, seed: [_seed()]);
       await _openProfile(tester);
       await _typeName(tester, 'Ana');
       await tapVisible(tester, find.text(ProfileCopy.save));
@@ -437,9 +479,9 @@ void main() {
 
       // Unsaved typing, then the identity changes with the screen open.
       await _typeName(tester, 'Typed for Alex');
-      await tester.runAsync(
-        () => ui.container.read(authControllerProvider.notifier).signOut(),
-      );
+      // Started in the test zone (not runAsync): the switch queues work
+      // that only advances with the pumps in _settle.
+      unawaited(ui.container.read(authControllerProvider.notifier).signOut());
       await _settle(tester);
       expect(find.text(ProfileCopy.identityChanged), findsOneWidget);
       final field = tester.widget<TextField>(find.byType(TextField));

@@ -549,13 +549,38 @@ Billfern will offer **Billfern Free** and **Billfern Pro** (monthly or
 yearly, priced in the App Store and Google Play; no free trial). The plan
 is in `docs/specifications/phase-08-monetization.md`.
 
-- **Current state:** only the internal foundation (milestone M1) exists,
-  on the `feat/monetization` branch: the membership model, the offline
-  rules, the Free/Pro access rules and the five-active-subscription
-  limit, all covered by automated tests. **Nothing is enforced and
-  nothing has changed for users**: there are no purchases, paywall,
-  membership or profile screens, and no feature is restricted. Every
-  build reports purchases as unavailable and never grants Pro.
+- **Current state (milestones M1 and M2, `feat/monetization`):**
+  - **Profile:** Settings → Personal profile lets you set an optional
+    display name used in the dashboard greeting and avatar. It is saved
+    **on this device only**, separately for the guest and for each
+    account; it isn't synced to your account yet. Without a name the
+    greeting is neutral ("Good morning") and the avatar shows an icon.
+    Your email is never used as a name and can't be changed in the app
+    yet.
+  - **Settings** is grouped into Account (profile, My membership,
+    account and sync), Preferences, Support (shown only when the build
+    configures real destinations), About (version) and Data & security
+    (export your data as a file, erase this device, sign out, delete
+    account).
+  - **My membership and the Billfern Pro plans screen** show your
+    membership state, the planned Free allowance (five active
+    subscriptions; paused and ended ones don't count) and what Pro adds.
+  - **No purchase is possible:** every build reports purchases as
+    unavailable, shows no price and never grants Pro. Development builds
+    can simulate purchase states with
+    `--dart-define=BILLFERN_PURCHASE_PREVIEW=success|pending|cancel|error`
+    or `BILLFERN_PRO_OVERRIDE`; both are labelled "Development preview"
+    and ignored in release builds.
+  - **Nothing is enforced:** no feature is restricted and adding
+    subscriptions isn't limited.
+  - **Support destinations** come from build defines
+    (`BILLFERN_SUPPORT_EMAIL`, `BILLFERN_HELP_URL`, `BILLFERN_PRIVACY_URL`,
+    `BILLFERN_TERMS_URL`, `BILLFERN_APP_STORE_ID`,
+    `BILLFERN_PLAY_STORE_LISTED=true`); none is configured yet, so those
+    rows are hidden. Feedback opens your own mail app with only what you
+    typed and, if you keep it, the app version.
+  - These screens pass automated tests and compile for iOS and Android,
+    but haven't been reviewed on a simulator or device yet.
 - **Your data is never held back:** when limits arrive, records above
   the free limit stay viewable, editable, pausable and deletable, records
   from other devices are never rejected, and nothing is deleted, hidden
@@ -580,6 +605,7 @@ is in `docs/specifications/phase-08-monetization.md`.
 | Local storage | sembast (one database per identity), shared_preferences |
 | Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
 | Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
+| Links and sharing | `url_launcher`, `share_plus` |
 | Planned | OpenAI (insights), RevenueCat (monetization) |
 
 ## Architecture

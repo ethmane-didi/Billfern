@@ -390,4 +390,9 @@ abstract final class MembershipCopy {
       'before the renewal date. No free trial.';
 
   static const String proWelcome = 'Welcome to Billfern Pro.';
+
+  /// Shown in the account deletion sheet while Pro is active (spec 12.2).
+  static const String deletionNotice =
+      "Deleting your account doesn't cancel Billfern Pro. Cancel it in your "
+      'App Store or Google Play subscription settings.';
 }

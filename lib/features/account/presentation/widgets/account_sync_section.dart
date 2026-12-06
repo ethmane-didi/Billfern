@@ -12,6 +12,10 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../membership/domain/membership.dart';
+import '../../../membership/presentation/membership_copy.dart';
+import '../../../membership/presentation/providers/membership_providers.dart';
+import '../../../membership/presentation/screens/membership_screen.dart';
 import '../../../sync/domain/sync_models.dart';
 import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../../sync/presentation/widgets/sync_status_badge.dart';
@@ -352,16 +356,17 @@ class _ConflictCard extends ConsumerWidget {
   }
 }
 
-class _DeleteAccountSheet extends StatefulWidget {
+class _DeleteAccountSheet extends ConsumerStatefulWidget {
   const _DeleteAccountSheet();
 
   static const String phrase = 'DELETE';
 
   @override
-  State<_DeleteAccountSheet> createState() => _DeleteAccountSheetState();
+  ConsumerState<_DeleteAccountSheet> createState() =>
+      _DeleteAccountSheetState();
 }
 
-class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
+class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
   final _controller = TextEditingController();
 
   @override
@@ -374,6 +379,7 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
   Widget build(BuildContext context) {
     final matches =
         _controller.text.trim().toUpperCase() == _DeleteAccountSheet.phrase;
+    final membership = ref.watch(membershipProvider);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.screenHorizontal,
@@ -403,6 +409,17 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
             'account, sign out instead.',
             style: AppTypography.bodySmall,
           ),
+          // Phase 8 spec 12.2: deleting the account never cancels a store
+          // membership.
+          if (membership.membership is ProMembership) ...[
+            const SizedBox(height: AppSpacing.sm),
+            FormErrorText(MembershipCopy.deletionNotice),
+            if (membership.purchasesAvailable)
+              LinkButton(
+                label: MembershipCopy.manage,
+                onPressed: () => openMembershipManagement(context, ref),
+              ),
+          ],
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _controller,

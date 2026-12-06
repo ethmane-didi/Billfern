@@ -61,13 +61,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return check.value != _savedName;
   }
 
-  void _resetField({String? notice}) {
+  void _resetField({String? notice, bool keepNotice = false}) {
     void reset() {
       if (!mounted) return;
       _name.text = _savedName ?? '';
       setState(() {
         _failure = null;
-        _notice = notice;
+        if (!keepNotice) _notice = notice;
       });
     }
 
@@ -163,7 +163,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       // A save from elsewhere (or a reload) while the field is untouched.
       if (previous?.displayName != next.displayName && !_saving) {
         final typed = DisplayName.check(_name.text).value;
-        if (typed == previous?.displayName) _resetField();
+        if (typed == previous?.displayName) _resetField(keepNotice: true);
       }
     });
 

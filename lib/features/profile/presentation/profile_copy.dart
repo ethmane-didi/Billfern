@@ -50,9 +50,11 @@ abstract final class ProfileCopy {
   static const String removed = 'Name removed.';
   static const String saveFailed = "Couldn't save your name. Try again.";
   static const String staleSave =
-      "You switched accounts, so that change wasn't saved.";
+      "That change wasn't saved because the account on this device "
+      'changed.';
   static const String identityChanged =
-      'You switched accounts. This profile now shows the current account.';
+      'Your profile was reloaded because the account or data on this '
+      'device changed.';
 
   static const String discardTitle = 'Discard changes?';
   static const String discardMessage = "Your name change hasn't been saved.";

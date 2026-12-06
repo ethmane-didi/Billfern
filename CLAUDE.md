@@ -61,14 +61,15 @@ tagged `phase-7-baseline` (a development baseline, not a release).
 
 **Phase 8** (monetization, membership, profile and Settings) is on
 `feat/monetization` (from `main` at `d12a0a4`), following
-`docs/specifications/phase-08-monetization.md` (revision 3). M0 is
-approved. M1 (entitlement and membership foundation: pure domain, the
-purchase-provider interface, the identity-scoped controller, feature
-access and the free limit) is implemented; see Membership below. M2
-needs its own approval. Still not in the app: RevenueCat or any payment
-SDK, purchases, a paywall, membership or profile screens, and any
-premium restriction or enforcement. No Phase 8 dependency, migration or
-Supabase dashboard change has been made.
+`docs/specifications/phase-08-monetization.md` (revision 4). M0 is
+approved. M1 (entitlement and membership foundation) and M2 (personal
+profile, Settings redesign, My membership, paywall UI) are implemented;
+see Membership and Profile, Settings and support below. M3 needs its own
+approval. Still not in the app: RevenueCat or any payment SDK, real
+purchases, remote profile sync, email change, and any premium
+restriction or enforcement. M2 added `url_launcher` (direct) and
+`share_plus`; no migration or Supabase dashboard change has been made.
+The M2 screens have not been reviewed on a simulator or device.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
@@ -111,7 +112,7 @@ Supabase dashboard change has been made.
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 3); M1 (membership foundation, not enforced) implemented on `feat/monetization`; M2–M5 need approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 4); M1 (membership foundation, not enforced) and M2 (profile, Settings, membership and paywall UI; no real purchases) implemented on `feat/monetization`; M3–M5 need approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -136,6 +137,7 @@ weights and chart styling, using Billfern's tokens and brand.
 | Formatting | `intl` |
 | Local storage | `sembast` (pure-Dart document DB: subscriptions) and `shared_preferences` (small settings), plus `path_provider` |
 | Backend | `supabase_flutter` (auth, RPC, Edge Functions), `flutter_secure_storage` (session in Keychain / Keystore), `http` (request-timeout client), `connectivity_plus` (reconnect signal) |
+| Links and sharing | `url_launcher` (configured help, legal, review, `mailto:` feedback and store-management links) and `share_plus` (data export share sheet), Phase 8 M2 |
 | Notifications | `flutter_local_notifications` 23.0.4 (scheduled by the N3 reconciler) and `timezone` 0.11.2 (direct; bundled `latest_all` IANA database) |
 
 Identifiers: Dart package `billfern` (`package:billfern/…` imports), bundle ID / application ID
@@ -169,9 +171,9 @@ lib/
 │       └── providers/         # feature-scoped Riverpod providers
 └── shared/
     ├── widgets/               # reusable design-system components
-    ├── models/                # Subscription, SubscriptionCatalogItem, SubscriptionBranding, BillingCycle, SubscriptionCategory, SubscriptionGlyph, UserProfile
+    ├── models/                # Subscription, SubscriptionCatalogItem, SubscriptionBranding, BillingCycle, SubscriptionCategory, SubscriptionGlyph
     ├── data/                  # SubscriptionRepository + mocks, SubscriptionCatalogRepository, SubscriptionCatalog (search), SubscriptionLogoResolver
-    └── providers/             # clock, subscriptions, catalog + search + branding, current user
+    └── providers/             # clock, subscriptions, catalog + search + branding
 
 assets/
 ├── data/subscription_catalog.json   # generated service catalog (no prices)
@@ -1049,10 +1051,39 @@ action.
   remote-notification mode, and that the plugin and device channel are
   linked. A build is not proof of delivery.
 
-### Membership (Phase 8 M1, `features/membership/`)
+### Membership (Phase 8 M1 and M2, `features/membership/`)
 
-Foundation only: **nothing is enforced and nothing is shown.** No screen
-reads the access or limit providers yet. Spec sections 9 and 9.6.
+**Nothing is enforced.** No screen reads `proFeatureAccessProvider`; the
+membership screens only display state. Spec sections 9, 9.6, 14 and 17
+("M2 implementation").
+
+- **M2 screens:** `MembershipScreen` (`/settings/membership`,
+  `AppRoutes.membership`) and `PaywallScreen` (`/membership/upgrade`,
+  `AppRoutes.upgrade`, root navigator). All wording in `MembershipCopy`
+  (generated from `FeatureAccess` and `SubscriptionLimit`; tests ban
+  trials, urgency, reviews, guarantees and AI claims). Widgets in
+  `membership_widgets.dart` (`MembershipStatusCard`, `UsageMeter`,
+  `PlanFeatureList`, `OwnershipNote`, `DevelopmentPreviewBadge`).
+  - Show only what the provider verified: a missing period, date or
+    store is omitted. A pending purchase is never Pro. Cancelled Pro
+    keeps access until its end date.
+  - Prices come only from `MembershipOffer`s (`loadOffers` →
+    `OffersLoaded` / `OffersUnavailable` / `OffersFailed`); the
+    per-month equivalent uses `MembershipPricing` (micros → `Money`, one
+    rounding) and the saving `MembershipSavings` (same currency only).
+    Never parse price labels, never hard-code production prices.
+  - Without a provider (production today): no price, purchase disabled
+    with an explanation, no Restore or Manage.
+  - `managementUrl()` → `openMembershipManagement` (provider link via
+    `linkOpenerProvider`, else store guidance).
+  - The account deletion sheet adds `MembershipCopy.deletionNotice`
+    while Pro is active (spec 12.2).
+- **Development preview:** `PreviewPurchaseProvider`
+  (`--dart-define=BILLFERN_PURCHASE_PREVIEW=success|pending|cancel|error`,
+  `null` in release builds) with fixture offers €2.99 / €19.99; every
+  simulated state (also `BILLFERN_PRO_OVERRIDE`) is labelled
+  "Development preview" (`PurchaseProvider.isDevelopmentPreview`,
+  `MembershipView.isDevelopmentPreview`).
 
 - **Domain** (pure): `EntitlementSnapshot` (what the provider verified),
   `MembershipState` (sealed: `ProMembership(source: confirmed | cached |
@@ -1095,6 +1126,60 @@ reads the access or limit providers yet. Spec sections 9 and 9.6.
   subscriptions.
 - Debug override: `--dart-define=BILLFERN_PRO_OVERRIDE=pro|free|expired|unknown`,
   ignored in release builds.
+
+### Profile, Settings and support (Phase 8 M2)
+
+Spec section 17 ("M2 implementation"). Not reviewed on a simulator or
+device.
+
+- **Profile** (`features/profile/`): an optional display name per
+  identity, **saved on this device only** (`LocalStore.profile`, store
+  `profile` in the identity's own file; remote sync is M3, and the screen
+  says so for accounts). `DisplayName.check` trims, collapses whitespace,
+  allows any script and emoji, at most 50 grapheme clusters, refuses
+  control and bidirectional-override characters; empty removes the name.
+  `ProfileController` (`profileProvider`) serializes saves and returns
+  `saved`, `unchanged`, `invalid`, `stale` or `failed`, checking the
+  generation **and** the active store like `MembershipController`.
+- **`currentProfileProvider`** is the single source for the dashboard
+  greeting and avatar, the Settings profile card and the profile screen.
+  Never use the email as a name. It hides the name while the auth state
+  and the active store disagree (mid sign-in or sign-out). The old
+  `currentUserProvider` and the "Alex Morgan" mock are gone.
+- **`ProfileScreen`** (`/settings/profile`, `AppRoutes.profile`): Save,
+  Cancel, Remove name (confirmed), unsaved-change guard (`PopScope` and
+  the back button), read-only sign-in email, guest sign-in link; an
+  identity change while open replaces the field and shows a notice. No
+  email change, password or photo upload. Wording in `ProfileCopy`.
+- **Settings** (`SettingsScreen`, non-lazy `SingleChildScrollView` so
+  every row exists for tests and screen readers): ACCOUNT (profile card,
+  My membership row, `AccountSyncSection`), PREFERENCES, SUPPORT (only
+  configured rows), ABOUT (version row when the platform reports it,
+  About card), DATA & SECURITY (Export my data, `LocalDataSection`,
+  `AccountSecurityActions`: Sign out and Delete account with their
+  existing confirmations). Rows use `SettingsRow` / `SettingsGroup` /
+  `SettingsSectionLabel` (`features/settings/presentation/widgets/`);
+  external rows announce "opens outside Billfern". Never add "Coming
+  soon" rows.
+- **Support** (`features/support/`): `SupportLinks` from build defines
+  `BILLFERN_SUPPORT_EMAIL`, `BILLFERN_HELP_URL`, `BILLFERN_PRIVACY_URL`,
+  `BILLFERN_TERMS_URL`, `BILLFERN_APP_STORE_ID`,
+  `BILLFERN_PLAY_STORE_LISTED` (https only, no credentials; nothing
+  configured by default, so the rows are hidden). Never invent a
+  destination. `LinkOpener` (`linkOpenerProvider`, `url_launcher`,
+  external application). The feedback sheet (`showFeedbackSheet`) opens
+  the user's mail app with the kind, the typed message and, unless
+  switched off, the visible app-version line; nothing else is attached.
+  Rate Billfern opens the store's review page only when tapped (no
+  automatic prompt, no `in_app_review`).
+- **Export**: `dataExportActionProvider` shares the identity's personal
+  subscriptions (never sample data) as the `DataExportService` JSON via
+  `DataExportSharer` (`share_plus`, temporary file); tests override
+  `dataExportSharerProvider`.
+- **App version**: `AppInfoGateway` (`core/platform/app_info.dart`),
+  method `appVersion` on the existing `com.billfern.app/device` channel
+  (iOS `CFBundleShortVersionString` / `CFBundleVersion`, Android package
+  info). `null` hides the row (tests, desktop).
 
 ### Multi-currency
 
@@ -1312,7 +1397,8 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `showConfirmationSheet()` | Bottom-sheet confirmation (destructive variant for delete) |
 | `SampleDataBanner` | Visible whenever sample data is shown, with "Exit" |
 | `FadeSlideIn` | Subtle staggered entrance (fade and 16 px rise). Respects reduced motion |
-| `showComingSoon()` | Snackbar for actions whose flow isn't built yet |
+| `showComingSoon()` | Snackbar for actions whose flow isn't built yet (don't add new uses: hide unbuilt actions instead) |
+| `ProfileAvatar` | The person's initials on the midnight gradient, or a neutral person icon (`neutral-avatar` key) without a name; decorative |
 
 ### Dashboard widgets (`lib/features/dashboard/presentation/widgets/`)
 
