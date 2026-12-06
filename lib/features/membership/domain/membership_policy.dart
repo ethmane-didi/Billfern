@@ -79,6 +79,7 @@ abstract final class MembershipPolicy {
           expiresAt: snapshot.expiresAt,
           willRenew: snapshot.willRenew,
           billingIssue: snapshot.billingIssue,
+          isSandbox: snapshot.isSandbox,
         )
       : FreeMembership(
           _freeReason(snapshot.inactiveReason!),
@@ -115,6 +116,7 @@ abstract final class MembershipPolicy {
         expiresAt: snapshot.expiresAt,
         willRenew: snapshot.willRenew,
         billingIssue: snapshot.billingIssue,
+        isSandbox: snapshot.isSandbox,
       );
     }
     final graceEndsAt = expiresAt.add(offlineGrace);
@@ -126,6 +128,7 @@ abstract final class MembershipPolicy {
         expiresAt: snapshot.expiresAt,
         willRenew: snapshot.willRenew,
         billingIssue: snapshot.billingIssue,
+        isSandbox: snapshot.isSandbox,
         graceEndsAt: graceEndsAt,
       );
     }

@@ -12,7 +12,13 @@ import '../providers/membership_providers.dart';
 /// membership view or provider is a development preview (never possible
 /// in release builds).
 class DevelopmentPreviewBadge extends StatelessWidget {
-  const DevelopmentPreviewBadge({super.key});
+  const DevelopmentPreviewBadge({
+    this.label = MembershipCopy.developmentPreview,
+    super.key,
+  });
+
+  /// What isn't real here (development preview, Test Store or sandbox).
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -33,12 +39,7 @@ class DevelopmentPreviewBadge extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Text(
-                MembershipCopy.developmentPreview,
-                style: AppTypography.labelMedium,
-              ),
-            ),
+            Expanded(child: Text(label, style: AppTypography.labelMedium)),
           ],
         ),
       ),

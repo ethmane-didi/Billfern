@@ -82,7 +82,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       final migration = await ref.read(guestMigrationProvider.future);
       if (!mounted) return;
       if (migration is GuestMigrationNeeded) {
-        context.go(AppRoutes.importGuestData);
+        context.go(AppRoutes.importGuestDataThen(widget.args.returnTo));
       } else {
         context.go(widget.args.returnTo ?? '/');
       }

@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/account/presentation/screens/email_change_screen.dart';
 import '../../features/account/presentation/screens/import_guest_data_screen.dart';
+import '../../features/membership/domain/membership.dart';
 import '../../features/account/presentation/screens/sign_in_screen.dart';
 import '../../features/account/presentation/screens/verify_email_screen.dart';
 import '../../features/analytics/presentation/screens/analytics_screen.dart';
@@ -69,7 +71,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.upgrade,
         name: AppRoutes.upgradeName,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const PaywallScreen(),
+        builder: (context, state) => PaywallScreen(
+          initialPlan: BillingPeriod.values
+              .asNameMap()[state.uri.queryParameters['plan']],
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -114,6 +119,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.profileSegment,
                 name: AppRoutes.profileName,
                 builder: (context, state) => const ProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.emailChangeSegment,
+                    builder: (context, state) => const EmailChangeScreen(),
+                  ),
+                ],
               ),
               GoRoute(
                 path: AppRoutes.membershipSegment,
@@ -217,7 +228,9 @@ final List<RouteBase> _accountRoutes = [
   GoRoute(
     path: AppRoutes.importGuestData,
     parentNavigatorKey: _rootNavigatorKey,
-    builder: (context, state) => const ImportGuestDataScreen(),
+    builder: (context, state) => ImportGuestDataScreen(
+      returnTo: _safeReturn(state.uri.queryParameters['return']),
+    ),
   ),
 ];
 
@@ -262,6 +275,11 @@ abstract final class AppRoutes {
   /// The personal profile, pushed inside the Settings tab.
   static const String profile = '/settings/$profileSegment';
 
+  static const String emailChangeSegment = 'email';
+
+  /// The verified email change (only offered when enabled, M3).
+  static const String emailChange = '$profile/$emailChangeSegment';
+
   static const String membershipSegment = 'membership';
   static const String membershipName = 'membership';
 
@@ -272,6 +290,17 @@ abstract final class AppRoutes {
 
   /// The Billfern Pro plans (paywall), full screen above the shell.
   static const String upgrade = '/membership/upgrade';
+
+  /// The plans screen with [plan] selected (kept across a guest's
+  /// sign-in; never starts a purchase by itself).
+  static String upgradeFor(BillingPeriod? plan) =>
+      Uri(path: upgrade, queryParameters: {'plan': ?plan?.name}).toString();
+
+  /// The guest-data consent screen, continuing to [returnTo] afterwards.
+  static String importGuestDataThen(String? returnTo) => Uri(
+    path: importGuestData,
+    queryParameters: {'return': ?returnTo},
+  ).toString();
 
   static const String notificationCentreSegment = 'notifications';
   static const String notificationCentreName = 'notificationCentre';

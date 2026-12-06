@@ -15,7 +15,11 @@ import '../widgets/account_scaffold.dart';
 /// Asks for explicit consent before uploading subscriptions that were
 /// tracked on this device without an account.
 class ImportGuestDataScreen extends ConsumerStatefulWidget {
-  const ImportGuestDataScreen({super.key});
+  const ImportGuestDataScreen({this.returnTo, super.key});
+
+  /// Where to continue after the choice (an in-app path, e.g. the plans
+  /// screen a guest was buying from); Settings otherwise.
+  final String? returnTo;
 
   @override
   ConsumerState<ImportGuestDataScreen> createState() =>
@@ -26,7 +30,7 @@ class _ImportGuestDataScreenState extends ConsumerState<ImportGuestDataScreen> {
   bool _busy = false;
   String? _error;
 
-  void _done() => context.go(AppDestination.settings.path);
+  void _done() => context.go(widget.returnTo ?? AppDestination.settings.path);
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() {

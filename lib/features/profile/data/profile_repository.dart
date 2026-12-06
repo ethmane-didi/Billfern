@@ -4,8 +4,9 @@ import '../domain/display_name.dart';
 import '../domain/local_profile.dart';
 
 /// One identity's personal profile on this device. [profile] is a
-/// synchronous snapshot; [save] writes through. Device-local in M2 (account
-/// metadata sync is M3).
+/// synchronous snapshot; [save] writes through. For accounts the name is
+/// also synced to the account (`ProfileRemote`, M3); this copy stays what
+/// the app reads.
 abstract interface class ProfileRepository {
   LocalProfile get profile;
 
@@ -66,6 +67,9 @@ abstract final class LocalProfileCodec {
     'schema': schema,
     'displayName': profile.displayName,
     'updatedAt': profile.updatedAt?.toUtc().toIso8601String(),
+    // Optional keys (absent in M2 records, which read as not synced).
+    if (profile.pendingSync) 'pendingSync': true,
+    if (profile.synced) 'synced': true,
   };
 
   static LocalProfile? fromMap(Map<String, Object?> map) {
@@ -74,6 +78,9 @@ abstract final class LocalProfileCodec {
     final updatedRaw = map['updatedAt'];
     if (name != null && name is! String) return null;
     if (updatedRaw != null && updatedRaw is! String) return null;
+    final pending = map['pendingSync'] ?? false;
+    final synced = map['synced'] ?? false;
+    if (pending is! bool || synced is! bool) return null;
     final updatedAt = updatedRaw == null
         ? null
         : DateTime.tryParse(updatedRaw as String)?.toUtc();
@@ -82,6 +89,11 @@ abstract final class LocalProfileCodec {
       final check = DisplayName.check(name);
       if (!check.isValid || check.value != name) return null;
     }
-    return LocalProfile(displayName: name as String?, updatedAt: updatedAt);
+    return LocalProfile(
+      displayName: name as String?,
+      updatedAt: updatedAt,
+      pendingSync: pending,
+      synced: synced,
+    );
   }
 }

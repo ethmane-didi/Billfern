@@ -4,7 +4,14 @@ import 'package:flutter/foundation.dart';
 enum BillingPeriod { monthly, yearly }
 
 /// Where a membership was bought. `unknown` when the provider doesn't say.
-enum PurchaseStore { appStore, playStore, unknown }
+enum PurchaseStore {
+  appStore,
+  playStore,
+
+  /// RevenueCat's Test Store: simulated purchases, no store, no payment.
+  testStore,
+  unknown,
+}
 
 /// A payment problem the store reports for a membership that is still
 /// active (the store's own billing grace period or billing retry). Not the
@@ -34,6 +41,7 @@ class EntitlementSnapshot {
     required this.expiresAt,
     required this.willRenew,
     this.billingIssue = BillingIssue.none,
+    this.isSandbox = false,
   }) : isActive = true,
        inactiveReason = null;
 
@@ -43,7 +51,8 @@ class EntitlementSnapshot {
       period = null,
       store = PurchaseStore.unknown,
       willRenew = false,
-      billingIssue = BillingIssue.none;
+      billingIssue = BillingIssue.none,
+      isSandbox = false;
 
   /// No `pro` entitlement has ever been bought.
   static const EntitlementSnapshot none = EntitlementSnapshot.inactive(
@@ -65,9 +74,14 @@ class EntitlementSnapshot {
   final bool willRenew;
   final BillingIssue billingIssue;
 
+  /// True when the provider reports a sandbox (test) purchase: no real
+  /// payment was made. Shown as such; never a production purchase.
+  final bool isSandbox;
+
   @override
   bool operator ==(Object other) =>
       other is EntitlementSnapshot &&
+      other.isSandbox == isSandbox &&
       other.isActive == isActive &&
       other.inactiveReason == inactiveReason &&
       other.period == period &&
@@ -85,6 +99,7 @@ class EntitlementSnapshot {
     expiresAt,
     willRenew,
     billingIssue,
+    isSandbox,
   );
 
   @override
@@ -135,6 +150,11 @@ enum FreeReason {
 
   /// This build can't make purchases (no provider configured).
   purchasesUnavailable,
+
+  /// Using Billfern without an account: Billfern Pro belongs to a Billfern
+  /// account, so a guest is on Free and is never looked up with the
+  /// purchase provider (Phase 8 M3, the purchase-account requirement).
+  accountRequired,
 }
 
 /// The one membership state of the active identity. Purchase activity
@@ -158,6 +178,7 @@ final class ProMembership extends MembershipState {
     required this.willRenew,
     this.billingIssue = BillingIssue.none,
     this.graceEndsAt,
+    this.isSandbox = false,
   });
 
   final MembershipSource source;
@@ -171,6 +192,9 @@ final class ProMembership extends MembershipState {
 
   /// End of Billfern's offline grace; only for [MembershipSource.offlineGrace].
   final DateTime? graceEndsAt;
+
+  /// A sandbox or Test Store purchase (no real payment); labelled in the UI.
+  final bool isSandbox;
 
   bool get isCancelled => !willRenew;
 
@@ -186,7 +210,8 @@ final class ProMembership extends MembershipState {
       other.expiresAt == expiresAt &&
       other.willRenew == willRenew &&
       other.billingIssue == billingIssue &&
-      other.graceEndsAt == graceEndsAt;
+      other.graceEndsAt == graceEndsAt &&
+      other.isSandbox == isSandbox;
 
   @override
   int get hashCode => Object.hash(
@@ -197,6 +222,7 @@ final class ProMembership extends MembershipState {
     willRenew,
     billingIssue,
     graceEndsAt,
+    isSandbox,
   );
 
   @override
@@ -256,6 +282,17 @@ enum PurchaseFailure {
   productUnavailable,
   alreadyOwned,
   purchasesUnavailable,
+
+  /// The action needs a signed-in Billfern account (guests).
+  accountRequired,
+
+  /// The store purchase is already linked to a different Billfern account
+  /// and is never transferred silently (case 7 of section 9.5).
+  ownedByAnotherAccount,
+
+  /// The provider's answer failed its signature check; nothing is
+  /// unlocked from it.
+  verificationFailed,
   unknown,
 }
 

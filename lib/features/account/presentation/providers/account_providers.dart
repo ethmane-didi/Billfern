@@ -125,6 +125,16 @@ class AuthController extends Notifier<AuthStatus> {
     ref.invalidate(guestMigrationProvider);
   }
 
+  /// The backend confirmed new details for the signed-in account (for
+  /// example a verified email change). Applied only to the same account;
+  /// never switches identity.
+  void accountUpdated(AccountUser user) {
+    final current = state;
+    if (current is SignedIn && current.user.id == user.id) {
+      state = SignedIn(user);
+    }
+  }
+
   /// Clears the "session expired" notice.
   void acknowledgeExpiry() {
     if (state case SignedOut(sessionExpired: true)) {

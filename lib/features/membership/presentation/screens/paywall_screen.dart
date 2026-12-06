@@ -20,6 +20,7 @@ import '../../domain/membership_savings.dart';
 import '../membership_copy.dart';
 import '../providers/membership_providers.dart';
 import '../widgets/membership_widgets.dart';
+import '../widgets/purchase_account_sheet.dart';
 import 'membership_screen.dart';
 
 /// The Billfern Pro plans (`/membership/upgrade`, full screen).
@@ -32,7 +33,11 @@ import 'membership_screen.dart';
 /// - No trial, urgency, reviews or guaranteed savings; nothing here
 ///   unlocks Pro by itself (only a verified entitlement does).
 class PaywallScreen extends ConsumerStatefulWidget {
-  const PaywallScreen({super.key});
+  const PaywallScreen({this.initialPlan, super.key});
+
+  /// The plan to select first (kept across a guest's sign-in); yearly
+  /// otherwise.
+  final BillingPeriod? initialPlan;
 
   @override
   ConsumerState<PaywallScreen> createState() => _PaywallScreenState();
@@ -55,16 +60,31 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     setState(() {
       _offers = result;
       if (result case OffersLoaded(:final offers) when offers.isNotEmpty) {
-        _selectedId = _defaultOffer(offers).id;
+        _selectedId = _defaultOffer(offers, widget.initialPlan).id;
       }
     });
   }
 
-  static MembershipOffer _defaultOffer(List<MembershipOffer> offers) =>
-      offers.firstWhere(
-        (offer) => offer.period == BillingPeriod.yearly,
-        orElse: () => offers.first,
-      );
+  static MembershipOffer _defaultOffer(
+    List<MembershipOffer> offers,
+    BillingPeriod? preferred,
+  ) => offers.firstWhere(
+    (offer) => offer.period == (preferred ?? BillingPeriod.yearly),
+    orElse: () => offers.firstWhere(
+      (offer) => offer.period == BillingPeriod.yearly,
+      orElse: () => offers.first,
+    ),
+  );
+
+  /// The plan a guest had selected, carried through sign-in.
+  BillingPeriod? _selectedPlan() {
+    if (_offers case OffersLoaded(:final offers)) {
+      for (final offer in offers) {
+        if (offer.id == _selectedId) return offer.period;
+      }
+    }
+    return widget.initialPlan;
+  }
 
   void _close() {
     if (context.canPop()) {
@@ -140,8 +160,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                if (view.isDevelopmentPreview) ...[
-                  const DevelopmentPreviewBadge(),
+                if (MembershipCopy.environmentLabel(view)
+                    case final label?) ...[
+                  DevelopmentPreviewBadge(label: label),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 const _Hero(),
@@ -171,21 +192,29 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           ),
                   ],
                   const SizedBox(height: AppSpacing.md),
-                  PrimaryButton(
-                    label: selected == null
-                        ? 'Continue'
-                        : MembershipCopy.continueLabel(selected.period),
-                    variant: PrimaryButtonVariant.accent,
-                    isLoading:
-                        view.activity.kind == PurchaseActivityKind.purchasing,
-                    onPressed:
-                        selected != null &&
-                            view.purchasesAvailable &&
-                            !busy &&
-                            view.activity.kind != PurchaseActivityKind.pending
-                        ? () => _purchase(selected!)
-                        : null,
-                  ),
+                  if (view.requiresSignIn)
+                    PrimaryButton(
+                      label: MembershipCopy.signInToContinue,
+                      variant: PrimaryButtonVariant.accent,
+                      onPressed: () =>
+                          startPurchaseSignIn(context, plan: _selectedPlan()),
+                    )
+                  else
+                    PrimaryButton(
+                      label: selected == null
+                          ? 'Continue'
+                          : MembershipCopy.continueLabel(selected.period),
+                      variant: PrimaryButtonVariant.accent,
+                      isLoading:
+                          view.activity.kind == PurchaseActivityKind.purchasing,
+                      onPressed:
+                          selected != null &&
+                              view.purchasesAvailable &&
+                              !busy &&
+                              view.activity.kind != PurchaseActivityKind.pending
+                          ? () => _purchase(selected!)
+                          : null,
+                    ),
                   if (selected != null) ...[
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -204,7 +233,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                   if (view.purchasesAvailable)
                     LinkButton(
                       label: MembershipCopy.restore,
-                      onPressed: busy ? null : _restore,
+                      onPressed: busy
+                          ? null
+                          : view.requiresSignIn
+                          ? () => startPurchaseSignIn(
+                              context,
+                              plan: _selectedPlan(),
+                            )
+                          : _restore,
                     ),
                 ],
                 const SizedBox(height: AppSpacing.lg),

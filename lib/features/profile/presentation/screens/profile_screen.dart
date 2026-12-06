@@ -17,6 +17,7 @@ import '../../../../shared/widgets/screen_header.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
 import '../../domain/display_name.dart';
 import '../../domain/user_profile.dart';
+import '../../../account/presentation/providers/email_change_providers.dart';
 import '../profile_copy.dart';
 import '../providers/profile_providers.dart';
 
@@ -280,9 +281,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
-                        child: Text(
-                          ProfileCopy.storageNote(profile.kind),
-                          style: AppTypography.caption,
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            ProfileCopy.storageNote(
+                              profile.kind,
+                              ref.watch(profileSyncStatusProvider),
+                            ),
+                            style: AppTypography.caption,
+                          ),
                         ),
                       ),
                     ],
@@ -291,7 +298,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _AccountCard(profile: profile),
+            _AccountCard(
+              profile: profile,
+              emailChange: ref.watch(emailChangeEnabledProvider),
+            ),
           ],
         ),
       ),
@@ -368,9 +378,13 @@ class _Notice extends StatelessWidget {
 }
 
 class _AccountCard extends StatelessWidget {
-  const _AccountCard({required this.profile});
+  const _AccountCard({required this.profile, this.emailChange = false});
 
   final UserProfile profile;
+
+  /// Whether the verified email change is offered (M3, off until the
+  /// hosted Supabase settings are approved).
+  final bool emailChange;
 
   @override
   Widget build(BuildContext context) {
@@ -395,7 +409,18 @@ class _AccountCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(ProfileCopy.emailNote, style: AppTypography.caption),
+            Text(
+              emailChange ? ProfileCopy.emailChangeNote : ProfileCopy.emailNote,
+              style: AppTypography.caption,
+            ),
+            if (emailChange) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SecondaryButton(
+                label: ProfileCopy.changeEmail,
+                icon: LucideIcons.mail,
+                onPressed: () => context.push(AppRoutes.emailChange),
+              ),
+            ],
           ],
           ProfileAccountKind.guest => [
             Semantics(

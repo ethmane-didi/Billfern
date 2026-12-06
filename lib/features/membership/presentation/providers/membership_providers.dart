@@ -16,15 +16,24 @@ import '../../domain/membership.dart';
 import '../../domain/membership_policy.dart';
 import '../../domain/subscription_limit.dart';
 
-/// The purchase system. Until M3 every build uses
-/// [UnavailablePurchaseProvider]: nobody is Pro and nothing can be bought.
-/// Debug and profile builds may opt into the labelled development preview
-/// (`BILLFERN_PURCHASE_PREVIEW`); release builds never can. Tests override
-/// it with a fake.
+/// The purchase system: the labelled development preview when requested
+/// (`BILLFERN_PURCHASE_PREVIEW`, never in release builds), else RevenueCat
+/// when configured ([storePurchaseProviderProvider]), else
+/// [UnavailablePurchaseProvider] (nobody is Pro, nothing can be bought).
+/// Tests override it with a fake.
 final purchaseProviderProvider = Provider<PurchaseProvider>(
   (ref) =>
       PreviewPurchaseProvider.fromEnvironment() ??
+      ref.watch(storePurchaseProviderProvider) ??
       const UnavailablePurchaseProvider(),
+);
+
+/// The RevenueCat provider, when this build is configured for it (`main`
+/// overrides it on iOS and Android with a valid public key; see
+/// `RevenueCatConfig`). `null` by default: tests, desktop and builds
+/// without keys have no purchases.
+final storePurchaseProviderProvider = Provider<PurchaseProvider?>(
+  (ref) => null,
 );
 
 /// A development-only membership, from
@@ -83,6 +92,8 @@ class MembershipView {
     this.lastFailure,
     this.purchasesAvailable = true,
     this.isDevelopmentPreview = false,
+    this.environment = BillingEnvironment.unavailable,
+    this.requiresSignIn = false,
   });
 
   final MembershipState membership;
@@ -102,6 +113,14 @@ class MembershipView {
   /// both ignored in release builds). The UI labels it as such.
   final bool isDevelopmentPreview;
 
+  /// The billing system behind the purchase actions (labelled in the UI
+  /// unless it is the real store).
+  final BillingEnvironment environment;
+
+  /// True for a guest when Billfern Pro needs a Billfern account: buying
+  /// and restoring start with signing in (section 9.5, M3).
+  final bool requiresSignIn;
+
   MembershipView copyWith({
     MembershipState? membership,
     PurchaseActivity? activity,
@@ -115,6 +134,8 @@ class MembershipView {
     lastFailure: clearFailure ? null : (lastFailure ?? this.lastFailure),
     purchasesAvailable: purchasesAvailable,
     isDevelopmentPreview: isDevelopmentPreview,
+    environment: environment,
+    requiresSignIn: requiresSignIn,
   );
 
   @override
@@ -125,7 +146,9 @@ class MembershipView {
       other.verification == verification &&
       other.lastFailure == lastFailure &&
       other.purchasesAvailable == purchasesAvailable &&
-      other.isDevelopmentPreview == isDevelopmentPreview;
+      other.isDevelopmentPreview == isDevelopmentPreview &&
+      other.environment == environment &&
+      other.requiresSignIn == requiresSignIn;
 
   @override
   int get hashCode => Object.hash(
@@ -135,6 +158,8 @@ class MembershipView {
     lastFailure,
     purchasesAvailable,
     isDevelopmentPreview,
+    environment,
+    requiresSignIn,
   );
 
   @override
@@ -207,6 +232,17 @@ class MembershipController extends Notifier<MembershipView> {
         purchasesAvailable: false,
       );
     }
+    if (_provider.requiresAccount && _identity.isAnonymous) {
+      // Billfern Pro belongs to an account: a guest is Free and is never
+      // looked up with the provider (no customer record, no listeners).
+      // The previous account's state is never shown here.
+      return MembershipView(
+        membership: const FreeMembership(FreeReason.accountRequired),
+        isDevelopmentPreview: _provider.isDevelopmentPreview,
+        environment: _provider.environment,
+        requiresSignIn: true,
+      );
+    }
 
     final updates = _provider.updates.listen(
       (info) => _queue.run(() => _accept(generation, info)),
@@ -235,6 +271,7 @@ class MembershipController extends Notifier<MembershipView> {
           : MembershipPolicy.fromCache(cache, _now()),
       verification: VerificationStatus.refreshing,
       isDevelopmentPreview: _provider.isDevelopmentPreview,
+      environment: _provider.environment,
     );
   }
 
@@ -253,7 +290,9 @@ class MembershipController extends Notifier<MembershipView> {
 
   /// Asks the provider again (manual retry, resume, connectivity).
   Future<void> refresh() {
-    if (!_provider.isAvailable || _refreshQueued) return Future.value();
+    if (!_provider.isAvailable || _refreshQueued || state.requiresSignIn) {
+      return Future.value();
+    }
     _refreshQueued = true;
     final generation = _generation;
     return _queue.run(() async {
@@ -271,6 +310,10 @@ class MembershipController extends Notifier<MembershipView> {
       return const PurchaseActivity.failed(
         PurchaseFailure.purchasesUnavailable,
       );
+    }
+    // Never started for a guest: the screen asks them to sign in first.
+    if (state.requiresSignIn) {
+      return const PurchaseActivity.failed(PurchaseFailure.accountRequired);
     }
     if (state.activity.isBusy) return state.activity;
     final generation = _generation;
@@ -314,6 +357,9 @@ class MembershipController extends Notifier<MembershipView> {
       return const PurchaseActivity.failed(
         PurchaseFailure.purchasesUnavailable,
       );
+    }
+    if (state.requiresSignIn) {
+      return const PurchaseActivity.failed(PurchaseFailure.accountRequired);
     }
     if (state.activity.isBusy) return state.activity;
     final generation = _generation;
@@ -378,7 +424,7 @@ class MembershipController extends Notifier<MembershipView> {
   /// provider knows. `null` otherwise (the screen then explains where to
   /// find it in the store).
   Future<Uri?> managementUrl() async {
-    if (!_provider.isAvailable) return null;
+    if (!_provider.isAvailable || state.requiresSignIn) return null;
     try {
       return await _provider.managementUrl();
     } on Object {

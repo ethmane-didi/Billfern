@@ -82,6 +82,7 @@ abstract final class MembershipCacheCodec {
               .toIso8601String(),
           'willRenew': verification.snapshot.willRenew,
           'billingIssue': verification.snapshot.billingIssue.name,
+          if (verification.snapshot.isSandbox) 'sandbox': true,
         },
     };
   }
@@ -118,7 +119,9 @@ abstract final class MembershipCacheCodec {
       final store = _enum(PurchaseStore.values, map['store']);
       final issue = _enum(BillingIssue.values, map['billingIssue']);
       final willRenew = map['willRenew'];
+      final sandbox = map['sandbox'] ?? false;
       if (store == null || issue == null || willRenew is! bool) return null;
+      if (sandbox is! bool) return null;
       if (map['period'] != null && period == null) return null;
       snapshot = EntitlementSnapshot.active(
         period: period,
@@ -126,6 +129,7 @@ abstract final class MembershipCacheCodec {
         expiresAt: expiresAt,
         willRenew: willRenew,
         billingIssue: issue,
+        isSandbox: sandbox,
       );
     } else {
       final reason = _enum(InactiveReason.values, map['inactiveReason']);

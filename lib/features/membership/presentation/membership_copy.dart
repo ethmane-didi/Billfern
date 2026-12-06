@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../domain/feature_access.dart';
+import '../data/purchase_provider.dart';
 import '../domain/membership.dart';
 import '../domain/subscription_limit.dart';
 import 'providers/membership_providers.dart';
@@ -39,6 +40,42 @@ abstract final class MembershipCopy {
 
   static const String developmentPreview =
       'Development preview: not a real membership or purchase.';
+
+  /// RevenueCat Test Store (debug builds only).
+  static const String testStore =
+      'Test Store: simulated purchases, no real payment.';
+
+  /// A purchase the store reported as a sandbox (test) purchase.
+  static const String sandbox = 'Sandbox purchase: no real payment.';
+
+  /// The label for a membership or plans screen, or `null` for real
+  /// purchases.
+  static String? environmentLabel(MembershipView view) {
+    if (view.isDevelopmentPreview) return developmentPreview;
+    if (view.environment == BillingEnvironment.testStore) return testStore;
+    if (view.membership case ProMembership(isSandbox: true)) return sandbox;
+    return null;
+  }
+
+  // ── Purchase account (M3) ────────────────────────────────────────────
+
+  static const String accountTitle = 'Billfern Pro needs an account';
+
+  /// Why a guest is asked to sign in before buying or restoring.
+  static const String accountReason =
+      'Billfern Pro belongs to your Billfern account, so you can use it on '
+      'your other devices and get it back after reinstalling. Billfern '
+      'Free keeps working without an account.';
+
+  /// What signing in does (and doesn't do) to the guest's records.
+  static const String accountDataNote =
+      'Your subscriptions on this device stay here. After signing in you '
+      'choose whether to copy them to your account. Nothing is charged '
+      'until you confirm in the store.';
+
+  static const String signInToContinue = 'Sign in to continue';
+  static const String signInOrCreate = 'Sign in or create an account';
+  static const String notNow = 'Not now';
 
   // ── Names and summaries ──────────────────────────────────────────────
 
@@ -97,6 +134,9 @@ abstract final class MembershipCopy {
             'version of Billfern.',
       FreeMembership(reason: FreeReason.neverPurchased) =>
         "You're on Billfern Free.",
+      FreeMembership(reason: FreeReason.accountRequired) =>
+        "You're on Billfern Free. Sign in to upgrade to Billfern Pro or "
+            'restore a purchase.',
       FreeMembership(reason: FreeReason.expired, :final endedAt) =>
         'Your Billfern Pro membership ended${on(endedAt)}. '
             "You're on Billfern Free.",
@@ -137,6 +177,7 @@ abstract final class MembershipCopy {
   static String? store(PurchaseStore store) => switch (store) {
     PurchaseStore.appStore => 'App Store',
     PurchaseStore.playStore => 'Google Play',
+    PurchaseStore.testStore => 'RevenueCat Test Store',
     PurchaseStore.unknown => null,
   };
 
@@ -194,8 +235,20 @@ abstract final class MembershipCopy {
       'This store account already has Billfern Pro. Try Restore purchases.',
     PurchaseFailure.purchasesUnavailable =>
       "Purchases aren't available in this version of Billfern.",
+    PurchaseFailure.accountRequired =>
+      'Sign in to your Billfern account to buy or restore Billfern Pro.',
+    PurchaseFailure.ownedByAnotherAccount => ownedElsewhere,
+    PurchaseFailure.verificationFailed =>
+      "We couldn't verify the store's answer, so nothing was changed. "
+          'Try again later.',
     PurchaseFailure.unknown => 'Something went wrong. Try again.',
   };
+
+  /// A store purchase linked to a different Billfern account (case 7).
+  static const String ownedElsewhere =
+      'This store account\'s Billfern Pro belongs to a different Billfern '
+      'account, so it wasn\'t moved to this one. Sign in to the account '
+      'that bought it, or contact support if you no longer have access.';
 
   // ── Usage and ownership ──────────────────────────────────────────────
 
@@ -394,5 +447,7 @@ abstract final class MembershipCopy {
   /// Shown in the account deletion sheet while Pro is active (spec 12.2).
   static const String deletionNotice =
       "Deleting your account doesn't cancel Billfern Pro. Cancel it in your "
-      'App Store or Google Play subscription settings.';
+      'App Store or Google Play subscription settings. A new account, even '
+      "with the same email, doesn't receive this purchase automatically; "
+      'contact support if you need it moved.';
 }

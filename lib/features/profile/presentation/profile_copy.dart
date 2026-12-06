@@ -1,9 +1,10 @@
 import '../domain/display_name.dart';
 import '../domain/user_profile.dart';
+import 'providers/profile_providers.dart';
 
 /// Every word the profile screens and the Settings profile card show.
-/// The name is stored on this device only (M2); nothing here claims it is
-/// synced to an account.
+/// A name is only described as synced once the account confirmed it
+/// (M3); guests and local-only builds keep it on this device.
 abstract final class ProfileCopy {
   static const String title = 'Profile';
   static const String settingsTitle = 'Personal profile';
@@ -18,6 +19,9 @@ abstract final class ProfileCopy {
   static const String emailLabel = 'Email';
   static const String emailNote =
       "Your sign-in email. It can't be changed in Billfern yet.";
+  static const String emailChangeNote =
+      'Your sign-in email. Changing it needs a code sent to both addresses.';
+  static const String changeEmail = 'Change email';
 
   static String kind(ProfileAccountKind kind) => switch (kind) {
     ProfileAccountKind.guest => 'Guest · no account',
@@ -29,10 +33,23 @@ abstract final class ProfileCopy {
   static String settingsSummary(UserProfile profile) => kind(profile.kind);
 
   /// Where the name lives. Never claims a remote copy.
-  static String storageNote(ProfileAccountKind kind) => switch (kind) {
-    ProfileAccountKind.account =>
+  static String storageNote(
+    ProfileAccountKind kind, [
+    ProfileSyncStatus sync = ProfileSyncStatus.localOnly,
+  ]) => switch ((kind, sync)) {
+    (ProfileAccountKind.account, ProfileSyncStatus.localOnly) =>
       "Saved on this device only. Your name isn't synced to your account "
-          "yet, so other devices won't show it.",
+          "in this version, so other devices won't show it.",
+    (ProfileAccountKind.account, ProfileSyncStatus.pending) =>
+      "Saved on this device. It's added to your account when you're "
+          'online.',
+    (ProfileAccountKind.account, ProfileSyncStatus.syncing) =>
+      'Saved on this device. Syncing with your account…',
+    (ProfileAccountKind.account, ProfileSyncStatus.synced) =>
+      'Saved to your account and this device.',
+    (ProfileAccountKind.account, ProfileSyncStatus.failed) =>
+      "Saved on this device. Syncing with your account didn't work; "
+          "we'll try again.",
     _ => 'Saved on this device only.',
   };
 

@@ -21,7 +21,11 @@ enum PurchasePreviewScenario { success, pending, cancel, error }
 /// - Nothing is charged, no receipt exists, and its state is held in
 ///   memory per identity for the running session only.
 class PreviewPurchaseProvider implements PurchaseProvider {
-  PreviewPurchaseProvider(this.scenario, {this.clock = DateTime.now});
+  PreviewPurchaseProvider(
+    this.scenario, {
+    this.clock = DateTime.now,
+    this.requiresAccount = false,
+  });
 
   final PurchasePreviewScenario scenario;
   final DateTime Function() clock;
@@ -37,16 +41,26 @@ class PreviewPurchaseProvider implements PurchaseProvider {
   /// The configured preview, or `null` (always `null` in release builds).
   static PreviewPurchaseProvider? fromEnvironment() => kReleaseMode
       ? null
-      : parse(const String.fromEnvironment('BILLFERN_PURCHASE_PREVIEW'));
+      : parse(
+          const String.fromEnvironment('BILLFERN_PURCHASE_PREVIEW'),
+          requiresAccount: const bool.fromEnvironment(
+            'BILLFERN_PURCHASE_PREVIEW_ACCOUNT',
+          ),
+        );
 
   /// [raw] as a preview, or `null` when empty or unknown.
   static PreviewPurchaseProvider? parse(
     String raw, {
     DateTime Function() clock = DateTime.now,
+    bool requiresAccount = false,
   }) {
     for (final scenario in PurchasePreviewScenario.values) {
       if (scenario.name == raw) {
-        return PreviewPurchaseProvider(scenario, clock: clock);
+        return PreviewPurchaseProvider(
+          scenario,
+          clock: clock,
+          requiresAccount: requiresAccount,
+        );
       }
     }
     return null;
@@ -57,6 +71,14 @@ class PreviewPurchaseProvider implements PurchaseProvider {
 
   @override
   bool get isDevelopmentPreview => true;
+
+  @override
+  BillingEnvironment get environment => BillingEnvironment.developmentPreview;
+
+  /// The preview simulates the account requirement too, so the guest
+  /// sign-in flow can be reviewed (`BILLFERN_PURCHASE_PREVIEW_ACCOUNT=true`).
+  @override
+  final bool requiresAccount;
 
   @override
   Future<void> initialize() async {}

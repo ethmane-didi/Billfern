@@ -66,6 +66,19 @@ class FakePurchaseProvider implements PurchaseProvider {
   @override
   bool get isDevelopmentPreview => developmentPreview;
 
+  /// Simulates RevenueCat's account requirement (guests never looked up).
+  bool accountRequired = false;
+
+  @override
+  bool get requiresAccount => accountRequired;
+
+  BillingEnvironment billingEnvironment = BillingEnvironment.store;
+
+  @override
+  BillingEnvironment get environment => developmentPreview
+      ? BillingEnvironment.developmentPreview
+      : billingEnvironment;
+
   @override
   Future<void> initialize() async {
     log.add('initialize');

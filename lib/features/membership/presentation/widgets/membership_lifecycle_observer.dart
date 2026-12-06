@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../profile/presentation/providers/profile_providers.dart';
 import '../providers/membership_providers.dart';
 
 /// Keeps the membership controller alive for the whole app and refreshes
@@ -24,7 +25,11 @@ class _MembershipLifecycleObserverState
   void initState() {
     super.initState();
     _listener = AppLifecycleListener(
-      onResume: () => ref.read(membershipProvider.notifier).onResume(),
+      onResume: () {
+        ref.read(membershipProvider.notifier).onResume();
+        // The account's display name too (M3; inert without an account).
+        ref.read(profileProvider.notifier).onResume();
+      },
     );
   }
 
@@ -39,6 +44,7 @@ class _MembershipLifecycleObserverState
     // Listening (not watching) keeps the controller alive without
     // rebuilding the app when the membership changes.
     ref.listen(membershipProvider, (_, _) {});
+    ref.listen(profileProvider, (_, _) {});
     return widget.child;
   }
 }

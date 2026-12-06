@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to config/revenuecat.json (git-ignored) and pass it with --dart-define-from-file=config/revenuecat.json. Only RevenueCat PUBLIC SDK keys belong here (appl_, goog_, test_). Never a secret key (sk_), App Store Connect key, Play service account, signing file or token. BILLFERN_BILLING is 'store' (App Store / Google Play through RevenueCat) or 'testStore' (RevenueCat Test Store, honoured in debug builds only). Placeholders below are rejected by the app.",
+  "BILLFERN_BILLING": "testStore",
+  "REVENUECAT_TEST_STORE_API_KEY": "test_YOUR_TEST_STORE_PUBLIC_KEY",
+  "REVENUECAT_APPLE_API_KEY": "appl_YOUR_APP_STORE_PUBLIC_KEY",
+  "REVENUECAT_GOOGLE_API_KEY": "goog_YOUR_PLAY_STORE_PUBLIC_KEY"
+}

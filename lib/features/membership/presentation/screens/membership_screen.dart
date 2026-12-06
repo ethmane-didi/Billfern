@@ -18,6 +18,7 @@ import '../../domain/subscription_limit.dart';
 import '../membership_copy.dart';
 import '../providers/membership_providers.dart';
 import '../widgets/membership_widgets.dart';
+import '../widgets/purchase_account_sheet.dart';
 
 /// Settings → My membership (`/settings/membership`). Shows only what
 /// `membershipProvider` holds for the active identity; never derives or
@@ -58,8 +59,8 @@ class MembershipScreen extends ConsumerWidget {
                 : context.go(AppDestination.settings.path),
           ),
           const SizedBox(height: AppSpacing.xl),
-          if (view.isDevelopmentPreview) ...[
-            const DevelopmentPreviewBadge(),
+          if (MembershipCopy.environmentLabel(view) case final label?) ...[
+            DevelopmentPreviewBadge(label: label),
             const SizedBox(height: AppSpacing.md),
           ],
           MembershipStatusCard(view: view),
@@ -151,7 +152,11 @@ class MembershipScreen extends ConsumerWidget {
         SecondaryButton(
           label: MembershipCopy.restore,
           isLoading: restoring,
-          onPressed: busy ? null : controller.restore,
+          onPressed: busy
+              ? null
+              : view.requiresSignIn
+              ? () => startPurchaseSignIn(context)
+              : controller.restore,
         ),
       ] else ...[
         const SizedBox(height: AppSpacing.sm),

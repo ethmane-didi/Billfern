@@ -11,7 +11,12 @@ enum ProfileOrigin {
 /// notifications.
 @immutable
 class LocalProfile {
-  const LocalProfile({this.displayName, this.updatedAt});
+  const LocalProfile({
+    this.displayName,
+    this.updatedAt,
+    this.pendingSync = false,
+    this.synced = false,
+  });
 
   static const LocalProfile empty = LocalProfile();
 
@@ -21,6 +26,23 @@ class LocalProfile {
   /// When it was last changed on this device (UTC).
   final DateTime? updatedAt;
 
+  /// Accounts only: a change made on this device that the account doesn't
+  /// have yet. It is sent on the next sync and wins over the account's
+  /// value (the latest deliberate edit on this device).
+  final bool pendingSync;
+
+  /// Accounts only: this record has been reconciled with the account at
+  /// least once (a name saved before sync existed is uploaded first rather
+  /// than replaced by an empty account value).
+  final bool synced;
+
+  LocalProfile copyWith({bool? pendingSync, bool? synced}) => LocalProfile(
+    displayName: displayName,
+    updatedAt: updatedAt,
+    pendingSync: pendingSync ?? this.pendingSync,
+    synced: synced ?? this.synced,
+  );
+
   ProfileOrigin get origin => ProfileOrigin.thisDevice;
 
   bool get hasName => displayName != null;
@@ -29,10 +51,12 @@ class LocalProfile {
   bool operator ==(Object other) =>
       other is LocalProfile &&
       other.displayName == displayName &&
-      other.updatedAt == updatedAt;
+      other.updatedAt == updatedAt &&
+      other.pendingSync == pendingSync &&
+      other.synced == synced;
 
   @override
-  int get hashCode => Object.hash(displayName, updatedAt);
+  int get hashCode => Object.hash(displayName, updatedAt, pendingSync, synced);
 
   @override
   String toString() => 'LocalProfile(hasName: $hasName)';

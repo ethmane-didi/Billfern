@@ -128,6 +128,25 @@ class PurchaseProviderException implements Exception {
   String toString() => 'PurchaseProviderException($failure)';
 }
 
+/// Which billing system a provider talks to. The UI labels everything
+/// that isn't a real store purchase.
+enum BillingEnvironment {
+  /// No provider in this build: nothing can be bought.
+  unavailable,
+
+  /// `PreviewPurchaseProvider`: simulated in the app (debug and profile
+  /// builds only).
+  developmentPreview,
+
+  /// RevenueCat Test Store: simulated by RevenueCat (debug builds only).
+  testStore,
+
+  /// The App Store or Google Play through RevenueCat. Whether a given
+  /// purchase was a sandbox purchase comes from the provider
+  /// (`EntitlementSnapshot.isSandbox`), never from the build.
+  store,
+}
+
 /// The purchase system (RevenueCat in M3). Billfern never trusts a local
 /// flag: Pro comes only from [CustomerInfo] this returns. Every method may
 /// throw [PurchaseProviderException].
@@ -138,6 +157,14 @@ abstract interface class PurchaseProvider {
   /// True only for the development preview provider: nothing it reports is
   /// a real purchase, and the UI says so. Always false in release builds.
   bool get isDevelopmentPreview;
+
+  /// The billing system behind this provider.
+  BillingEnvironment get environment;
+
+  /// True when purchases and restores belong to a signed-in Billfern
+  /// account (RevenueCat in M3): guests are on Free, are never looked up
+  /// with the provider, and are asked to sign in before buying.
+  bool get requiresAccount;
 
   /// Prepares the provider. Safe to call more than once.
   Future<void> initialize();
@@ -168,7 +195,8 @@ abstract interface class PurchaseProvider {
   Future<Uri?> managementUrl();
 }
 
-/// The production default until M3: purchases aren't available, so nobody
+/// The default when no purchase system is configured: purchases aren't
+/// available, so nobody
 /// is ever Pro and no purchase can succeed. Never fabricates a membership.
 class UnavailablePurchaseProvider implements PurchaseProvider {
   const UnavailablePurchaseProvider();
@@ -181,6 +209,12 @@ class UnavailablePurchaseProvider implements PurchaseProvider {
 
   @override
   bool get isDevelopmentPreview => false;
+
+  @override
+  BillingEnvironment get environment => BillingEnvironment.unavailable;
+
+  @override
+  bool get requiresAccount => false;
 
   @override
   Future<void> initialize() async {}
