@@ -13,6 +13,9 @@ import '../../features/insights/presentation/screens/insights_screen.dart';
 import '../../features/onboarding/domain/onboarding_step.dart';
 import '../../features/onboarding/presentation/providers/onboarding_providers.dart';
 import '../../features/onboarding/presentation/screens/welcome_screen.dart';
+import '../../features/membership/presentation/screens/membership_screen.dart';
+import '../../features/membership/presentation/screens/paywall_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/settings/presentation/screens/currency_preference_screen.dart';
 import '../../features/notifications/presentation/screens/notification_centre_screen.dart';
 import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
@@ -61,6 +64,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const WelcomeScreen(),
       ),
       ..._accountRoutes,
+      // The paywall opens full-screen above the shell, from any tab.
+      GoRoute(
+        path: AppRoutes.upgrade,
+        name: AppRoutes.upgradeName,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const PaywallScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
@@ -99,6 +109,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.notificationsSegment,
                 name: AppRoutes.notificationsName,
                 builder: (context, state) => const NotificationSettingsScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.profileSegment,
+                name: AppRoutes.profileName,
+                builder: (context, state) => const ProfileScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.membershipSegment,
+                name: AppRoutes.membershipName,
+                builder: (context, state) => const MembershipScreen(),
               ),
             ],
           ),
@@ -235,6 +255,23 @@ abstract final class AppRoutes {
 
   /// Renewal-reminder settings, pushed inside the Settings tab.
   static const String notifications = '/settings/$notificationsSegment';
+
+  static const String profileSegment = 'profile';
+  static const String profileName = 'profile';
+
+  /// The personal profile, pushed inside the Settings tab.
+  static const String profile = '/settings/$profileSegment';
+
+  static const String membershipSegment = 'membership';
+  static const String membershipName = 'membership';
+
+  /// My membership, pushed inside the Settings tab.
+  static const String membership = '/settings/$membershipSegment';
+
+  static const String upgradeName = 'upgrade';
+
+  /// The Billfern Pro plans (paywall), full screen above the shell.
+  static const String upgrade = '/membership/upgrade';
 
   static const String notificationCentreSegment = 'notifications';
   static const String notificationCentreName = 'notificationCentre';

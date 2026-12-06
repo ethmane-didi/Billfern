@@ -27,6 +27,7 @@ class FakePurchaseProvider implements PurchaseProvider {
   PurchaseFailure? failCustomerInfo;
   PurchaseFailure? failPurchase;
   PurchaseFailure? failRestore;
+  PurchaseFailure? failOffers;
 
   /// When set, `customerInfo` waits for it before answering.
   Completer<void>? holdCustomerInfo;
@@ -59,6 +60,12 @@ class FakePurchaseProvider implements PurchaseProvider {
   @override
   bool get isAvailable => available;
 
+  /// Lets tests show the development-preview presentation.
+  bool developmentPreview = false;
+
+  @override
+  bool get isDevelopmentPreview => developmentPreview;
+
   @override
   Future<void> initialize() async {
     log.add('initialize');
@@ -85,6 +92,7 @@ class FakePurchaseProvider implements PurchaseProvider {
   @override
   Future<List<MembershipOffer>> offers() async {
     log.add('offers');
+    if (failOffers != null) _throw(failOffers!);
     return offerList;
   }
 

@@ -5,9 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/providers/currency_providers.dart';
-import '../../../../shared/providers/user_provider.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/currency_selector.dart';
+import '../../../profile/presentation/providers/profile_providers.dart';
 import '../providers/dashboard_providers.dart';
 
 /// Hero figure on the gradient: greeting, total monthly spending in the
@@ -20,7 +20,9 @@ class SpendingOverview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final summary = ref.watch(spendingSummaryProvider);
     final greeting = ref.watch(greetingProvider);
-    final user = ref.watch(currentUserProvider);
+    final name = ref.watch(
+      currentProfileProvider.select((profile) => profile.greetingName),
+    );
     final dueThisWeek = ref.watch(dueThisWeekProvider);
     final converter = ref.watch(moneyConverterProvider);
 
@@ -38,7 +40,7 @@ class SpendingOverview extends ConsumerWidget {
           container: true,
           header: true,
           child: Text(
-            '$greeting, ${user.firstName}',
+            name == null ? greeting : '$greeting, $name',
             textAlign: TextAlign.center,
             style: AppTypography.bodyLarge.copyWith(color: AppColors.textMuted),
           ),

@@ -2,8 +2,10 @@
 ///
 /// Implemented by `MethodChannelDeviceGateway`, with the native side in
 /// `ios/Runner/AppDelegate.swift` and `MainActivity.kt`. The channel exposes
-/// nothing but the device's IANA time-zone id and opening the app's
-/// notification settings, and accepts no arguments from Dart beyond the
+/// nothing but the device's IANA time-zone id, opening the app's
+/// notification settings and (Phase 8, `AppInfoGateway` in
+/// `core/platform/app_info.dart`) the app version, and accepts no
+/// arguments from Dart beyond the
 /// method name.
 abstract interface class DeviceGateway {
   /// The channel name shared with the native code.

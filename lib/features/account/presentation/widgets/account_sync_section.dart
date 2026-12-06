@@ -219,7 +219,32 @@ class _AccountCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           _ConflictCard(conflict: conflict),
         ],
-        const SizedBox(height: AppSpacing.sm),
+      ],
+    );
+  }
+}
+
+/// Settings → Data & security: Sign out and Delete account for a signed-in
+/// account (nothing otherwise). Available for every membership; both keep
+/// their confirmations.
+class AccountSecurityActions extends ConsumerWidget {
+  const AccountSecurityActions({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(authControllerProvider) is! SignedIn) {
+      return const SizedBox.shrink();
+    }
+    final sync = ref.watch(syncControllerProvider);
+    return _InfoCard(
+      icon: LucideIcons.userCog,
+      title: 'Your account',
+      message:
+          'Signing out keeps your account data in the cloud and hides it on '
+          'this device until you sign in again. Deleting your account '
+          'removes it permanently.',
+      children: [
+        const SizedBox(height: AppSpacing.md),
         SecondaryButton(
           label: 'Sign out',
           icon: LucideIcons.logOut,
@@ -403,7 +428,7 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
   }
 }
 
-/// Settings → Data on this device: explicitly confirmed local reset.
+/// Settings → Data & security: explicitly confirmed local reset.
 class LocalDataSection extends ConsumerWidget {
   const LocalDataSection({super.key});
 

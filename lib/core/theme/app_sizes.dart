@@ -33,6 +33,9 @@ abstract final class AppSizes {
 
   // Avatars & badges
   static const double avatar = 48;
+
+  /// The profile screen's avatar.
+  static const double avatarLarge = 72;
   static const double badgeDot = 9;
 
   // Dashboard

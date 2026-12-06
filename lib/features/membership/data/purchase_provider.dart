@@ -135,6 +135,10 @@ abstract interface class PurchaseProvider {
   /// False when this build can't make purchases (no provider configured).
   bool get isAvailable;
 
+  /// True only for the development preview provider: nothing it reports is
+  /// a real purchase, and the UI says so. Always false in release builds.
+  bool get isDevelopmentPreview;
+
   /// Prepares the provider. Safe to call more than once.
   Future<void> initialize();
 
@@ -174,6 +178,9 @@ class UnavailablePurchaseProvider implements PurchaseProvider {
 
   @override
   bool get isAvailable => false;
+
+  @override
+  bool get isDevelopmentPreview => false;
 
   @override
   Future<void> initialize() async {}

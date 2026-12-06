@@ -53,6 +53,11 @@ dependencies:
   # Already used by supabase_flutter; direct for the request-timeout client.
   http: ^1.6.0
   connectivity_plus: ^7.3.2
+  # Phase 8 M2: opens configured help, legal, review, feedback (mailto:)
+  # and store-management links. Already resolved through supabase_flutter.
+  url_launcher: ^6.3.3
+  # Phase 8 M2: shares the user's data export file (system share sheet).
+  share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

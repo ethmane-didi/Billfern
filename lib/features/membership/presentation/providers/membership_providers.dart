@@ -9,6 +9,7 @@ import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../data/membership_cache_repository.dart';
+import '../../data/purchase_preview.dart';
 import '../../data/purchase_provider.dart';
 import '../../domain/feature_access.dart';
 import '../../domain/membership.dart';
@@ -17,9 +18,13 @@ import '../../domain/subscription_limit.dart';
 
 /// The purchase system. Until M3 every build uses
 /// [UnavailablePurchaseProvider]: nobody is Pro and nothing can be bought.
-/// Tests override it with a fake.
+/// Debug and profile builds may opt into the labelled development preview
+/// (`BILLFERN_PURCHASE_PREVIEW`); release builds never can. Tests override
+/// it with a fake.
 final purchaseProviderProvider = Provider<PurchaseProvider>(
-  (ref) => const UnavailablePurchaseProvider(),
+  (ref) =>
+      PreviewPurchaseProvider.fromEnvironment() ??
+      const UnavailablePurchaseProvider(),
 );
 
 /// A development-only membership, from
@@ -77,6 +82,7 @@ class MembershipView {
     this.verification = VerificationStatus.idle,
     this.lastFailure,
     this.purchasesAvailable = true,
+    this.isDevelopmentPreview = false,
   });
 
   final MembershipState membership;
@@ -91,6 +97,11 @@ class MembershipView {
   /// False when this build can't make purchases.
   final bool purchasesAvailable;
 
+  /// True when the membership or the purchase provider is a development
+  /// simulation (`BILLFERN_PRO_OVERRIDE` or `BILLFERN_PURCHASE_PREVIEW`,
+  /// both ignored in release builds). The UI labels it as such.
+  final bool isDevelopmentPreview;
+
   MembershipView copyWith({
     MembershipState? membership,
     PurchaseActivity? activity,
@@ -103,6 +114,7 @@ class MembershipView {
     verification: verification ?? this.verification,
     lastFailure: clearFailure ? null : (lastFailure ?? this.lastFailure),
     purchasesAvailable: purchasesAvailable,
+    isDevelopmentPreview: isDevelopmentPreview,
   );
 
   @override
@@ -112,7 +124,8 @@ class MembershipView {
       other.activity == activity &&
       other.verification == verification &&
       other.lastFailure == lastFailure &&
-      other.purchasesAvailable == purchasesAvailable;
+      other.purchasesAvailable == purchasesAvailable &&
+      other.isDevelopmentPreview == isDevelopmentPreview;
 
   @override
   int get hashCode => Object.hash(
@@ -121,6 +134,7 @@ class MembershipView {
     verification,
     lastFailure,
     purchasesAvailable,
+    isDevelopmentPreview,
   );
 
   @override
@@ -179,7 +193,14 @@ class MembershipController extends Notifier<MembershipView> {
           ? PurchaseIdentity.anonymous
           : PurchaseIdentity.account(userId);
     }
-    if (debug != null) return MembershipView(membership: debug);
+    if (debug != null) {
+      // A simulated membership: shown, labelled, never purchasable.
+      return MembershipView(
+        membership: debug,
+        purchasesAvailable: false,
+        isDevelopmentPreview: true,
+      );
+    }
     if (!_provider.isAvailable) {
       return const MembershipView(
         membership: FreeMembership(FreeReason.purchasesUnavailable),
@@ -213,6 +234,7 @@ class MembershipController extends Notifier<MembershipView> {
           ? const UnknownMembership(UnknownReason.loading)
           : MembershipPolicy.fromCache(cache, _now()),
       verification: VerificationStatus.refreshing,
+      isDevelopmentPreview: _provider.isDevelopmentPreview,
     );
   }
 
@@ -334,6 +356,43 @@ class MembershipController extends Notifier<MembershipView> {
     });
   }
 
+  /// The plans for the paywall, telling "none offered" apart from a
+  /// failure. Never fabricates an offer.
+  Future<OffersResult> loadOffers() async {
+    if (!_provider.isAvailable) return const OffersUnavailable();
+    final generation = _generation;
+    return _queue.run(() async {
+      if (!_isCurrent(generation)) return const OffersUnavailable();
+      try {
+        final offers = await _provider.offers();
+        return OffersLoaded(List.unmodifiable(offers));
+      } on PurchaseProviderException catch (e) {
+        return OffersFailed(e.failure);
+      } on Object {
+        return const OffersFailed(PurchaseFailure.unknown);
+      }
+    });
+  }
+
+  /// Where the store lets the customer manage the membership, if the
+  /// provider knows. `null` otherwise (the screen then explains where to
+  /// find it in the store).
+  Future<Uri?> managementUrl() async {
+    if (!_provider.isAvailable) return null;
+    try {
+      return await _provider.managementUrl();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Clears a finished purchase or restore result (after it was shown).
+  void acknowledgeActivity() {
+    if (!state.activity.isBusy && state.activity != PurchaseActivity.pending) {
+      state = state.copyWith(activity: PurchaseActivity.idle);
+    }
+  }
+
   PurchaseActivity _finish(int generation, PurchaseActivity activity) {
     if (_isCurrent(generation)) state = state.copyWith(activity: activity);
     return activity;
@@ -416,6 +475,30 @@ class MembershipController extends Notifier<MembershipView> {
       lastFailure: failure,
     );
   }
+}
+
+/// The paywall's plans.
+sealed class OffersResult {
+  const OffersResult();
+}
+
+/// The provider's plans (possibly none).
+final class OffersLoaded extends OffersResult {
+  const OffersLoaded(this.offers);
+
+  final List<MembershipOffer> offers;
+}
+
+/// Purchases aren't available in this build (or the identity changed).
+final class OffersUnavailable extends OffersResult {
+  const OffersUnavailable();
+}
+
+/// The provider couldn't load the plans; retrying may help.
+final class OffersFailed extends OffersResult {
+  const OffersFailed(this.failure);
+
+  final PurchaseFailure failure;
 }
 
 final membershipProvider =

@@ -5,6 +5,7 @@ import 'package:sembast/sembast.dart';
 
 import '../../features/insights/data/insight_state_repository.dart';
 import '../../features/membership/data/membership_cache_repository.dart';
+import '../../features/profile/data/profile_repository.dart';
 import '../../features/notifications/data/notification_preferences_repository.dart';
 import '../../features/sync/data/sync_store.dart';
 import 'subscription_database.dart';
@@ -53,7 +54,8 @@ class LocalIdentity {
 
 /// An opened local database for one [identity]: subscriptions, insight
 /// state (budget, review marks, dismissals), renewal-reminder settings,
-/// the membership verification cache, plus sync state for accounts.
+/// the membership verification cache, the personal profile, plus sync
+/// state for accounts.
 class LocalStore {
   LocalStore({
     required this.identity,
@@ -62,6 +64,7 @@ class LocalStore {
     required this.insightState,
     required this.notificationSettings,
     required this.membership,
+    required this.profile,
     this.sync,
   });
 
@@ -82,6 +85,10 @@ class LocalStore {
   /// (device-local, never synced), so it shares this identity's
   /// isolation, erase and deletion and is never read for another identity.
   final MembershipCacheRepository membership;
+
+  /// The personal profile (display name) in the same file, device-local in
+  /// M2, so a name never crosses identities and is erased with the file.
+  final ProfileRepository profile;
 
   /// Outbox, versions, cursor and conflicts. `null` for the guest store.
   final SyncStore? sync;
@@ -132,6 +139,7 @@ class SembastLocalStoreOpener implements LocalStoreOpener {
         subscriptions,
       ),
       membership: await SembastMembershipCacheRepository.open(database),
+      profile: await SembastProfileRepository.open(database),
       sync: sync,
     );
   }
