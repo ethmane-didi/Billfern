@@ -373,6 +373,9 @@ void main() {
       expect(find.byKey(const ValueKey('neutral-avatar')), findsNothing);
 
       await openTab(tester, AppDestination.settings);
+      // The profile screen is still on the Settings branch; tapping the
+      // active tab again returns to its root.
+      await openTab(tester, AppDestination.settings);
       expect(
         find.bySemanticsLabel(
           '${ProfileCopy.settingsTitle}, Ana María, On this device',

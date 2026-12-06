@@ -81,7 +81,11 @@ class ProfileController extends Notifier<LocalProfile> {
       try {
         await repository.save(next);
       } on Object {
-        return ProfileSaveResult.failed;
+        // A write that outlived its identity (whose file may already be
+        // closed) is stale, not a storage failure.
+        return _isCurrent(generation)
+            ? ProfileSaveResult.failed
+            : ProfileSaveResult.stale;
       }
       if (!_isCurrent(generation)) return ProfileSaveResult.stale;
       state = next;
