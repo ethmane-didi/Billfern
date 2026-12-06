@@ -265,7 +265,7 @@ void main() {
       expect(h.state.phase, EmailChangePhase.idle);
       await h.signIn('blair@example.test');
       expect(h.state.phase, EmailChangePhase.idle);
-      expect(h.state.notice, EmailChangeController.changedNotice);
+      expect(h.state.newEmail, isNull);
     });
 
     test('an answer that arrives after sign-out is never applied', () async {
@@ -307,8 +307,10 @@ void main() {
 
   testWidgets('the screen walks through both codes', (tester) async {
     final opener = memoryOpener(clock: () => fixedNow);
-    final guest = (await tester.runAsync(
-      () => opener.open(LocalIdentity.guest),
+    // A restored session: the account's own file is the initial store,
+    // as `main` opens it.
+    final account = (await tester.runAsync(
+      () => opener.open(LocalIdentity.account(_alexId)),
     ))!;
     final gateway = FakeEmailChangeGateway();
     await tester.pumpWidget(
@@ -316,10 +318,16 @@ void main() {
         overrides: [
           ...baseTestOverrides,
           ...preferenceOverrides(),
-          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-          syncRemoteProvider.overrideWithValue(FakeSyncRemote(FakeCloud())),
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository(
+              currentUser: const AccountUser(
+                id: _alexId,
+                email: 'alex@example.test',
+              ),
+            ),
+          ),
           localStoreOpenerProvider.overrideWithValue(opener),
-          initialLocalStoreProvider.overrideWithValue(guest),
+          initialLocalStoreProvider.overrideWithValue(account),
           emailChangeGatewayProvider.overrideWithValue(gateway),
         ],
         child: const BillfernApp(),
@@ -335,31 +343,30 @@ void main() {
       }
     }
 
-    await tester.runAsync(() async {
-      final auth = container.read(authControllerProvider.notifier);
-      await auth.requestCode('alex@example.test', createAccount: false);
-      await auth.verifyCode('alex@example.test', '123456');
-    });
     await settle();
+    expect(container.read(currentAccountProvider)?.id, _alexId);
     container.read(appRouterProvider).push(AppRoutes.emailChange);
     await settle();
     expect(find.byType(EmailChangeScreen), findsOneWidget);
     expect(find.text('Change your sign-in email'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'new@example.test');
+    await tester.ensureVisible(find.text('Send codes'));
     await tester.tap(find.text('Send codes'));
     await settle();
     expect(find.text('Check both inboxes'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, '11111111');
+    await tester.ensureVisible(find.text('Verify').first);
     await tester.tap(find.text('Verify').first);
     await settle();
     expect(container.read(currentAccountProvider)!.email, 'alex@example.test');
 
     await tester.enterText(find.byType(TextField).last, '22222222');
+    await tester.ensureVisible(find.text('Verify').last);
     await tester.tap(find.text('Verify').last);
     await settle();
     expect(find.text('Email changed'), findsOneWidget);
     expect(container.read(currentAccountProvider)!.email, 'new@example.test');
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

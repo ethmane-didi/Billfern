@@ -126,7 +126,7 @@ void main() {
     expect(find.text(MembershipCopy.signInToContinue), findsOneWidget);
 
     // Choose monthly, then continue.
-    await tapVisible(tester, find.bySemanticsLabel(RegExp('^Monthly')));
+    await tapVisible(tester, find.bySemanticsLabel(RegExp('^Monthly, ')));
     await tapVisible(tester, find.text(MembershipCopy.signInToContinue));
     await tester.pumpAndSettle();
     expect(find.text(MembershipCopy.accountTitle), findsOneWidget);
