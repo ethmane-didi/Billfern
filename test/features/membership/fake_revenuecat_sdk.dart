@@ -39,6 +39,7 @@ rc.CustomerInfo customer(
   rc.EntitlementInfo? pro, {
   String? managementUrl,
   rc.VerificationResult verification = rc.VerificationResult.verified,
+  String requestDate = '2026-11-24T09:00:00Z',
 }) => rc.CustomerInfo(
   rc.EntitlementInfos(
     {RevenueCatProducts.entitlement: ?pro},
@@ -52,7 +53,7 @@ rc.CustomerInfo customer(
   '2026-11-01T00:00:00Z',
   'original',
   const {},
-  '2026-11-24T09:00:00Z',
+  requestDate,
   managementURL: managementUrl,
 );
 

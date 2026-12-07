@@ -52,6 +52,13 @@ void main() {
             verifiedAt: DateTime.utc(2026, 11, 1),
           ),
         ),
+        MembershipCache(
+          verification: VerificationRecord(
+            snapshot: activePro(expiresAt: DateTime.utc(2027, 1, 1)),
+            verifiedAt: DateTime.utc(2026, 11, 24, 9),
+            observedAt: DateTime.utc(2026, 11, 22, 7),
+          ),
+        ),
       ];
       for (final cache in shapes) {
         expect(
@@ -59,6 +66,18 @@ void main() {
           cache,
         );
       }
+    });
+
+    test('the answer time is optional (M3 records) and strict', () {
+      final map = MembershipCacheCodec.toMap(_proCache);
+      final verification = (map['verification']! as Map<String, Object?>);
+      expect(verification.containsKey('observedAt'), isFalse);
+      expect(MembershipCacheCodec.fromMap(map), _proCache);
+      final bad = {
+        ...map,
+        'verification': {...verification, 'observedAt': 'yesterday'},
+      };
+      expect(MembershipCacheCodec.fromMap(bad), isNull);
     });
 
     test('anything malformed decodes to null (never Pro)', () {

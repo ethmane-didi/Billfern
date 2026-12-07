@@ -446,6 +446,33 @@ void main() {
       expect(sdk.log, contains('invalidateCustomerInfoCache'));
     });
 
+    test('every answer carries RevenueCat\'s requestDate as observedAt '
+        '(ordering only, never trusted time)', () async {
+      final (:provider, :sdk) = _provider();
+      sdk.customers[_alexId] = customer(
+        entitlement(),
+        requestDate: '2026-11-20T08:00:00Z',
+      );
+      await provider.identify(_alex);
+      final info = await provider.customerInfo();
+      expect(info.observedAt, DateTime.utc(2026, 11, 20, 8));
+      expect(info.serverTime, isNull);
+      final restored = await provider.restore();
+      expect(restored.observedAt, DateTime.utc(2026, 11, 20, 8));
+      final pushed = expectLater(
+        provider.updates,
+        emits(
+          isA<CustomerInfo>().having(
+            (i) => i.observedAt,
+            'observedAt',
+            DateTime.utc(2026, 11, 24, 9),
+          ),
+        ),
+      );
+      sdk.push(customer(entitlement()));
+      await pushed;
+    });
+
     test(
       'a stale "active" answer past its expiry is not verification',
       () async {

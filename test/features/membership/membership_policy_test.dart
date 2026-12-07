@@ -198,4 +198,90 @@ void main() {
       expect(server.verification!.verifiedAt, _verified);
     });
   });
+
+  group('answer ordering and freshness (M4)', () {
+    MembershipCache observed(DateTime? at) => MembershipCache(
+      verification: VerificationRecord(
+        snapshot: activePro(expiresAt: _expires),
+        verifiedAt: _verified,
+        observedAt: at,
+      ),
+    );
+
+    test('an answer older than the stored one is outdated', () {
+      final cache = observed(_verified);
+      expect(
+        MembershipPolicy.isOutdated(
+          cache,
+          _verified.subtract(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+      expect(MembershipPolicy.isOutdated(cache, _verified), isFalse);
+      expect(
+        MembershipPolicy.isOutdated(
+          cache,
+          _verified.add(const Duration(minutes: 1)),
+        ),
+        isFalse,
+      );
+    });
+
+    test('without timestamps nothing is outdated', () {
+      expect(MembershipPolicy.isOutdated(observed(null), _verified), isFalse);
+      expect(MembershipPolicy.isOutdated(observed(_verified), null), isFalse);
+      expect(
+        MembershipPolicy.isOutdated(MembershipCache.empty, _verified),
+        isFalse,
+      );
+    });
+
+    test('only an answer produced close to the device time is fresh', () {
+      expect(MembershipPolicy.isFresh(null, _verified), isTrue);
+      expect(MembershipPolicy.isFresh(_verified, _verified), isTrue);
+      expect(
+        MembershipPolicy.isFresh(
+          _verified.subtract(const Duration(minutes: 15)),
+          _verified,
+        ),
+        isTrue,
+      );
+      expect(
+        MembershipPolicy.isFresh(
+          _verified.subtract(const Duration(minutes: 16)),
+          _verified,
+        ),
+        isFalse,
+        reason: 'a cached answer',
+      );
+      expect(
+        MembershipPolicy.isFresh(
+          _verified.add(const Duration(hours: 2)),
+          _verified,
+        ),
+        isFalse,
+        reason: 'a device clock far behind is treated conservatively',
+      );
+    });
+
+    test('the stored record keeps the answer time; grace stays fixed by '
+        'the expiry', () {
+      final next = MembershipPolicy.afterVerification(
+        MembershipCache.empty,
+        activePro(expiresAt: _expires),
+        deviceNow: _verified,
+        observedAt: _verified.subtract(const Duration(days: 2)),
+      );
+      expect(
+        next.verification!.observedAt,
+        _verified.subtract(const Duration(days: 2)),
+      );
+      // A cached answer can't move the end of access.
+      final afterGrace = _expires.add(const Duration(days: 8));
+      expect(
+        MembershipPolicy.fromCache(next, afterGrace),
+        isA<FreeMembership>(),
+      );
+    });
+  });
 }

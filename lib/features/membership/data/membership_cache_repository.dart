@@ -73,6 +73,8 @@ abstract final class MembershipCacheCodec {
       if (verification != null)
         'verification': {
           'verifiedAt': verification.verifiedAt.toUtc().toIso8601String(),
+          if (verification.observedAt case final observed?)
+            'observedAt': observed.toUtc().toIso8601String(),
           'active': verification.snapshot.isActive,
           'inactiveReason': verification.snapshot.inactiveReason?.name,
           'period': verification.snapshot.period?.name,
@@ -110,6 +112,9 @@ abstract final class MembershipCacheCodec {
     final verifiedAt = _date(map['verifiedAt']);
     final active = map['active'];
     if (verifiedAt == null || active is! bool) return null;
+    final observedRaw = map['observedAt'];
+    final observedAt = _date(observedRaw);
+    if (observedRaw != null && observedAt == null) return null;
     final expiresRaw = map['expiresAt'];
     final expiresAt = _date(expiresRaw);
     if (expiresRaw != null && expiresAt == null) return null;
@@ -136,7 +141,11 @@ abstract final class MembershipCacheCodec {
       if (reason == null) return null;
       snapshot = EntitlementSnapshot.inactive(reason, expiresAt: expiresAt);
     }
-    return VerificationRecord(snapshot: snapshot, verifiedAt: verifiedAt);
+    return VerificationRecord(
+      snapshot: snapshot,
+      verifiedAt: verifiedAt,
+      observedAt: observedAt,
+    );
   }
 
   static DateTime? _date(Object? raw) =>

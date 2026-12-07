@@ -39,7 +39,7 @@ class PurchaseIdentity {
 /// What the provider verified for the current identity.
 @immutable
 class CustomerInfo {
-  const CustomerInfo({required this.pro, this.serverTime});
+  const CustomerInfo({required this.pro, this.serverTime, this.observedAt});
 
   /// The `pro` entitlement (inactive when none was ever bought).
   final EntitlementSnapshot pro;
@@ -48,14 +48,22 @@ class CustomerInfo {
   /// as trusted time for the offline policy.
   final DateTime? serverTime;
 
+  /// When the provider's server produced this answer (RevenueCat's
+  /// `requestDate`), if known. The answer may have been replayed from the
+  /// provider's own cache, so this is **never trusted time**: it only
+  /// orders answers (an older one never replaces a newer one) and tells a
+  /// fresh answer from a cached one (M4, section 9.4).
+  final DateTime? observedAt;
+
   @override
   bool operator ==(Object other) =>
       other is CustomerInfo &&
       other.pro == pro &&
-      other.serverTime == serverTime;
+      other.serverTime == serverTime &&
+      other.observedAt == observedAt;
 
   @override
-  int get hashCode => Object.hash(pro, serverTime);
+  int get hashCode => Object.hash(pro, serverTime, observedAt);
 }
 
 /// One purchasable plan from the store, exactly as the store describes it.

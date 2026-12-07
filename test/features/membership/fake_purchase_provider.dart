@@ -15,6 +15,9 @@ class FakePurchaseProvider implements PurchaseProvider {
   /// The provider's server time for each answer (`null`: none given).
   DateTime? serverTime;
 
+  /// When the provider's server produced each answer (`null`: not given).
+  DateTime? observedAt;
+
   /// Verified entitlement per identity (missing: never purchased).
   final Map<PurchaseIdentity, EntitlementSnapshot> customers = {};
 
@@ -46,12 +49,18 @@ class FakePurchaseProvider implements PurchaseProvider {
   int calls(String name) => log.where((entry) => entry == name).length;
 
   /// Pushes a verified update (renewal, expiry, refund).
-  void push(EntitlementSnapshot pro) =>
-      _updates.add(CustomerInfo(pro: pro, serverTime: serverTime));
+  void push(EntitlementSnapshot pro, {DateTime? observedAt}) => _updates.add(
+    CustomerInfo(
+      pro: pro,
+      serverTime: serverTime,
+      observedAt: observedAt ?? this.observedAt,
+    ),
+  );
 
   CustomerInfo infoFor(PurchaseIdentity who) => CustomerInfo(
     pro: customers[who] ?? EntitlementSnapshot.none,
     serverTime: serverTime,
+    observedAt: observedAt,
   );
 
   Never _throw(PurchaseFailure failure) =>

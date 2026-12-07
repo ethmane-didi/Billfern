@@ -479,11 +479,18 @@ class MembershipController extends Notifier<MembershipView> {
   Future<void> _accept(int generation, CustomerInfo info) async {
     if (!_isCurrent(generation)) return;
     final repository = _cache;
+    if (MembershipPolicy.isOutdated(repository.cache, info.observedAt)) {
+      // An older answer (a cached replay) never replaces a newer one.
+      state = state.copyWith(verification: VerificationStatus.idle);
+      return;
+    }
+    final now = _now();
     final next = MembershipPolicy.afterVerification(
       repository.cache,
       info.pro,
-      deviceNow: _now(),
+      deviceNow: now,
       serverTime: info.serverTime,
+      observedAt: info.observedAt,
     );
     try {
       await repository.save(next);
@@ -492,7 +499,11 @@ class MembershipController extends Notifier<MembershipView> {
     }
     if (!_isCurrent(generation)) return;
     state = state.copyWith(
-      membership: MembershipPolicy.confirmed(info.pro),
+      // Only a fresh answer is a confirmation; a cached one is shown as
+      // cached (it can't extend access: grace is fixed by the expiry).
+      membership: MembershipPolicy.isFresh(info.observedAt, now)
+          ? MembershipPolicy.confirmed(info.pro)
+          : MembershipPolicy.fromCache(next, now),
       verification: VerificationStatus.idle,
       clearFailure: true,
     );

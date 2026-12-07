@@ -34,7 +34,9 @@ import 'revenuecat_sdk.dart';
 /// stale answer from the SDK's own cache) is treated as "couldn't verify",
 /// so Billfern's offline policy (section 9.4) decides instead.
 /// RevenueCat's `requestDate` is not used as trusted time, because it can
-/// come from that cache.
+/// come from that cache; it is passed on as [CustomerInfo.observedAt] so
+/// an older (cached) answer never replaces a newer one and a cached answer
+/// is shown as cached, not as a fresh confirmation (M4).
 class RevenueCatPurchaseProvider implements PurchaseProvider {
   RevenueCatPurchaseProvider(
     this._config, {
@@ -136,7 +138,7 @@ class RevenueCatPurchaseProvider implements PurchaseProvider {
     try {
       if (await sdk.appUserId() != userId || epoch != _epoch) return;
       final pro = _verified(info);
-      if (epoch == _epoch) _updates.add(CustomerInfo(pro: pro));
+      if (epoch == _epoch) _updates.add(_info(info, pro));
     } on Object {
       // An unverifiable update is ignored; the next refresh decides.
     }
@@ -175,8 +177,17 @@ class RevenueCatPurchaseProvider implements PurchaseProvider {
     if (refresh) await sdk.invalidateCustomerInfoCache();
     final info = await sdk.customerInfo();
     _checkEpoch(epoch);
-    return CustomerInfo(pro: _verified(info));
+    return _info(info, _verified(info));
   });
+
+  /// The answer for Billfern, stamped with RevenueCat's `requestDate`
+  /// (when RevenueCat's server produced it; it may come from the SDK's
+  /// cache, so it is never used as trusted time).
+  static CustomerInfo _info(rc.CustomerInfo info, EntitlementSnapshot pro) =>
+      CustomerInfo(
+        pro: pro,
+        observedAt: RevenueCatMapping.date(info.requestDate),
+      );
 
   /// [info]'s `pro` entitlement, refusing a stale "active" answer.
   EntitlementSnapshot _verified(rc.CustomerInfo info) {
@@ -224,9 +235,8 @@ class RevenueCatPurchaseProvider implements PurchaseProvider {
       final result = await sdk.purchasePackage(package);
       _checkEpoch(epoch);
       // Completed by the store; Pro only if the entitlement says so.
-      return PurchaseCompleted(
-        CustomerInfo(pro: _verified(result.customerInfo)),
-      );
+      final info = result.customerInfo;
+      return PurchaseCompleted(_info(info, _verified(info)));
     } on PlatformException catch (error) {
       return switch (rc.PurchasesErrorHelper.getErrorCode(error)) {
         rc.PurchasesErrorCode.purchaseCancelledError =>
@@ -244,7 +254,7 @@ class RevenueCatPurchaseProvider implements PurchaseProvider {
     final epoch = await _requireAccount();
     final info = await sdk.restorePurchases();
     _checkEpoch(epoch);
-    return CustomerInfo(pro: _verified(info));
+    return _info(info, _verified(info));
   });
 
   @override

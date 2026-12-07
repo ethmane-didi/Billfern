@@ -6,7 +6,11 @@ import 'membership.dart';
 /// that identity's own file (never shared between identities).
 @immutable
 class VerificationRecord {
-  const VerificationRecord({required this.snapshot, required this.verifiedAt});
+  const VerificationRecord({
+    required this.snapshot,
+    required this.verifiedAt,
+    this.observedAt,
+  });
 
   final EntitlementSnapshot snapshot;
 
@@ -14,14 +18,20 @@ class VerificationRecord {
   /// one, otherwise the device time.
   final DateTime verifiedAt;
 
+  /// When the provider's server produced the answer
+  /// ([CustomerInfo.observedAt]); `null` for providers that don't say and
+  /// for records stored before M4. Orders answers only; never trusted time.
+  final DateTime? observedAt;
+
   @override
   bool operator ==(Object other) =>
       other is VerificationRecord &&
       other.snapshot == snapshot &&
-      other.verifiedAt == verifiedAt;
+      other.verifiedAt == verifiedAt &&
+      other.observedAt == observedAt;
 
   @override
-  int get hashCode => Object.hash(snapshot, verifiedAt);
+  int get hashCode => Object.hash(snapshot, verifiedAt, observedAt);
 }
 
 /// Everything Billfern keeps about one identity's membership on this
@@ -168,18 +178,44 @@ abstract final class MembershipPolicy {
     EntitlementSnapshot snapshot, {
     required DateTime deviceNow,
     DateTime? serverTime,
+    DateTime? observedAt,
   }) {
     final verifiedAt = (serverTime ?? deviceNow).toUtc();
     return MembershipCache(
       verification: VerificationRecord(
         snapshot: snapshot,
         verifiedAt: verifiedAt,
+        observedAt: observedAt?.toUtc(),
       ),
       clockHighWater: serverTime != null
           ? verifiedAt
           : nextHighWater(cache, deviceNow),
     );
   }
+
+  /// How far an answer's [CustomerInfo.observedAt] may be from the device
+  /// clock (either way) and still count as a fresh confirmation.
+  static const Duration freshness = Duration(minutes: 15);
+
+  /// Whether an answer produced at [observedAt] is older than what is
+  /// already stored, such as a cached answer replayed after a newer one
+  /// (a renewal, a refund or a revocation). Outdated answers are ignored:
+  /// they never replace a newer known state.
+  static bool isOutdated(MembershipCache cache, DateTime? observedAt) {
+    final stored = cache.verification?.observedAt;
+    return observedAt != null &&
+        stored != null &&
+        observedAt.toUtc().isBefore(stored);
+  }
+
+  /// Whether an answer produced at [observedAt] counts as a fresh
+  /// confirmation at [deviceNow]. Without a timestamp (providers that
+  /// don't give one) it does. A cached answer, or any answer while the
+  /// device clock is far off, is stored but shown as cached: it can't
+  /// extend anything, because grace is fixed by the stored expiry.
+  static bool isFresh(DateTime? observedAt, DateTime deviceNow) =>
+      observedAt == null ||
+      deviceNow.toUtc().difference(observedAt.toUtc()).abs() <= freshness;
 
   static FreeReason _freeReason(InactiveReason reason) => switch (reason) {
     InactiveReason.neverPurchased => FreeReason.neverPurchased,
