@@ -6,6 +6,8 @@ import 'package:billfern/features/membership/data/revenuecat/revenuecat_mapping.
 import 'package:billfern/features/membership/data/revenuecat/revenuecat_purchase_provider.dart';
 import 'package:billfern/features/membership/data/revenuecat/revenuecat_setup.dart';
 import 'package:billfern/features/membership/domain/membership.dart';
+import 'package:billfern/features/membership/domain/membership_savings.dart';
+import 'package:billfern/core/money/money.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
@@ -306,6 +308,51 @@ void main() {
       expect(offers.last.priceMicros, 19990000);
       expect(offers.last.currencyCode, 'EUR');
       expect(offers.first.id, r'$rc_monthly');
+    });
+
+    test('the Billfern Development Test Store offering (\$9.99 / \$79.99) '
+        'maps to its own prices, a 33% saving and \$6.67 a month', () {
+      // Exactly as configured in RevenueCat on 2026-12-07 (Test Store
+      // prices, deliberately not the proposed launch prices).
+      final offers = RevenueCatMapping.offers(
+        offeringsOf(
+          monthly: package(
+            r'$rc_monthly',
+            rc.PackageType.monthly,
+            price: 9.99,
+            label: r'$9.99',
+            currency: 'USD',
+          ),
+          annual: package(
+            r'$rc_annual',
+            rc.PackageType.annual,
+            price: 79.99,
+            label: r'$79.99',
+            currency: 'USD',
+            product: RevenueCatProducts.appleYearly,
+          ),
+        ),
+      ).map((e) => e.$1).toList();
+      final monthly = offers.first;
+      final yearly = offers.last;
+      expect(monthly.priceLabel, r'$9.99');
+      expect(yearly.priceLabel, r'$79.99');
+      expect(monthly.priceMicros, 9990000);
+      expect(yearly.priceMicros, 79990000);
+      expect(
+        MembershipSavings.yearlyPercent(
+          monthlyMicros: monthly.priceMicros,
+          monthlyCurrency: monthly.currencyCode,
+          yearlyMicros: yearly.priceMicros,
+          yearlyCurrency: yearly.currencyCode,
+        ),
+        33,
+        reason: '1 - 79.99 / 119.88 = 33.27%, floored',
+      );
+      expect(
+        MembershipPricing.monthlyEquivalent(yearly.priceMicros, 'USD'),
+        const Money(667, 'USD'),
+      );
     });
 
     test('localized prices are shown exactly as the store formats them', () {

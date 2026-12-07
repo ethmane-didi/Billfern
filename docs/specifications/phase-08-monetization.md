@@ -1171,6 +1171,122 @@ device for each platform:
    email change; no layout overflow at large text.
 9. No premium restriction is active (still M5 / separate approval).
 
+### M4 progress (development validation, started 2026-12-07)
+
+M4 was approved on 2026-12-07 for development validation only: RevenueCat
+Test Store first, no production payments, no enforcement, no deployment.
+
+**RevenueCat development project (configured by the user, 2026-12-07).**
+Project "Billfern Development" (`1e3df7b0`), Test Store only. Entitlement
+`pro` ("Billfern Pro"). Offering `default` ("Billfern Pro", current) with
+`$rc_monthly` → `com.billfern.app.pro.monthly` (1 month, **$9.99 test
+price**) and `$rc_annual` → `com.billfern.app.pro.yearly` (1 year,
+**$79.99 test price**); the sample lifetime package was removed from the
+offering. Test Store prices are fixed at creation, so they deliberately
+differ from the proposed launch prices (€2.99 / €19.99); the product
+identifiers stay as approved. The paywall shows the provider's strings
+($9.99, $79.99), $6.67 a month for the yearly plan and "Save 33%"
+(1 − 79.99 / 119.88 = 33.27 %, floored), covered by a test. The public
+Test Store key is in the git-ignored `config/revenuecat.json` (format
+checked; never committed).
+
+**Audit results.**
+
+- *Cached entitlements (9.4).* Defect found and fixed (`c97d434`,
+  `26af32e`): RevenueCat's SDK answers and pushes from its own
+  CustomerInfo cache, and M3 treated such an answer as a fresh
+  confirmation and let an older cached answer replace a newer state
+  (a replayed "active" could undo a recorded refund). Each answer now
+  carries `requestDate` as `CustomerInfo.observedAt` (ordering only,
+  never trusted time), stored with the verification: older answers are
+  ignored; answers more than 15 minutes from the device clock are stored
+  but shown as cached, never as confirmed. Grace stays fixed by the
+  stored expiry, the clock high-water mark is unchanged, an unverified
+  identity never inherits Pro, and connectivity recovery refreshes with
+  the cache invalidated first.
+- *SDK identity (9.5).* Verified in code and mocked tests: sign-out never
+  shows the previous account's Pro (each identity reads its own cache);
+  guests can't purchase or restore (refused before the SDK); every
+  purchase, restore, read and pushed update checks the SDK's App User ID
+  and an epoch; account switches `logIn` to the new UUID and wait in the
+  membership queue for an in-flight purchase or restore. Residual risks,
+  not fixable in the app: (1) a purchase that completes long after it
+  started (Ask to Buy, deferred payment) is posted by the SDK under
+  whichever App User ID is current at that moment, so a switch in
+  between could credit another Billfern account; (2) after sign-out a
+  guest who opens the plans screen fetches offerings under the previous
+  account's RevenueCat identity (no personal data shown; RevenueCat may
+  attribute the paywall view to that customer). Both need Apple sandbox
+  evidence; (1) is a reason to keep "Keep with original App User ID"
+  under review.
+
+**Restore behaviour (development project only; not production approval).**
+Project settings → General → "Handling multiple app user IDs" →
+"Transferring purchases seen on multiple App User IDs": record the
+current value (default "Transfer to new App User ID") for rollback, then
+choose "Keep with original App User ID". Leave "Use a different
+behavior for sandbox" off, so sandbox and Test Store follow the same
+rule. "Track new purchases from server-to-server notifications" must stay
+off for the App Store and Play Store apps when they are added (RevenueCat
+documents that it may leave customers without access with this option).
+RevenueCat's documentation doesn't say whether the setting affects Test
+Store purchases, which exist only on the customer that made them; the
+receipt cases need Apple sandbox and Google license testing.
+
+**Charged-without-access risk (open).** With "Keep with original App
+User ID", a new purchase is refused (`RECEIPT_ALREADY_IN_USE`) when the
+device's store receipt belongs to another identified App User ID.
+RevenueCat says a failed purchase can be assumed not charged unless a
+store problem occurred, but whether the store completes the charge
+before RevenueCat refuses (for example account B buying after account A's
+subscription on the same Apple Account expired) is not documented. It
+must be reproduced in Apple sandbox and Google license testing before
+production. If a charge without access is possible, the safer
+alternative is "Transfer if there are no active subscriptions" combined
+with the in-app explanation, or anonymous purchase with account linking
+(section 9.5 alternative, needs approval).
+
+**Test Store purchase checklist** (debug build, dedicated test accounts
+`billfern-test-…`, one simulator or device; each case Passed, Failed,
+Not performed, Blocked or Not applicable, with evidence: screenshot and
+the RevenueCat customer page showing App User ID = the account UUID).
+
+| # | Case | Test Store can show it? |
+|---|---|---|
+| T1 | Guest opens plans: both plans, $9.99 / $79.99, "Save 33%", "RevenueCat Test Store" label, no customer created for the guest beyond the anonymous paywall id | Yes |
+| T2 | Guest → "Sign in to continue" → sign in → plans with the chosen plan kept, no purchase dialog | Yes |
+| T3 | Buy monthly → dialog → success → Pro (confirmed), My membership shows monthly, renewal date, Test Store | Yes |
+| T4 | Buy yearly on a second test account | Yes |
+| T5 | Dialog → cancel → no change, no error | Yes |
+| T6 | Dialog → failure → typed failure message, still Free, retry possible | Yes |
+| T7 | Tap Continue twice quickly → one dialog only | Yes |
+| T8 | Airplane mode before buying → network message, nothing bought | Yes |
+| T9 | Restart the app while Pro → cached Pro, then confirmed after refresh | Yes |
+| T10 | Monthly test subscription renews every 5 minutes (up to 5 times), then lapses → Free (expired) after the last renewal | Yes (accelerated) |
+| T11 | Entitlement revoked in the RevenueCat customer page → Free (revoked) after refresh; a cached replay doesn't restore Pro | Yes (manual grant/revoke) |
+| T12 | Sign out → guest Free, no Pro shown at any moment; sign in again → Pro | Yes |
+| T13 | Account A Pro, sign in as B → B Free; purchase as B is B's | Yes |
+| T14 | Restore on A → Pro; restore on a fresh install / erased device after sign-in → Pro | Partly (Test Store purchases live on the customer) |
+| T15 | Offline after a confirmed purchase: cached Pro until expiry; 7-day grace boundaries | Partly (expiry is 5 minutes for monthly) |
+| T16 | Missing offering / products (temporarily detach a package) → "no plans" with retry, no crash | Yes (needs a dashboard change, then undo) |
+| T17 | Pending purchase | No (Test Store has no pending state) |
+| T18 | Receipt owned by another account, shared Apple Account / Google account, transfer, refund through the store, billing grace and retry, Ask to Buy | No: Apple sandbox / Google license testing |
+
+**Validation matrix** (status today).
+
+| Area | Mocked tests | Test Store | Apple sandbox | Google license | Hosted dev Supabase | Simulator review | Device review | Production |
+|---|---|---|---|---|---|---|---|---|
+| Offerings and prices | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Purchase, cancel, failure | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Pending purchase | Passed | Not applicable | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Renewal, expiry, revocation | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Restore and ownership | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Identity switching | Passed | Not performed | Not performed | Not performed | Not performed | Not performed | Not performed | Not performed |
+| Offline grace and cache | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Profile sync | Passed | Not applicable | Not applicable | Not applicable | Not performed | Not performed | Not performed | Not performed |
+| Email change | Passed | Not applicable | Not applicable | Not applicable | Blocked (settings not applied) | Not performed | Not performed | Not performed |
+| Visual review (M2/M3 screens) | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not performed | Not performed | Not performed |
+
 ### M4 — Purchase and profile lifecycle validation (runtime)
 
 - Sandbox and license-test cases: purchase monthly and yearly, pending,
