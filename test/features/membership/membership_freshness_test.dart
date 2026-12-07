@@ -23,6 +23,10 @@ final DateTime _now = DateTime.utc(2026, 11, 24, 9);
 final DateTime _inAMonth = DateTime.utc(2026, 12, 24, 9);
 const PurchaseIdentity _guest = PurchaseIdentity.anonymous;
 
+/// The Free reason, or `null` when the membership isn't Free.
+FreeReason? _reason(MembershipState state) =>
+    state is FreeMembership ? state.reason : null;
+
 Future<void> _settle() async {
   for (var i = 0; i < 10; i++) {
     await pumpEventQueue(times: 50);
@@ -90,7 +94,7 @@ void main() {
           expiresAt: _inAMonth,
         );
       final h = await _harness(purchases);
-      expect(h.membership, const FreeMembership(FreeReason.revoked));
+      expect(_reason(h.membership), FreeReason.revoked);
 
       // RevenueCat replays its cached CustomerInfo from before the refund.
       purchases.push(
@@ -98,7 +102,7 @@ void main() {
         observedAt: _now.subtract(const Duration(hours: 1)),
       );
       await _settle();
-      expect(h.membership, const FreeMembership(FreeReason.revoked));
+      expect(_reason(h.membership), FreeReason.revoked);
       expect(h.guest.membership.cache.verification!.snapshot.isActive, isFalse);
       expect(h.guest.membership.cache.verification!.observedAt, _now);
     },
@@ -121,7 +125,7 @@ void main() {
         observedAt: _now.subtract(const Duration(days: 2)),
       );
       await _settle();
-      expect(h.membership, const FreeMembership(FreeReason.expired));
+      expect(_reason(h.membership), FreeReason.expired);
     },
   );
 

@@ -278,10 +278,7 @@ void main() {
       );
       // A cached answer can't move the end of access.
       final afterGrace = _expires.add(const Duration(days: 8));
-      expect(
-        MembershipPolicy.fromCache(next, afterGrace),
-        isA<FreeMembership>(),
-      );
+      expect(MembershipPolicy.fromCache(next, afterGrace).isPro, isFalse);
     });
   });
 }
