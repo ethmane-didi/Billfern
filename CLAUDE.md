@@ -66,9 +66,14 @@ approved. M1 (entitlement and membership foundation), M2 (personal
 profile, Settings redesign, My membership, paywall UI) and the M3
 development integration (RevenueCat provider, account-bound purchases,
 display-name sync, verified email change) are implemented; see
-Membership and Profile, Settings and support below. M4 (runtime
-validation) needs its own approval. Not done and not allowed without
-approval: any RevenueCat project, store product or transfer setting,
+Membership and Profile, Settings and support below. M4 (development
+validation) was approved on 2026-12-07 and is in progress (spec 17, "M4
+progress"): the RevenueCat development project (Test Store, `pro`,
+`default` offering at $9.99 / $79.99 test prices, sandbox-only "Keep with
+original App User ID") was configured by the user; the cached-answer
+freshness fix is in; no Test Store purchase has run yet. Not done and not
+allowed without approval: any production RevenueCat, store product or
+transfer setting,
 real purchases, hosted Supabase settings (secure email change, the
 email-change template), backend changes (RevenueCat customer deletion),
 and any premium restriction or enforcement. M3 added `purchases_flutter`
@@ -119,7 +124,7 @@ CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the 
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 5); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag; nothing configured externally) implemented on `feat/monetization`; M4–M5 need approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 5); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 development validation in progress (RevenueCat development project configured, Test Store run pending); M5 needs approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and

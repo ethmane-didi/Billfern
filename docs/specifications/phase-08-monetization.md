@@ -1220,18 +1220,41 @@ checked; never committed).
   evidence; (1) is a reason to keep "Keep with original App User ID"
   under review.
 
-**Restore behaviour (development project only; not production approval).**
-Project settings → General → "Handling multiple app user IDs" →
-"Transferring purchases seen on multiple App User IDs": record the
-current value (default "Transfer to new App User ID") for rollback, then
-choose "Keep with original App User ID". Leave "Use a different
-behavior for sandbox" off, so sandbox and Test Store follow the same
-rule. "Track new purchases from server-to-server notifications" must stay
-off for the App Store and Play Store apps when they are added (RevenueCat
-documents that it may leave customers without access with this option).
-RevenueCat's documentation doesn't say whether the setting affects Test
-Store purchases, which exist only on the customer that made them; the
-receipt cases need Apple sandbox and Google license testing.
+**Restore behaviour (configured by the user, 2026-12-08; development
+project only; not production approval).** Project settings → General →
+"Handling multiple app user IDs":
+
+| Setting | Before | Now |
+|---|---|---|
+| Main restore behaviour | Transfer to new App User ID | Transfer to new App User ID (unchanged) |
+| Use a different behaviour for sandbox | off | **on** |
+| Sandbox restore behaviour | (none) | **Keep with original App User ID** |
+| Sandbox testing access | (not recorded) | Anybody |
+
+Saved and verified after a refresh. Rollback: switch the sandbox override
+off. The user also confirmed: `pro` holds exactly the two Billfern
+products; the sample monthly, yearly and lifetime products are archived
+and detached; the old `billfern_development_pro` entitlement is archived;
+no customer purchases exist; `default` is the current offering; Test
+Store prices are $9.99 and $79.99.
+
+Consequences:
+
+- The strict rule applies to sandbox purchases only. The project has no
+  App Store or Play Store app, so the main setting affects nothing today;
+  the **production restore policy is undecided** and is a release
+  blocker (section 19). Choosing it needs the T18 sandbox evidence.
+- Test Store purchases are expected to count as sandbox (RevenueCat marks
+  them as test data); T14 must confirm it from the customer page before
+  any restore result is recorded as Passed.
+- "Sandbox testing access: Anybody" is fine for development. For the
+  production project, App Review purchases are sandbox purchases, so a
+  restricted setting could break review; decide it with the production
+  policy.
+- "Track new purchases from server-to-server notifications" was not
+  changed or verified. It must be checked (off) when the App Store and
+  Play Store apps are added; RevenueCat documents that it may leave
+  customers without access.
 
 **Charged-without-access risk (open).** With "Keep with original App
 User ID", a new purchase is refused (`RECEIPT_ALREADY_IN_USE`) when the
@@ -1287,6 +1310,252 @@ the RevenueCat customer page showing App User ID = the account UUID).
 | Email change | Passed | Not applicable | Not applicable | Not applicable | Blocked (settings not applied) | Not performed | Not performed | Not performed |
 | Visual review (M2/M3 screens) | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not performed | Not performed | Not performed |
 
+#### Guest purchase alternative (prepared, not implemented)
+
+Sign-in before purchase stays, provisionally. **Risk:** Apple 5.1.1(v)
+lets apps require registration only for account-based features, and
+reviews have rejected apps that require it before an in-app purchase;
+3.1.2(a) requires subscriptions to work on all of the user's devices,
+which an account provides. Mitigation for review: the review notes
+explain that Pro is an account membership restored by signing in, that
+sign-in needs only an email code, and that every free feature works
+without an account; a demo account is supplied.
+
+**Alternative, if App Review objects: anonymous purchase, then linking.**
+
+1. A guest purchase runs under RevenueCat's anonymous App User ID;
+   `requiresAccount` becomes false for purchase and restore. Pro is
+   cached in the guest's own store.
+2. Signing in calls `logIn(uuid)`. RevenueCat moves an anonymous
+   customer's purchases to the identified id when that id is new; what
+   happens when the account already has purchases under "Keep with
+   original App User ID" must be verified in sandbox first.
+3. Sign-out would then need `logOut()` (a fresh anonymous id), reversing
+   the M3 "never `logOut`" decision, so a later guest never reads the
+   previous account. That brings back RevenueCat's
+   receipt-already-in-use cases for anonymous ids.
+4. Changes: provider identity rules, `MembershipController` guest
+   refreshes, guest Restore, `MembershipCopy`, the paywall's sign-in
+   step (becomes optional: "Sign in to use Pro on all your devices"), and
+   tests for each 9.5 case. Estimate: one milestone with its own
+   approval.
+5. Costs: guest Pro is tied to one store account and device until
+   linked, reinstalling needs Restore, and support cases rise.
+
+Recommendation: keep sign-in first for the first submission and switch
+only on a rejection.
+
+#### Supabase development settings (instructions; not applied)
+
+No dashboard or Management API access is used from this repository, so
+the user applies these steps. The app's local configuration points at
+the only hosted project (the development project, free plan); its
+reference is masked here (README "Continuous integration").
+
+1. **Confirm the project.** Dashboard → Project Settings → General: the
+   project reference equals the host in `config/supabase.json`, and the
+   project is the development project. Stop if it isn't.
+2. **Record for rollback** (in a private note, never in the repository):
+   Authentication → Sign In / Providers → Email: "Secure email change",
+   "Confirm email", the email OTP expiry and length (8). Authentication →
+   Emails → Templates → "Change email address": subject and body.
+3. **Apply.** Turn "Secure email change" on (if off). In the "Change
+   email address" template only, replace the confirmation link with the
+   code, for example:
+   subject "Confirm your Billfern email change"; body "Enter this code in
+   Billfern to change your sign-in email from {{ .Email }} to
+   {{ .NewEmail }}: {{ .Token }}. If you didn't ask for this, ignore this
+   email; nothing changes." With secure change on, Supabase sends this
+   template to both addresses, each with its own `{{ .Token }}`. No other
+   template changes.
+4. **Verify.** Reload and compare; sign in with a test account by OTP
+   (the sign-in template is unchanged).
+5. **Rollback.** Restore the recorded template and toggle; pending
+   changes expire.
+
+The built-in mailer allows only a few emails an hour and each change
+sends two, so plan about one email-change case an hour until custom SMTP
+is approved (release blocker).
+
+#### Hosted email-change validation (procedure)
+
+Dedicated test accounts only (`billfern-test-…`, addresses the user
+controls): A (changes), A′ (A's new address), C (an existing account, for
+"address in use"). Never the user's own Billfern account or a real user.
+A local debug build with `--dart-define=BILLFERN_EMAIL_CHANGE=true`
+(never a release configuration).
+
+| # | Case | Expected |
+|---|---|---|
+| E0 | OTP sign-in after the template change | unchanged |
+| E1 | A → A′, both codes entered | app shows A′ only after Supabase returns the user; sign out, sign in with A′ reaches the same account (same data, same RevenueCat App User ID) |
+| E2 | Only one code entered | email unchanged, the app says one confirmation is missing |
+| E3 | Wrong code | typed error, retry possible |
+| E4 | Expired code | typed error, resend offered |
+| E5 | Resend until limited | rate-limit message, no crash |
+| E6 | Cancel mid-flow | email unchanged |
+| E7 | New address = C | "already in use" |
+| E8 | New address = current | refused before any request |
+| E9 | Offline when verifying | network message, retry works |
+| E10 | Sign out during the flow | flow dropped, nothing applied to another identity |
+
+Evidence: screenshots without visible addresses, and the Authentication →
+Users row (not committed).
+
+#### Hosted profile-sync validation (procedure)
+
+Test accounts only, no migration; the name lives in Auth user metadata
+`display_name`.
+
+| # | Case | Expected |
+|---|---|---|
+| P1 | Set a name online | "Synced"; Users → user → metadata shows `display_name` |
+| P2 | Edit offline, reconnect | "Pending", then "Synced" with the offline value |
+| P3 | Erase this device, sign in again | the account's name comes back |
+| P4 | Remove the name | metadata cleared, greeting falls back to neutral |
+| P5 | Sign out; sign in as B | guest shows no account name at any moment; B shows B's name |
+| P6 | Invalid names (51 grapheme clusters, bidi override) | refused locally, nothing sent |
+| P7 | RevenueCat customer page | no name, email or attributes |
+| P8 | Edits on two devices | needs a second device: Device review, later |
+
+#### RevenueCat customer data on account deletion (policy proposal; needs approval)
+
+**Today:** deleting a Billfern account deletes its Supabase data and local
+file; the RevenueCat customer stays under the deleted user's UUID with
+purchase records (transaction ids, products, dates, store, country,
+platform; Billfern sets no attributes). The UUID no longer links to an
+email inside Billfern, but store transaction ids can identify the person
+through Apple or Google, so it remains personal data.
+
+| Option | Privacy | Recovery and support | Work |
+|---|---|---|---|
+| A. Keep, disclose, delete on request | weakest | support can transfer the purchase to a new account | privacy policy text and a support runbook |
+| B. Delete at once in `delete-account` | strongest | impossible; an active store subscription can reappear under whoever restores | Edge Function change and a secret key (not authorized) |
+| C. Delayed deletion (for example 30 days, or after the paid period) | strong | possible within the window | scheduled server job, secret key and a pending-deletions table (a migration) |
+
+**Recommendation:** A now (no code; the `delete-account` function stays
+unchanged), C before or soon after release, after separate approval.
+Elements of A:
+
+- **Retention:** disclose RevenueCat as a processor and that purchase
+  records are kept for refunds, tax and recovery for a fixed period (to
+  decide, for example 30 days after the paid period ends).
+- **Requests:** deletion requests sent to support are handled in the
+  RevenueCat dashboard within a month (GDPR article 17).
+- **Support recovery:** the person proves the purchase with the store's
+  order id (Apple receipt email or Google order number); support finds the
+  customer by transaction id and transfers it to the new account's UUID.
+  Never by email alone.
+
+#### Apple sandbox and Google license testing (procedure; nothing done)
+
+Steps marked **user** need the user's account, payment, legal agreement
+or authorization; they are never done from here.
+
+**Apple:**
+
+1. **User:** Apple Developer Program membership; Paid Apps Agreement with
+   banking and tax (App Store Connect returns no products without it);
+   App ID `com.billfern.app` with In-App Purchase; an app record.
+2. **User:** subscription group "Billfern Pro" with
+   `com.billfern.app.pro.monthly` and `.yearly` (left "Ready to Submit",
+   never submitted); two sandbox testers (A, B) under Users and Access →
+   Sandbox.
+3. **User:** in RevenueCat's development project, add the App Store app
+   with the In-App Purchase key (uploaded to RevenueCat, never to the
+   app), point App Store Server Notifications (sandbox) to RevenueCat,
+   check "Track new purchases from S2S notifications" is off, attach both
+   products to `pro` and the `default` offering.
+4. Local: put the public `appl_…` key in `config/revenuecat.json` with
+   `BILLFERN_BILLING=store` (never committed).
+5. A development-signed build on a physical iPhone (the user's team) is
+   preferred over the simulator. Sandbox renews monthly plans every 5
+   minutes and yearly every hour.
+
+**Google:**
+
+1. **User:** Play Console account, payments profile, app
+   `com.billfern.app`, a signed bundle on the internal testing track.
+2. **User:** subscription `billfern_pro` with base plans `monthly` and
+   `yearly`. Play requires base plans to be **active** to be bought, even
+   by testers, on an unpublished app: this needs the user's explicit
+   approval. Add license testers (Settings → License testing) and opt
+   them in to internal testing.
+3. **User:** RevenueCat Play Store app with a service-account credential
+   (uploaded to RevenueCat, never to the app) and Real-time Developer
+   Notifications.
+4. Local: the public `goog_…` key. Test cards cover always-approves,
+   declines and a slow card (pending). Test renewals are accelerated.
+
+**Cases** (both platforms unless noted):
+
+| # | Case |
+|---|---|
+| S1 | Products load with store prices; yearly per-month and saving computed from micros |
+| S2 | Buy monthly; buy yearly on tester B |
+| S3 | Cancelled store sheet: no change |
+| S4 | Declined payment: typed failure, no Pro |
+| S5 | Pending: slow card (Google), Ask to Buy or interrupted purchase (Apple): "pending", never Pro; Pro when it completes |
+| S6 | Pending purchase completing after an account switch (residual risk 1) |
+| S7 | Cancel in the store: Pro until period end, "ends on" shown |
+| S8 | Expiry after the accelerated renewals: Free (expired) |
+| S9 | Refund (Apple sandbox refund request / Play Console refund): Free (revoked) |
+| S10 | Billing retry and grace, where the sandbox can simulate it |
+| S11 | Plan change monthly ↔ yearly |
+| S12 | Restore on a second device or after reinstall, same account |
+| S13 | Same store account, Billfern account B, restore: "owned by another Billfern account", no transfer |
+| S14 | Same store account, B buys after A's subscription expired: record whether the store charges before `RECEIPT_ALREADY_IN_USE` (the open risk); stop and report if charged without access |
+| S15 | Account deletion with an active subscription, re-creation with the same email: no Pro; support transfer works |
+| S16 | Offline before and after expiry; 7-day grace |
+
+#### Enforcement plan (for separate approval; nothing enforced)
+
+1. **Preconditions:** production restore policy decided; S1–S16 passed on
+   both platforms; Test Store matrix complete; paywall and My membership
+   reviewed on a device; legal links configured; the open risk resolved.
+2. **Switch:** one build define (proposed `BILLFERN_ENFORCE_PRO`, default
+   off) read by a single provider; enforcement changes behaviour only
+   through `FeatureAccess` and `SubscriptionLimit`.
+3. **Gates:** the section 4 matrix through `proFeatureAccessProvider`;
+   `membershipUnverified` shows "couldn't verify" with retry and never
+   hides or locks existing data; sample mode demonstrates everything.
+4. **Limit:** evaluated inside the serialized `SubscriptionsNotifier`
+   write for add, resume and reactivate only; never for sync pulls, guest
+   import or conflict resolution; never deletes, hides or locks.
+5. **Tests:** boundaries (5 and 6 active, paused and ended not counted),
+   incoming records over the limit, offline grace, identity switches, the
+   flag off by default.
+6. **Rollout:** development build → TestFlight and internal testing →
+   production with the flag; turning it off needs an app update (no
+   remote configuration without approval).
+
+#### Manual review checklist (simulator, then device)
+
+Widget tests are not visual review. The Billfern Simulator (after
+approval and the resource checks), light mode, text at 1.0×, 1.35× and
+the largest accessibility size, VoiceOver on; then a physical iPhone and
+an Android device (TalkBack).
+
+- **Settings:** every section; unconfigured support rows hidden; version
+  row; no "Coming soon"; external rows announce "opens outside Billfern".
+- **Profile:** save, cancel, remove (confirmation), unsaved-change guard,
+  guest sign-in link, sync status line; greeting and avatar with and
+  without a name.
+- **Email change** (development flag only): both-code flow and errors.
+- **My membership:** guest (sign-in needed), Free account, Pro monthly
+  and yearly, cancelled Pro with end date, expired, revoked, cached,
+  offline grace, unknown; "RevenueCat Test Store" label; Manage and
+  Restore.
+- **Paywall:** sign-in explanation, prices, per-month line, "Save 33%",
+  plan selection kept after sign-in, loading, no offers with retry,
+  purchase in progress, failure messages, Restore; prices read correctly
+  by VoiceOver.
+- **Deletion sheet** with the Pro notice; feedback sheet; export share
+  sheet.
+- **Each screen:** no clipping or overflow on small and large phones,
+  contrast, 48 px targets, reading order, no trial or urgency wording,
+  the email never used as a name.
+
 ### M4 — Purchase and profile lifecycle validation (runtime)
 
 - Sandbox and license-test cases: purchase monthly and yearly, pending,
@@ -1337,9 +1606,13 @@ Billfern isn't production-ready while any remains:
 - Apple and Google developer accounts, agreements, tax and banking.
 - RevenueCat production configuration and purchase lifecycle validation
   (M4).
-- RevenueCat project, Test Store, entitlement, offering and the approved
-  restore behaviour ("Keep with original App User ID" recommended, M3);
-  App Store Connect and Play Console products; public SDK keys.
+- ~~RevenueCat development project, Test Store, entitlement and
+  offering~~ (done 2026-12-07). The **production restore policy** is
+  undecided (the development project applies "Keep with original App User
+  ID" to sandbox only, M4); App Store Connect and Play Console products;
+  store public SDK keys.
+- The charged-without-access question (S14) answered in Apple sandbox
+  and Google license testing.
 - The two hosted Supabase settings for email change (secure email
   change on, code template) and a custom SMTP provider; email change
   stays hidden until then.
