@@ -240,8 +240,16 @@ class UsageMeter extends StatelessWidget {
                         const Positioned.fill(
                           child: ColoredBox(color: AppColors.lavender),
                         ),
+                        // Fills the track's full height from the start
+                        // edge (left, or right in right-to-left text). In a
+                        // Stack the box only gets loose constraints, so
+                        // without a height factor it collapsed to zero
+                        // height (seen on the simulator: an empty bar).
                         FractionallySizedBox(
+                          key: const ValueKey('usage-meter-fill'),
+                          alignment: AlignmentDirectional.centerStart,
                           widthFactor: fraction,
+                          heightFactor: 1,
                           child: const ColoredBox(color: AppColors.midnight),
                         ),
                       ],
