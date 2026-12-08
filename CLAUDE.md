@@ -71,7 +71,14 @@ validation) was approved on 2026-12-07 and is in progress (spec 17, "M4
 progress"): the RevenueCat development project (Test Store, `pro`,
 `default` offering at $9.99 / $79.99 test prices, sandbox-only "Keep with
 original App User ID") was configured by the user; the cached-answer
-freshness fix is in; no Test Store purchase has run yet. Not done and not
+freshness fix is in. Runtime session 1 (2026-12-08, Billfern Simulator)
+produced unplanned evidence only (U1 SDK connectivity, U2 a yearly Test
+Store purchase recorded by RevenueCat as sandbox data, U3 guest isolation
+after sign-out) and two fixed defects (membership not ageing while the app
+stays open, `2b0c40e`; the usage meter's empty fill, `0104b7c`); formal
+cases T1–T16 have not run (memory pressure). CI on `0104b7c`: Flutter CI
+48085431078, 1,279 passed, 0 failed, 0 skipped; Android 48085431045 and
+iOS 48085430854 green. Not done and not
 allowed without approval: any production RevenueCat, store product or
 transfer setting,
 real purchases, hosted Supabase settings (secure email change, the
@@ -1171,6 +1178,15 @@ membership screens only display state. Spec sections 9, 9.6, 14 and 17
   identity change, resume (`MembershipLifecycleObserver` in `app.dart`),
   an offline → online transition, and provider updates. Never touches
   subscriptions.
+- **Time passing (M4):** one timer per generation
+  (`membershipTimerFactoryProvider`, overridden in tests) waits for the
+  stored verification's next boundary (`MembershipPolicy.nextChange`):
+  confirmed → cached after 15 minutes (no request), one request when the
+  paid period ends (offline grace if it fails), "verification needed" when
+  grace ends; local checks at most every 12 hours. Failed purchases and
+  restores re-evaluate with `MembershipPolicy.current`. Cancelled on every
+  rebuild and on disposal. Never show "confirmed" beyond the answer it came
+  from.
 - Debug override: `--dart-define=BILLFERN_PRO_OVERRIDE=pro|free|expired|unknown`,
   ignored in release builds.
 

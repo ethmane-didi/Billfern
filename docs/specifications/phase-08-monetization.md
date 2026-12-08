@@ -1299,16 +1299,70 @@ the RevenueCat customer page showing App User ID = the account UUID).
 
 | Area | Mocked tests | Test Store | Apple sandbox | Google license | Hosted dev Supabase | Simulator review | Device review | Production |
 |---|---|---|---|---|---|---|---|---|
-| Offerings and prices | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
-| Purchase, cancel, failure | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Offerings and prices | Passed | Not performed (seen in U2, not a formal case) | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Purchase, cancel, failure | Passed | Not performed (one purchase seen in U2) | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Pending purchase | Passed | Not applicable | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Renewal, expiry, revocation | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Restore and ownership | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
-| Identity switching | Passed | Not performed | Not performed | Not performed | Not performed | Not performed | Not performed | Not performed |
+| Identity switching | Passed | Not performed (sign-out seen in U3) | Not performed | Not performed | Not performed | Not performed | Not performed | Not performed |
 | Offline grace and cache | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Profile sync | Passed | Not applicable | Not applicable | Not applicable | Not performed | Not performed | Not performed | Not performed |
 | Email change | Passed | Not applicable | Not applicable | Not applicable | Blocked (settings not applied) | Not performed | Not performed | Not performed |
-| Visual review (M2/M3 screens) | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Not performed | Not performed | Not performed |
+| Visual review (M2/M3 screens) | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Failed (usage meter fill; fixed in `0104b7c`, re-review needed) | Not performed | Not performed |
+
+#### Runtime session 1 (2026-12-08, Billfern Simulator, Test Store)
+
+Debug build of `71bf65d` (Flutter 3.47.2, iOS 26.3.1 simulator) with
+`config/supabase.json` and `config/revenuecat.json`, built once and
+relaunched with `simctl` afterwards. Memory pressure stayed at warning for
+most of the session, so **no formal case (T1–T16) was run**; everything
+below is unplanned runtime evidence, kept apart from the checklist.
+
+| # | Evidence | Result |
+|---|---|---|
+| U1 | Start-up while still signed in to the user's personal account: RevenueCat shows one customer (first seen 08:15 UTC, no purchase) | Genuine SDK connectivity with the Test Store key under an account App User ID |
+| U2 | A yearly Test Store purchase on that account (08:32 UTC, `com.billfern.app.pro.yearly`, offering `default`, simulated $79.99, entitlement `pro` active, renewing hourly); the app showed "Confirmed by the store", Yearly, RevenueCat Test Store | Genuine end-to-end purchase path; **RevenueCat records Test Store purchases as "Sandbox data"** (also in its Test Store documentation) |
+| U3 | After signing out: Settings "Guest · no account", My membership "Billfern Free" with "Sign in to upgrade", no Pro details; the guest's own profile name comes from the guest file | Guest doesn't inherit the account's Pro (formal T12 and T13 still to run with test accounts) |
+
+No email address or user id is recorded. The personal account and its
+RevenueCat customer were left untouched (no revoke, no deletion).
+
+**Defects found and fixed** (validated in remote CI, not yet on the
+simulator: the installed build predates them):
+
+1. *Membership didn't age while the app stayed open* (`2b0c40e`). From
+   about 09:33 to 11:46 the app stayed in the foreground and kept showing
+   "Confirmed by the store, renews Dec 8" although the last confirmed
+   expiry was about 10:32. The controller re-evaluated only on start-up,
+   answers and failed refreshes; a failed restore ("store unavailable",
+   RevenueCat's cached answer past its expiry) also left it unchanged.
+   Fix: one timer per generation waits for the stored verification's next
+   boundary (`MembershipPolicy.nextChange`): confirmed → cached after 15
+   minutes without a request; at the end of the paid period one request
+   (renewal, expiry or refund), offline grace if it fails; "verification
+   needed" when grace ends; at most a 12-hour wait between local checks.
+   Failed purchases and restores re-evaluate with `MembershipPolicy.current`.
+   Timers are cancelled on every identity change and on disposal, and
+   stale callbacks are ignored. Tests: `membership_time_transitions_test.dart`
+   (17).
+2. *The usage meter's fill never showed* (`0104b7c`). "3 of 5 active
+   subscriptions" sat above an empty bar: the fill's `FractionallySizedBox`
+   got loose constraints in its `Stack` and collapsed to zero height. Fix:
+   `heightFactor: 1`, `AlignmentDirectional.centerStart`. Tests measure the
+   rendered fill at three widths in both text directions
+   (`usage_meter_test.dart`, 8).
+
+CI on `0104b7c`: Flutter CI 48085431078, 1,279 passed, 0 failed, 0
+skipped; Android build 48085431045 and iOS Simulator build 48085430854
+green.
+
+**Open question Q1.** The RevenueCat customer page shows "Transfer to new
+App User ID" although the sandbox override is "Keep with original App User
+ID". RevenueCat's documentation doesn't say whether that field shows the
+main or the effective sandbox setting, or whether transfer rules apply to
+Test Store purchases at all (they exist only on the customer that made
+them). Nothing was changed; settle it with RevenueCat support or the Apple
+sandbox case S13.
 
 #### Guest purchase alternative (prepared, not implemented)
 
