@@ -36,6 +36,17 @@ final storePurchaseProviderProvider = Provider<PurchaseProvider?>(
   (ref) => null,
 );
 
+/// Creates the one-shot timer for the next membership check (M4). Tests
+/// override it to fire checks without waiting.
+typedef MembershipTimerFactory = Timer Function(
+  Duration delay,
+  void Function() callback,
+);
+
+final membershipTimerFactoryProvider = Provider<MembershipTimerFactory>(
+  (ref) => Timer.new,
+);
+
 /// A development-only membership, from
 /// `--dart-define=BILLFERN_PRO_OVERRIDE=pro|free|expired|unknown`. Always
 /// `null` in release builds, so it can never grant Pro to customers.
@@ -185,6 +196,16 @@ class MembershipView {
 /// - Refreshes on start-up, identity changes, [onResume], connectivity
 ///   returning, and provider updates. Without a provider (every build
 ///   until M3) it is Free with no listeners.
+/// - Time passes while the app stays open (M4): one timer waits for the
+///   next boundary of the stored verification
+///   ([MembershipPolicy.nextChange]). A fresh confirmation becomes cached
+///   after [MembershipPolicy.freshness] (no request); when the paid period
+///   ends the provider is asked once, and if it can't answer the offline
+///   grace applies; when grace ends it is "verification needed". The timer
+///   belongs to one generation and is cancelled on every rebuild (identity
+///   change) and on disposal. Failed purchases and restores re-evaluate
+///   the membership from the stored verification too, so a failure never
+///   keeps a stale "confirmed" Pro.
 /// - Never touches subscriptions or any other record.
 class MembershipController extends Notifier<MembershipView> {
   int _generation = 0;
@@ -199,8 +220,19 @@ class MembershipController extends Notifier<MembershipView> {
   /// store check closes that window.
   LocalStore? _store;
 
+  /// The pending check for the next boundary, and the boundary it waits
+  /// for. Owned by one generation.
+  Timer? _check;
+  DateTime? _checkAt;
+
+  /// The longest a check waits before re-evaluating locally (a long paid
+  /// period is reached in steps; no request is made before the boundary).
+  static const Duration _maxCheckDelay = Duration(hours: 12);
+
   @override
   MembershipView build() {
+    _cancelCheck();
+    ref.onDispose(_cancelCheck);
     final store = ref.watch(activeLocalStoreProvider);
     _provider = ref.watch(purchaseProviderProvider);
     final debug = ref.watch(membershipDebugOverrideProvider);
@@ -324,8 +356,10 @@ class MembershipController extends Notifier<MembershipView> {
       try {
         result = await _provider.purchase(offerId);
       } on PurchaseProviderException catch (e) {
+        _reevaluate(generation);
         return _finish(generation, PurchaseActivity.failed(e.failure));
       } on Object {
+        _reevaluate(generation);
         return _finish(
           generation,
           const PurchaseActivity.failed(PurchaseFailure.unknown),
@@ -378,8 +412,10 @@ class MembershipController extends Notifier<MembershipView> {
           ),
         );
       } on PurchaseProviderException catch (e) {
+        _reevaluate(generation);
         return _finish(generation, PurchaseActivity.failed(e.failure));
       } on Object {
+        _reevaluate(generation);
         return _finish(
           generation,
           const PurchaseActivity.failed(PurchaseFailure.unknown),
@@ -480,8 +516,13 @@ class MembershipController extends Notifier<MembershipView> {
     if (!_isCurrent(generation)) return;
     final repository = _cache;
     if (MembershipPolicy.isOutdated(repository.cache, info.observedAt)) {
-      // An older answer (a cached replay) never replaces a newer one.
-      state = state.copyWith(verification: VerificationStatus.idle);
+      // An older answer (a cached replay) never replaces a newer one; the
+      // stored verification decides, evaluated at the current time.
+      state = state.copyWith(
+        membership: MembershipPolicy.current(repository.cache, _now()),
+        verification: VerificationStatus.idle,
+      );
+      _scheduleCheck(generation);
       return;
     }
     final now = _now();
@@ -507,6 +548,7 @@ class MembershipController extends Notifier<MembershipView> {
       verification: VerificationStatus.idle,
       clearFailure: true,
     );
+    _scheduleCheck(generation);
   }
 
   /// The provider couldn't answer: the stored verification decides.
@@ -530,6 +572,62 @@ class MembershipController extends Notifier<MembershipView> {
       membership: membership,
       verification: VerificationStatus.failed,
       lastFailure: failure,
+    );
+    _scheduleCheck(generation);
+  }
+
+  /// A purchase or restore failed: the stored verification decides what
+  /// is shown now (a fresh confirmation stays confirmed; anything older is
+  /// cached, in grace or needs verification). Never extends anything.
+  void _reevaluate(int generation) {
+    if (!_isCurrent(generation)) return;
+    state = state.copyWith(
+      membership: MembershipPolicy.current(_cache.cache, _now()),
+    );
+    _scheduleCheck(generation);
+  }
+
+  void _cancelCheck() {
+    _check?.cancel();
+    _check = null;
+    _checkAt = null;
+  }
+
+  /// Waits for the next boundary of the stored verification (if any).
+  void _scheduleCheck(int generation) {
+    _cancelCheck();
+    if (!_isCurrent(generation) || state.requiresSignIn) return;
+    final now = _now();
+    final next = MembershipPolicy.nextChange(_cache.cache, now);
+    if (next == null) return;
+    var delay = next.difference(now.toUtc());
+    if (delay.isNegative) delay = Duration.zero;
+    if (delay > _maxCheckDelay) delay = _maxCheckDelay;
+    _checkAt = next;
+    _check = ref.read(membershipTimerFactoryProvider)(
+      delay,
+      () => _onCheck(generation, next),
+    );
+  }
+
+  /// A scheduled check fired. At the end of the paid period the provider
+  /// is asked once (a renewal, an expiry or a refund); otherwise the
+  /// membership is re-evaluated locally, without a request.
+  void _onCheck(int generation, DateTime boundary) {
+    if (!_isCurrent(generation) || _checkAt != boundary) return;
+    _check = null;
+    _checkAt = null;
+    unawaited(
+      _queue.run(() async {
+        if (!_isCurrent(generation)) return;
+        final now = _now();
+        final reached = !now.toUtc().isBefore(boundary);
+        if (reached && MembershipPolicy.paidPeriodEnded(_cache.cache, now)) {
+          await _refresh(generation);
+        } else {
+          _reevaluate(generation);
+        }
+      }),
     );
   }
 }

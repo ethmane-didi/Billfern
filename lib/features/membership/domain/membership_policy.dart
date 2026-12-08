@@ -217,6 +217,58 @@ abstract final class MembershipPolicy {
       observedAt == null ||
       deviceNow.toUtc().difference(observedAt.toUtc()).abs() <= freshness;
 
+  /// The state to show at [now] from the stored verification alone (M4):
+  /// a confirmation while it is still fresh (less than [freshness] since
+  /// the provider produced it, and inside the paid period), otherwise what
+  /// [fromCache] says. Used whenever time passes or the provider fails, so
+  /// "confirmed" never outlives the answer it came from.
+  static MembershipState current(MembershipCache cache, DateTime now) {
+    final verification = cache.verification;
+    if (verification != null && verification.snapshot.isActive) {
+      final at = effectiveNow(cache, now);
+      final confirmedAt = verification.observedAt ?? verification.verifiedAt;
+      final expiresAt = verification.snapshot.expiresAt;
+      if (isFresh(confirmedAt, at) &&
+          at.isBefore(confirmedAt.add(freshness)) &&
+          (expiresAt == null || at.isBefore(expiresAt))) {
+        return confirmed(verification.snapshot);
+      }
+    }
+    return fromCache(cache, now);
+  }
+
+  /// When the state shown from [cache] next changes by itself: a fresh
+  /// confirmation becoming cached, the paid period ending (Pro → offline
+  /// grace, and the moment to ask the provider again) or the grace ending
+  /// (→ verification needed). `null` when nothing changes with time
+  /// (nothing verified, or a verified inactive state).
+  static DateTime? nextChange(MembershipCache cache, DateTime now) {
+    final verification = cache.verification;
+    if (verification == null || !verification.snapshot.isActive) return null;
+    final at = effectiveNow(cache, now);
+    final expiresAt =
+        verification.snapshot.expiresAt ?? verification.verifiedAt;
+    final boundaries = [
+      (verification.observedAt ?? verification.verifiedAt).add(freshness),
+      expiresAt,
+      expiresAt.add(offlineGrace),
+    ]..sort();
+    for (final boundary in boundaries) {
+      if (at.isBefore(boundary)) return boundary;
+    }
+    return null;
+  }
+
+  /// Whether the stored verification is an active entitlement whose paid
+  /// period has ended at [now] (the provider should be asked again).
+  static bool paidPeriodEnded(MembershipCache cache, DateTime now) {
+    final verification = cache.verification;
+    if (verification == null || !verification.snapshot.isActive) return false;
+    final expiresAt =
+        verification.snapshot.expiresAt ?? verification.verifiedAt;
+    return !effectiveNow(cache, now).isBefore(expiresAt);
+  }
+
   static FreeReason _freeReason(InactiveReason reason) => switch (reason) {
     InactiveReason.neverPurchased => FreeReason.neverPurchased,
     InactiveReason.expired => FreeReason.expired,
