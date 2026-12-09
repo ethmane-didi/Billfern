@@ -234,7 +234,8 @@ void main() {
         (await h.subscriptions.add(rsub(5, anchor: _anchor))).isAllowed,
         isTrue,
       );
-      expect(h.stored, 8);
+      // Current records only: 4 active, 2 paused and the new one.
+      expect(h.stored, 7);
     });
 
     test(
@@ -352,7 +353,7 @@ void main() {
       );
 
       final auth = h.container.read(authControllerProvider.notifier);
-      await auth.requestCode('alex@example.com', createAccount: false);
+      await auth.requestCode('alex@example.com', createAccount: true);
       await auth.verifyCode('alex@example.com', '123456');
       await _settle();
       expect(h.container.read(subscriptionsProvider), isEmpty);

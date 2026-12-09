@@ -96,10 +96,14 @@ void main() {
     await _pump(tester, enforced: false);
     await _openAnalytics(tester);
     await tapVisible(tester, _inAnalytics(find.text('12M')));
+    expect(find.byType(ProGateCard), findsNothing);
+    await _scrollTo(tester, _inAnalytics(find.text('Next 12 months')));
+    expect(find.byType(ProGateCard), findsNothing);
+    await _scrollTo(tester, _inAnalytics(find.text('90 days')));
     await tapVisible(tester, _inAnalytics(find.text('90 days')));
+    expect(find.byType(ProGateCard), findsNothing);
     await _scrollTo(tester, _inAnalytics(find.text('See all insights')));
     expect(find.byType(ProGateCard), findsNothing);
-    expect(_inAnalytics(find.text('Next 12 months')), findsOneWidget);
 
     await tapVisible(tester, _inAnalytics(find.text('See all insights')));
     expect(find.byType(InsightsScreen), findsOneWidget);
