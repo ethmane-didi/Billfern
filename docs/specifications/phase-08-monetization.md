@@ -1860,7 +1860,7 @@ CI. Simulator review only with approval and the resource checks.
   Android adaptive `mipmap-anydpi-v26` foreground and background, and a
   CI check. This doesn't depend on Apple or Google developer accounts.
 
-### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
+### M5a — Premium enforcement behind a disabled flag (approved 2026-12-09; built, disabled)
 
 Builds the gates and the free limit so they can be tested, while every
 build behaves exactly as today. Activation (M5b) needs the preconditions
@@ -1901,6 +1901,92 @@ in the enforcement plan above (M4 progress) and a separate approval.
 - **Acceptance:** CI green with no skips; a test proves no production or
   default build enables enforcement; README and CLAUDE.md say "built,
   disabled".
+
+#### Architecture review (2026-12-09, before M5a)
+
+The code quality standards in `CLAUDE.md` were added first. Findings:
+
+- **Large files** (over 300 lines) in the M5a path, simplified in place:
+  `subscription_form_screen.dart` 985 → 664 lines (the six input fields
+  moved to `widgets/subscription_form_fields.dart`);
+  `subscription_details_screen.dart` 753 → 515 (ended sections to
+  `widgets/ended_subscription_sections.dart`, `DetailFactRow` to its own
+  file, `EndedCopy` to `ended_copy.dart`); `membership_providers.dart`
+  695 → 659 (the access providers moved to `pro_access_providers.dart`).
+  `category_breakdown_list.dart` gained a `_MemberRow` widget instead of
+  a 40-line inline block.
+- **Duplicated access logic avoided:** one gate provider, one `ProGate`
+  widget and one limit sheet serve every screen; `FeatureAccess` keeps
+  the free trend periods and upcoming windows
+  (`forTrendPeriod`, `forUpcomingWindow`); the unused
+  `visibleSuggestions`, `trendPeriod` and `upcomingWindow` helpers were
+  removed.
+- **Recorded for later (not changed, each its own task):**
+  - Files over 500 lines: `paywall_screen.dart` (752),
+    `notification_scheduler.dart` (668), `membership_providers.dart`
+    (`MembershipController` alone is about 425 lines),
+    `notification_settings_screen.dart` (591),
+    `spending_trend_chart_card.dart` (589),
+    `notification_centre_screen.dart` (516), `subscription.dart` (512).
+  - The centred-content inset (`max(screenHorizontal, (width -
+    contentMaxWidth) / 2)` in a `LayoutBuilder`) is repeated in 11
+    screens: a shared `CenteredListView` would remove it.
+  - "Couldn't save that change. Try again." is defined in three copy
+    classes; one shared constant would do.
+  - The back action `context.canPop() ? context.pop() : context.go(…)`
+    is repeated in six screens.
+
+#### M5a implementation (2026-12-09)
+
+Built, **disabled**: every build behaves exactly as before.
+
+- **Flag:** `ProEnforcement` (`domain/pro_enforcement.dart`): only
+  `BILLFERN_ENFORCE_PRO=true` enables it; any other value or none keeps
+  it off. `proEnforcementProvider` reads it once; tests override it. A
+  test checks that the default build is off and that no workflow,
+  example config, xcconfig or Gradle file sets the define.
+- **Decision point:** `proGateProvider(feature)` (allowed while the flag
+  is off, else the existing `FeatureAccess` decision) for screens, and
+  `subscriptionLimitGuardProvider` for actions. Nothing else reads the
+  flag. The `GateDecision` of the proposal is the existing
+  `AccessDecision` (allowed, `requiresPro`, `membershipUnverified`), so
+  no second type was added.
+- **Gates:** `ProGate` / `ProGateCard` (section 4.4 card; unverified shows
+  a retry and never hides data) at the 12-month trend figures (the pills
+  stay), the Yearly group of the summaries card, category drill-down,
+  the 90-day window, smart suggestions beyond the first, and the
+  scenario sheet. `ProGatedPage` gates the Insights overview, insight
+  details and the budget editor routes (review marks live on the details
+  screen, so they are covered by its gate). "See all insights" (dashboard
+  and Analytics) opens the plans for Free members only (`openProArea`);
+  with an unconfirmed membership it opens the page, whose card offers the
+  retry. The dashboard's top-insight preview stays free. Note: the
+  summaries card's "Average · 12 months" stays visible when 12M is
+  selected (a single figure, not the trend).
+- **Free limit:** `SubscriptionsNotifier.add` and `resume` run one at a
+  time and check the limit against the repository's latest list; a
+  refusal returns the `LimitDecision` and saves nothing. The add flow is
+  checked before the form opens (`canAddSubscription`) and again on save;
+  refusals show `showSubscriptionLimitSheet` (the 5.2 explanation, then
+  "See Billfern Pro", or a retry while unverified). Adding from sample
+  mode counts the personal data it is saved to. Edits, pauses, deletes,
+  sync pulls, guest import and conflict resolution never pass through the
+  check (they don't call `add` or `resume`), so nothing is deleted,
+  hidden or locked.
+- **Tests:** `pro_enforcement_test.dart` (flag parsing and the build
+  configuration scan; flag off: every gate open and adds and resumes
+  above five allowed; flag on: every membership state including cached
+  Pro, offline grace, expired, revoked, guest and unknown; sample mode;
+  5 and 6 active; paused and ended not counted; resume at the limit;
+  records arriving by repository writes over the limit; two concurrent
+  adds; identity switches) and `pro_gates_ui_test.dart` (flag off
+  regression on Analytics and Insights; flag on: each gate, the plans
+  from "See all insights" and "See Billfern Pro", the Insights pages,
+  Pro, unverified retry, sample mode, the limit sheet on add and resume,
+  no plans at launch, never-gated screens, wording, `ProGateCard`
+  accessibility).
+- **Not done (M5b):** turning the flag on in any build, the M5b
+  preconditions above, and a device review of the gates.
 
 ### M5b — Activation and commercial release hardening
 

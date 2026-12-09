@@ -592,7 +592,10 @@ is in `docs/specifications/phase-08-monetization.md`.
   - **Deleting your account doesn't cancel a store subscription:** cancel
     it in the App Store or Google Play first.
   - **Nothing is enforced:** no feature is restricted and adding
-    subscriptions isn't limited.
+    subscriptions isn't limited. The Pro gates and the five-subscription
+    limit are built but disabled; only a build made with
+    `--dart-define=BILLFERN_ENFORCE_PRO=true` turns them on, and no
+    build configuration does.
   - **Support destinations** come from build defines
     (`BILLFERN_SUPPORT_EMAIL`, `BILLFERN_HELP_URL`, `BILLFERN_PRIVACY_URL`,
     `BILLFERN_TERMS_URL`, `BILLFERN_APP_STORE_ID`,

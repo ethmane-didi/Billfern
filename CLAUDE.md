@@ -88,15 +88,17 @@ failures, A1.4 one sync vocabulary, A1.5 the accessibility sweep and
 contrast fixes, A1.6 no placeholders, A1.7 store-formatted derived
 prices, A1.8 onboarding currency; the launcher icon needs a symbol-only
 mark or approval to derive one (spec, "A1 progress"). **M5a**
-(enforcement behind a disabled `BILLFERN_ENFORCE_PRO` flag) is proposed
-and needs approval. CI on `0104b7c`: Flutter CI
+(approved 2026-12-09) is **built, disabled**: the gates and the free
+limit exist behind `BILLFERN_ENFORCE_PRO`, which is off in every build
+(see Membership). Activation is M5b and needs its own approval. CI on
+`0104b7c`: Flutter CI
 48085431078, 1,279 passed, 0 failed, 0 skipped; Android 48085431045 and
 iOS 48085430854 green. Not done and not
 allowed without approval: any production RevenueCat, store product or
 transfer setting,
 real purchases, hosted Supabase settings (secure email change, the
 email-change template), backend changes (RevenueCat customer deletion),
-and any premium restriction or enforcement. M3 added `purchases_flutter`
+and turning premium enforcement on in any build. M3 added `purchases_flutter`
 12.1.0; no migration or Supabase dashboard change has been made. The M2
 and M3 screens have not been reviewed on a simulator or device.
 CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the first M3 run, 47681704648 on `8117522`, had 3 failing new tests, fixed in `30f657c`); Android APK 47681704637 and iOS Simulator 47681704694 green on `8117522`. All purchase, profile-sync and email-change results are mocked: nothing ran against RevenueCat, the Test Store, Apple sandbox, Google license testing or hosted Supabase.
@@ -144,7 +146,7 @@ CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the 
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) implemented, not reviewed on a device; M5a (enforcement behind a disabled flag) proposed, needs approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) implemented, not reviewed on a device; M5a (enforcement) built, disabled by `BILLFERN_ENFORCE_PRO`; M5b (activation) needs approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -1094,9 +1096,41 @@ action.
 
 ### Membership (Phase 8 M1 and M2, `features/membership/`)
 
-**Nothing is enforced.** No screen reads `proFeatureAccessProvider`; the
-membership screens only display state. Spec sections 9, 9.6, 14 and 17
-("M2 implementation").
+**Enforcement is built, disabled (M5a).** Every build behaves as before:
+nothing is restricted unless built with `BILLFERN_ENFORCE_PRO=true`, and
+no build configuration sets it (a test checks). Spec sections 4, 5, 9,
+9.6, 14 and 17 ("M2 implementation", "M5a implementation").
+
+- **M5a gates** (`presentation/providers/pro_access_providers.dart`,
+  `presentation/widgets/pro_gate.dart`, `subscription_limit_sheet.dart`,
+  `pro_gate_copy.dart`):
+  - One decision point: `proGateProvider(feature)` (allowed whenever
+    `proEnforcementProvider` is false, else `proFeatureAccessProvider`)
+    and `subscriptionLimitGuardProvider` (the limit check for an action
+    against the latest list). **Never read the flag anywhere else.**
+    `proFeatureAccessProvider` and `subscriptionLimitProvider` stay for
+    display (My membership, the usage meter).
+  - `ProGate(feature:, child:, embedded:)` shows the child or the
+    `ProGateCard` ("Included with Billfern Pro", one-sentence reason,
+    "See Billfern Pro"; unverified: "Couldn't confirm your membership"
+    with "Try again", never hiding data). A `null` feature means a free
+    option (`FeatureAccess.forTrendPeriod` / `forUpcomingWindow`).
+    `ProGatedPage` gates whole routes (Insights, insight details, budget
+    editor) in `app_router.dart`; `openProArea` sends "See all insights"
+    to the plans for Free members only. Placed at: the 12-month trend
+    figures, the Yearly summaries group, category drill-down, the 90-day
+    window, suggestions beyond the first, the Insights routes and the
+    scenario sheet. Add new gates only through these widgets.
+  - Free limit: `SubscriptionsNotifier.add` and `resume` run one at a
+    time, check `subscriptionLimitGuardProvider` against the
+    repository's latest list and return the `LimitDecision` (refused →
+    nothing saved). The UI calls `canAddSubscription` before opening the
+    add flow and `showSubscriptionLimitSheet` on a refusal. Sync pulls,
+    guest import, conflict resolution, edits, pauses and deletes never go
+    through the check. Adding from sample mode counts personal data.
+  - Never gated: reminders and the notification centre, sync, export,
+    erase, sign out, account deletion, existing records, the dashboard's
+    top-insight preview, sample mode.
 
 - **M2 screens:** `MembershipScreen` (`/settings/membership`,
   `AppRoutes.membership`) and `PaywallScreen` (`/membership/upgrade`,
