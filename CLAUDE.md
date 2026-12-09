@@ -1350,8 +1350,9 @@ device.
   - The router redirects to `/welcome` until onboarding is complete, and away
     from it afterwards (`refreshListenable`).
   - `WelcomeScreen` offers "Get started" (personal mode) or "Explore with sample
-    data". Add future steps such as currency, reminders and account to
-    `OnboardingStep`.
+    data", and confirms the display currency in place (A1.8: "Totals in … ·
+    Change" opens `showCurrencyPicker`; no extra step). Add future steps such as
+    reminders and account to `OnboardingStep`.
 - **Tests:** `baseTestOverrides` plus `preferenceOverrides(mode:, onboarded:)`, or
   `pumpBillfern(onboarded: false)` to test the welcome flow.
 

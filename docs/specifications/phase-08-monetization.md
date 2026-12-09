@@ -1808,6 +1808,11 @@ CI. Simulator review only with approval and the resource checks.
   currency, stays). Tracked subscriptions keep `CurrencyFormatter.format`
   and integer minor units; membership prices are never converted.
 
+- **A1.8 done:** the welcome screen confirms the suggested display
+  currency in place ("Totals in US Dollar (USD) · Change", the existing
+  picker and `preferredCurrencyProvider`). No extra step, route or
+  account; doing nothing keeps the locale suggestion.
+
 ### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
 
 Builds the gates and the free limit so they can be tested, while every
