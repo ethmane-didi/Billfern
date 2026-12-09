@@ -1223,7 +1223,8 @@ device.
   unchanged. Conflict rule: pending local edit wins, else the account's
   value; an unsynced M2 name is uploaded when the account has none.
   `profileSyncStatusProvider` (`localOnly`, `pending`, `syncing`,
-  `synced`, `failed`) drives `ProfileCopy.storageNote`. Metadata is never
+  `synced`, `failed`) drives `ProfileCopy.storageNote`, worded with the
+  shared `SyncWording` vocabulary (A1.4; also `syncPhaseLabel`). Metadata is never
   used for authorization or sent to RevenueCat. `DisplayName.check` trims, collapses whitespace,
   allows any script and emoji, at most 50 grapheme clusters, refuses
   control and bidirectional-override characters; empty removes the name.

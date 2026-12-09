@@ -148,7 +148,7 @@ void main() {
     expect(h.status, ProfileSyncStatus.synced);
     expect(
       ProfileCopy.storageNote(ProfileAccountKind.account, h.status),
-      'Saved to your account and this device.',
+      'Synced · saved to your account and this device.',
     );
   });
 
@@ -238,7 +238,7 @@ void main() {
     expect(h.store.profile.profile.pendingSync, isTrue);
     expect(
       ProfileCopy.storageNote(ProfileAccountKind.account, h.status),
-      contains("didn't work"),
+      contains('Sync failed'),
     );
   });
 

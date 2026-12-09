@@ -4,9 +4,13 @@ import 'package:billfern/core/config/supabase_config.dart';
 import 'package:billfern/core/utils/uuid.dart';
 import 'package:billfern/features/account/data/supabase_auth_repository.dart';
 import 'package:billfern/features/account/domain/auth_models.dart';
+import 'package:billfern/features/profile/domain/user_profile.dart';
+import 'package:billfern/features/profile/presentation/profile_copy.dart';
+import 'package:billfern/features/profile/presentation/providers/profile_providers.dart';
 import 'package:billfern/features/sync/data/supabase_sync_remote.dart';
 import 'package:billfern/features/sync/domain/profile_sync.dart';
 import 'package:billfern/features/sync/domain/sync_models.dart';
+import 'package:billfern/features/sync/presentation/sync_wording.dart';
 import 'package:billfern/features/sync/presentation/widgets/sync_status_badge.dart';
 import 'package:billfern/shared/data/subscription_codec.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
@@ -184,6 +188,40 @@ void main() {
       expect(OtpCode.normalize('123456789012'), '1234567890');
       expect(OtpCode.normalize('12ab34'), '1234');
       expect(OtpCode.normalize(''), '');
+    });
+  });
+
+  group('one sync vocabulary (A1.4)', () {
+    test('the badge and the profile use the same terms', () {
+      expect(
+        syncPhaseLabel(const SyncStatus(phase: SyncPhase.syncing)),
+        SyncWording.syncing,
+      );
+      expect(
+        syncPhaseLabel(const SyncStatus(phase: SyncPhase.localOnly)),
+        'Saved on this device only',
+      );
+      expect(
+        syncPhaseLabel(const SyncStatus(phase: SyncPhase.failed)),
+        startsWith(SyncWording.syncFailed),
+      );
+      final notes = {
+        for (final status in ProfileSyncStatus.values)
+          status: ProfileCopy.storageNote(ProfileAccountKind.account, status),
+      };
+      expect(
+        notes[ProfileSyncStatus.pending],
+        contains(SyncWording.waitingToSync),
+      );
+      expect(notes[ProfileSyncStatus.syncing], contains(SyncWording.syncing));
+      expect(notes[ProfileSyncStatus.synced], startsWith(SyncWording.synced));
+      expect(notes[ProfileSyncStatus.failed], contains(SyncWording.syncFailed));
+      // Only a confirmed sync mentions the account copy as done.
+      for (final status in ProfileSyncStatus.values) {
+        if (status == ProfileSyncStatus.synced) continue;
+        expect(notes[status], isNot(contains('Synced')));
+        expect(notes[status], isNot(contains('saved to your account')));
+      }
     });
   });
 

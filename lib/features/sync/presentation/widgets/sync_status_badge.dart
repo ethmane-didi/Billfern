@@ -3,22 +3,22 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../domain/sync_models.dart';
+import '../sync_wording.dart';
 
 /// Plain-language label for a sync phase.
 String syncPhaseLabel(SyncStatus status) => switch (status.phase) {
-  SyncPhase.localOnly => 'On this device only',
+  SyncPhase.localOnly => '${SyncWording.savedOnDevice} only',
   SyncPhase.offline => 'Offline · changes are saved on this device',
-  SyncPhase.syncing => 'Syncing…',
-  SyncPhase.synced => 'Synced',
-  SyncPhase.pending =>
-    '${status.pendingCount} ${status.pendingCount == 1 ? 'change' : 'changes'} waiting to sync',
+  SyncPhase.syncing => SyncWording.syncing,
+  SyncPhase.synced => SyncWording.synced,
+  SyncPhase.pending => SyncWording.changesWaiting(status.pendingCount),
   SyncPhase.conflict =>
     '${status.conflictCount} ${status.conflictCount == 1 ? 'conflict needs' : 'conflicts need'} your decision',
   SyncPhase.failed => switch (status.error) {
     SyncFailureKind.unauthorized => 'Sync paused · sign in again',
     _ when status.parkedCount > 0 =>
       '${status.parkedCount} ${status.parkedCount == 1 ? 'change was' : 'changes were'} not accepted',
-    _ => 'Sync failed · will retry',
+    _ => '${SyncWording.syncFailed} · will retry',
   },
 };
 

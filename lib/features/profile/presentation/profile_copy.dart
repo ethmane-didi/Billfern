@@ -1,3 +1,4 @@
+import '../../sync/presentation/sync_wording.dart';
 import '../domain/display_name.dart';
 import '../domain/user_profile.dart';
 import 'providers/profile_providers.dart';
@@ -41,16 +42,16 @@ abstract final class ProfileCopy {
       "Saved on this device only. Your name isn't synced to your account "
           "in this version, so other devices won't show it.",
     (ProfileAccountKind.account, ProfileSyncStatus.pending) =>
-      "Saved on this device. It's added to your account when you're "
-          'online.',
+      '${SyncWording.savedOnDevice} · ${SyncWording.waitingToSync}. '
+          "It's added to your account when you're online.",
     (ProfileAccountKind.account, ProfileSyncStatus.syncing) =>
-      'Saved on this device. Syncing with your account…',
+      '${SyncWording.savedOnDevice} · ${SyncWording.syncing}',
     (ProfileAccountKind.account, ProfileSyncStatus.synced) =>
-      'Saved to your account and this device.',
+      '${SyncWording.synced} · saved to your account and this device.',
     (ProfileAccountKind.account, ProfileSyncStatus.failed) =>
-      "Saved on this device. Syncing with your account didn't work; "
-          "we'll try again.",
-    _ => 'Saved on this device only.',
+      '${SyncWording.savedOnDevice} · ${SyncWording.syncFailed}. '
+          "We'll try again automatically.",
+    _ => '${SyncWording.savedOnDevice} only.',
   };
 
   static String counter(int length) => '$length/${DisplayName.maxLength}';

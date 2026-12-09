@@ -1813,6 +1813,13 @@ CI. Simulator review only with approval and the resource checks.
   picker and `preferredCurrencyProvider`). No extra step, route or
   account; doing nothing keeps the locale suggestion.
 
+- **A1.4 done:** one vocabulary, `SyncWording` (Saved on this device,
+  Waiting to sync, Syncing…, Synced, Sync failed), used by the sync badge
+  (`syncPhaseLabel`) and the profile storage line (`ProfileCopy`). Only a
+  server-confirmed state says "Synced" or "saved to your account"; a test
+  checks every profile state. The local-only build's "On this device
+  only" card (no accounts at all) is unchanged.
+
 ### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
 
 Builds the gates and the free limit so they can be tested, while every
