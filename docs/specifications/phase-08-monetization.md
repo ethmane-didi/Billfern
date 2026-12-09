@@ -1820,6 +1820,21 @@ CI. Simulator review only with approval and the resource checks.
   checks every profile state. The local-only build's "On this device
   only" card (no accounts at all) is unchanged.
 
+- **Launcher icon (investigated, needs a design decision):** iOS and
+  Android still ship Flutter's default icon (`AppIcon.appiconset`,
+  `mipmap-*`, unchanged since the project was created). The only approved
+  brand asset is `assets/branding/billfern_logo.png`: the "B" mark **and**
+  the "Billfern" wordmark on a dark rounded tile with transparent corners.
+  It can't be used as is (a wordmark is unreadable at 20–60 px, the tile's
+  own corners clash with the platform masks, and Android adaptive icons
+  need a separate foreground and background), and `CLAUDE.md` forbids
+  cropping, recolouring or generating an icon from it. Needed from the
+  user: a symbol-only "B" mark (vector or 1024 px PNG without the
+  wordmark, on a solid or transparent background) or explicit approval to
+  derive one. With that, the implementation is local: `AppIcon` sizes,
+  Android adaptive `mipmap-anydpi-v26` foreground and background, and a
+  CI check. This doesn't depend on Apple or Google developer accounts.
+
 ### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
 
 Builds the gates and the free limit so they can be tested, while every
@@ -1902,7 +1917,8 @@ Billfern isn't production-ready while any remains:
 - Phase 5 hosted backend and device validation; production Supabase
   approval.
 - Production exchange-rate source (mock rates are development-only).
-- Launcher icon (symbol-only asset not supplied).
+- Launcher icon (symbol-only asset not supplied; investigated in A1:
+  needs a design decision, not a developer account).
 - Privacy policy, terms of service, support channel, store listings.
 - Apple and Google developer accounts, agreements, tax and banking.
 - RevenueCat production configuration and purchase lifecycle validation
