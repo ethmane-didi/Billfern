@@ -83,10 +83,17 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               if (sub == null)
-                const EmptyStateCard(
+                EmptyStateCard(
                   icon: LucideIcons.searchX,
                   title: 'Subscription not found',
-                  message: 'It may have been deleted.',
+                  message: 'It may have been deleted or removed from history.',
+                  actions: [
+                    SecondaryButton(
+                      label: 'Back to subscriptions',
+                      onPressed: () =>
+                          context.go(AppDestination.subscriptions.path),
+                    ),
+                  ],
                 )
               else if (ended) ...[
                 _Hero(subscription: sub),
@@ -475,7 +482,15 @@ class _Actions extends ConsumerWidget {
         destructive: true,
       );
       if (!confirmed) return;
-      final outcome = await notifier.delete(sub.id);
+      final DeleteOutcome outcome;
+      try {
+        outcome = await notifier.delete(sub.id);
+      } on Object {
+        if (context.mounted) {
+          showStatusMessage(context, DetailsCopy.changeFailed);
+        }
+        return;
+      }
       if (!context.mounted) return;
       onDeleted();
       showStatusMessage(
@@ -493,10 +508,16 @@ class _Actions extends ConsumerWidget {
           label: sub.isActive ? 'Pause subscription' : 'Resume subscription',
           icon: sub.isActive ? LucideIcons.pause : LucideIcons.play,
           onPressed: () async {
-            if (sub.isActive) {
-              await notifier.pause(sub.id);
-            } else {
-              await notifier.resume(sub.id);
+            try {
+              if (sub.isActive) {
+                await notifier.pause(sub.id);
+              } else {
+                await notifier.resume(sub.id);
+              }
+            } on Object {
+              if (context.mounted) {
+                showStatusMessage(context, DetailsCopy.changeFailed);
+              }
             }
           },
         ),
@@ -668,6 +689,11 @@ class _EndedActionsState extends ConsumerState<_EndedActions> {
       ],
     );
   }
+}
+
+/// Wording for the details screen.
+abstract final class DetailsCopy {
+  static const changeFailed = "Couldn't save that change. Try again.";
 }
 
 /// Wording for ended subscriptions.

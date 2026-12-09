@@ -327,10 +327,18 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
     );
     final notifier = ref.read(subscriptionsProvider.notifier);
     final reminders = ref.read(subscriptionRemindersProvider.notifier);
-    if (_isEdit) {
-      await notifier.update(subscription);
-    } else {
-      await notifier.add(subscription);
+    try {
+      if (_isEdit) {
+        await notifier.update(subscription);
+      } else {
+        await notifier.add(subscription);
+      }
+    } on Object {
+      // Storage failed: nothing was saved. Keep the form and its input.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showStatusMessage(context, SubscriptionDraftCopy.saveFailed);
+      return;
     }
     // Only an actual change is stored, so an imported choice kept as is
     // stays imported.
@@ -968,6 +976,9 @@ class _DateField extends StatelessWidget {
 
 /// Wording for the subscription form.
 abstract final class SubscriptionDraftCopy {
+  static const saveFailed =
+      "Couldn't save it. Your changes are still here. Try again.";
+
   static const payingSinceNote =
       'Earlier months count as estimated spending from the billing terms, '
       'not as recorded payments.';
