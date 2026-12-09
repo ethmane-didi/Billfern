@@ -278,6 +278,11 @@ class _Facts extends ConsumerWidget {
     final after = <(IconData, String, String)>[
       if (sub.websiteDomain != null)
         (LucideIcons.globe, 'Website', sub.websiteDomain!),
+      (
+        LucideIcons.calendarClock,
+        'Paying since',
+        DateLabels.date(sub.startedOn),
+      ),
       (LucideIcons.calendarPlus, 'Added', DateLabels.shortDate(sub.addedOn)),
     ];
 

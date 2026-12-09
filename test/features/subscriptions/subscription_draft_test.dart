@@ -187,6 +187,119 @@ void main() {
     });
   });
 
+  group('paying since (A1.2)', () {
+    test('a new subscription starts today unless a date is chosen', () {
+      expect(_valid().toSubscription(id: 'a', today: _today).startedOn, _today);
+      final backfilled = _valid()
+          .copyWith(payingSince: DateTime(2024, 2, 29, 18))
+          .toSubscription(id: 'b', today: _today);
+      expect(backfilled.startedOn, DateTime(2024, 2, 29));
+      expect(backfilled.billingAnchor, DateTime(2026, 12, 3));
+    });
+
+    test('accepts today and earlier dates, refuses the future', () {
+      expect(
+        _valid().copyWith(payingSince: _today).isValid(today: _today),
+        isTrue,
+      );
+      expect(
+        _valid()
+            .copyWith(payingSince: DateTime(2001, 5, 31))
+            .isValid(today: _today),
+        isTrue,
+      );
+      expect(
+        _valid()
+            .copyWith(payingSince: DateTime(2026, 11, 25))
+            .validate(today: _today)[DraftField.payingSince],
+        'Choose today or an earlier date',
+      );
+      expect(
+        _valid()
+            .copyWith(payingSince: DateTime(1999, 12, 31))
+            .validate(today: _today)[DraftField.payingSince],
+        'Choose a date from 2000 onwards',
+      );
+    });
+
+    test('an edit keeps a stored start, even one after today', () {
+      final synced = Subscription(
+        id: 's',
+        name: 'Synced',
+        plan: '',
+        priceMinor: 500,
+        currencyCode: 'USD',
+        billingCycle: BillingCycle.monthly,
+        category: SubscriptionCategory.music,
+        startedOn: DateTime(2026, 11, 25), // another device's time zone
+        billingAnchor: DateTime(2026, 12, 25),
+      );
+      final draft = SubscriptionDraft.fromSubscription(synced, today: _today);
+      expect(draft.payingSince, DateTime(2026, 11, 25));
+      expect(draft.isValid(today: _today), isTrue);
+      expect(
+        draft
+            .copyWith(payingSince: DateTime(2026, 11, 26))
+            .validate(today: _today)
+            .containsKey(DraftField.payingSince),
+        isTrue,
+      );
+      final saved = draft.toSubscription(
+        id: 'x',
+        today: _today,
+        existing: synced,
+      );
+      expect(saved.startedOn, DateTime(2026, 11, 25));
+    });
+
+    test('moving the start of an edit changes only the history start', () {
+      final existing = Subscription(
+        id: 'e',
+        name: 'Edit me',
+        plan: '',
+        priceMinor: 1000,
+        currencyCode: 'USD',
+        billingCycle: BillingCycle.monthly,
+        category: SubscriptionCategory.music,
+        startedOn: DateTime(2026, 9, 1),
+        billingAnchor: DateTime(2026, 12, 1),
+        createdAt: DateTime(2026, 9, 1),
+      );
+      final saved = SubscriptionDraft.fromSubscription(existing, today: _today)
+          .copyWith(payingSince: DateTime(2025, 1, 31))
+          .toSubscription(id: 'x', today: _today, existing: existing);
+      expect(saved.startedOn, DateTime(2025, 1, 31));
+      expect(saved.createdAt, existing.createdAt);
+      expect(saved.billingAnchor, DateTime(2026, 12, 1));
+      // History counts from January 2025 (started before the month ended);
+      // nothing before it is invented.
+      expect(saved.isBilledInMonth(DateTime(2025, 1)), isTrue);
+      expect(saved.isBilledInMonth(DateTime(2024, 12)), isFalse);
+      // Renewals still come from the anchor, never from the start date.
+      expect(
+        saved.billingDatesBetween(
+          DateTime(2026, 11, 24),
+          DateTime(2027, 1, 31),
+        ),
+        [DateTime(2026, 12, 1), DateTime(2027, 1, 1)],
+      );
+    });
+
+    test('leap-day and month-end starts count from their own month', () {
+      Subscription started(DateTime day, BillingCycle cycle) => _valid()
+          .copyWith(payingSince: day, billingCycle: cycle)
+          .toSubscription(id: 'x', today: _today);
+      final leap = started(DateTime(2024, 2, 29), BillingCycle.yearly);
+      expect(leap.isBilledInMonth(DateTime(2024, 2)), isTrue);
+      expect(leap.isBilledInMonth(DateTime(2024, 1)), isFalse);
+      // A yearly plan counts its monthly equivalent in every month.
+      expect(leap.monthlyCostForMonth(DateTime(2025, 6)).minorUnits, 129);
+      final monthEnd = started(DateTime(2026, 1, 31), BillingCycle.monthly);
+      expect(monthEnd.isBilledInMonth(DateTime(2026, 1)), isTrue);
+      expect(monthEnd.isBilledInMonth(DateTime(2026, 2)), isTrue);
+    });
+  });
+
   test('normalizeDomain', () {
     expect(
       SubscriptionDraft.normalizeDomain('HTTPS://www.Example.com/a?b'),

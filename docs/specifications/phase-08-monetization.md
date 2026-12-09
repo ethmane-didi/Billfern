@@ -1786,6 +1786,16 @@ CI. Simulator review only with approval and the resource checks.
   whether it moved to Ended. No schema, codec, sync protocol or migration
   change. Ended records never count towards the free limit.
 
+- **A1.2 done:** the add and edit forms have "Paying since"
+  (`SubscriptionDraft.payingSince`, stored as the existing
+  `Subscription.startedOn`; no schema change): today by default for a new
+  subscription, any date from 2000 to today, never a future date (a stored
+  start after today, from another time zone, is accepted unchanged on
+  edit). Earlier months count as **estimated** spending from the billing
+  terms (the form says so; Analytics already labels history as estimated);
+  no payment or transaction is created. Renewals still come only from the
+  billing anchor. Details show "Paying since".
+
 ### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
 
 Builds the gates and the free limit so they can be tested, while every

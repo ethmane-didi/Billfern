@@ -10,7 +10,7 @@ import '../../../shared/models/subscription_category.dart';
 import '../../../shared/models/subscription_glyph.dart';
 
 /// Form fields that can fail validation.
-enum DraftField { name, amount, nextRenewal, website, notes }
+enum DraftField { name, amount, nextRenewal, payingSince, website, notes }
 
 /// Form state for adding or editing a subscription.
 ///
@@ -30,6 +30,8 @@ class SubscriptionDraft {
     this.amountMinor,
     this.billingCycle = BillingCycle.monthly,
     this.nextRenewal,
+    this.payingSince,
+    this.storedPayingSince,
     this.reminder = ReminderPreference.oneDayBefore,
     this.notes = '',
     this.website = '',
@@ -70,6 +72,8 @@ class SubscriptionDraft {
     amountMinor: subscription.priceMinor,
     billingCycle: subscription.billingCycle,
     nextRenewal: subscription.scheduledRenewal(today),
+    payingSince: subscription.startedOn,
+    storedPayingSince: subscription.startedOn,
     reminder: subscription.reminder,
     notes: subscription.notes ?? '',
     website: subscription.websiteDomain ?? '',
@@ -78,6 +82,9 @@ class SubscriptionDraft {
   );
 
   static const int maxNameLength = 60;
+
+  /// Earliest accepted "paying since" date.
+  static final DateTime earliestPayingSince = DateTime(2000);
   static const int maxNotesLength = 500;
 
   final String name;
@@ -90,6 +97,16 @@ class SubscriptionDraft {
   final String currencyCode;
   final BillingCycle billingCycle;
   final DateTime? nextRenewal;
+
+  /// When spending on it started ([Subscription.startedOn]). `null` means
+  /// today for a new subscription. Months before today count as
+  /// **estimated** spending from the billing terms; Billfern never records
+  /// them as payments.
+  final DateTime? payingSince;
+
+  /// The stored start date when editing, accepted unchanged even if it is
+  /// after today (for example a record synced from another time zone).
+  final DateTime? storedPayingSince;
   final ReminderPreference reminder;
   final String notes;
 
@@ -124,6 +141,19 @@ class SubscriptionDraft {
       errors[DraftField.nextRenewal] = 'Choose today or a future date';
     }
 
+    final since = payingSince;
+    if (since != null) {
+      final day = DateMath.dateOnly(since);
+      final stored = storedPayingSince;
+      final unchanged = stored != null && day == DateMath.dateOnly(stored);
+      if (day.isAfter(DateMath.dateOnly(today)) && !unchanged) {
+        errors[DraftField.payingSince] = 'Choose today or an earlier date';
+      } else if (day.isBefore(earliestPayingSince)) {
+        errors[DraftField.payingSince] =
+            'Choose a date from ${earliestPayingSince.year} onwards';
+      }
+    }
+
     if (website.trim().isNotEmpty && normalizeDomain(website) == null) {
       errors[DraftField.website] = 'Enter a valid website, e.g. example.com';
     }
@@ -144,6 +174,7 @@ class SubscriptionDraft {
     String? currencyCode,
     BillingCycle? billingCycle,
     DateTime? nextRenewal,
+    DateTime? payingSince,
     ReminderPreference? reminder,
     String? notes,
     String? website,
@@ -159,6 +190,8 @@ class SubscriptionDraft {
       currencyCode: currencyCode ?? this.currencyCode,
       billingCycle: billingCycle ?? this.billingCycle,
       nextRenewal: nextRenewal ?? this.nextRenewal,
+      payingSince: payingSince ?? this.payingSince,
+      storedPayingSince: storedPayingSince,
       reminder: reminder ?? this.reminder,
       notes: notes ?? this.notes,
       website: website ?? this.website,
@@ -169,10 +202,12 @@ class SubscriptionDraft {
 
   /// Builds the subscription to save.
   ///
-  /// - New ([existing] is `null`): tracking starts [today] (so history is
-  ///   not invented) and renewals are anchored on [nextRenewal].
-  /// - Edit: keeps id, status, pause history, start and creation dates;
-  ///   only the billing anchor moves, so past months are unaffected.
+  /// - New ([existing] is `null`): spending counts from [payingSince]
+  ///   (today when not chosen, so history is never invented) and renewals
+  ///   are anchored on [nextRenewal].
+  /// - Edit: keeps id, status, pause history and creation date; the start
+  ///   moves only when the user changed "paying since", and the billing
+  ///   anchor moves without touching past months' terms.
   ///
   /// Throws [StateError] when [validate] reports errors.
   Subscription toSubscription({
@@ -195,7 +230,7 @@ class SubscriptionDraft {
       currencyCode: currencyCode,
       billingCycle: billingCycle,
       category: category,
-      startedOn: existing?.startedOn ?? DateMath.dateOnly(today),
+      startedOn: DateMath.dateOnly(payingSince ?? existing?.startedOn ?? today),
       billingAnchor: renewal,
       catalogId: catalogId,
       websiteDomain: normalizeDomain(website),

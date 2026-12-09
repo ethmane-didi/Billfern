@@ -14,6 +14,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/utils/date_math.dart';
 import '../../../../shared/models/billing_cycle.dart';
 import '../../../../shared/models/subscription.dart';
 import '../../../../shared/models/subscription_catalog_item.dart';
@@ -286,6 +287,29 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
     if (picked != null) _update(_draft.copyWith(nextRenewal: picked));
   }
 
+  Future<void> _pickPayingSince() async {
+    final today = DateMath.dateOnly(ref.read(todayProvider));
+    final stored = _draft.storedPayingSince;
+    // A stored start after today (another device's time zone) stays
+    // selectable; new choices are today or earlier.
+    final last = stored != null && stored.isAfter(today) ? stored : today;
+    final current = _draft.payingSince ?? today;
+    final first = SubscriptionDraft.earliestPayingSince;
+    final initial = current.isAfter(last)
+        ? last
+        : current.isBefore(first)
+        ? first
+        : current;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'Paying since',
+    );
+    if (picked != null) _update(_draft.copyWith(payingSince: picked));
+  }
+
   Future<void> _save() async {
     final today = ref.read(todayProvider);
     final errors = _draft.validate(today: today);
@@ -505,6 +529,31 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
                 date: _draft.nextRenewal,
                 error: errors[DraftField.nextRenewal],
                 onTap: _pickDate,
+                semanticsName: 'Next renewal date',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _Section(
+              label: 'Paying since',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DateField(
+                    date: _draft.payingSince ?? ref.watch(todayProvider),
+                    error: errors[DraftField.payingSince],
+                    onTap: _pickPayingSince,
+                    semanticsName: 'Paying since',
+                    dateLabel: DateLabels.date,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.md),
+                    child: Text(
+                      SubscriptionDraftCopy.payingSinceNote,
+                      style: AppTypography.caption,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -834,23 +883,33 @@ class _ReminderField extends ConsumerWidget {
 }
 
 class _DateField extends StatelessWidget {
-  const _DateField({required this.date, required this.onTap, this.error});
+  const _DateField({
+    required this.date,
+    required this.onTap,
+    required this.semanticsName,
+    this.error,
+    this.dateLabel = DateLabels.weekdayDate,
+  });
 
   final DateTime? date;
   final VoidCallback onTap;
   final String? error;
 
+  /// What the field is, for screen readers ("Next renewal date").
+  final String semanticsName;
+  final String Function(DateTime) dateLabel;
+
   @override
   Widget build(BuildContext context) {
     final date = this.date;
-    final text = date == null ? 'Choose a date' : DateLabels.weekdayDate(date);
+    final text = date == null ? 'Choose a date' : dateLabel(date);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
           container: true,
           button: true,
-          label: 'Next renewal date, $text',
+          label: [semanticsName, text, ?error].join(', '),
           excludeSemantics: true,
           child: PressableScale(
             onPressed: onTap,
@@ -905,4 +964,11 @@ class _DateField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Wording for the subscription form.
+abstract final class SubscriptionDraftCopy {
+  static const payingSinceNote =
+      'Earlier months count as estimated spending from the billing terms, '
+      'not as recorded payments.';
 }

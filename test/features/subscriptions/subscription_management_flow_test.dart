@@ -310,6 +310,45 @@ void main() {
       expect(find.textContaining(r'$17.99', findRichText: true), findsWidgets);
     });
 
+    testWidgets('paying since can move the start of the history', (
+      tester,
+    ) async {
+      final repo = await pumpBillfern(tester, seed: [_netflix()]);
+      await openDetails(tester);
+      expect(find.text('Paying since'), findsOneWidget);
+      expect(find.text('Mar 10, 2026'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Edit Netflix'));
+      await tester.pumpAndSettle();
+      final field = find.bySemanticsLabel('Paying since, Mar 10, 2026');
+      if (field.evaluate().isEmpty) await scrollTo(tester, field);
+      expect(field, findsOneWidget);
+      expect(find.text(SubscriptionDraftCopy.payingSinceNote), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.bySemanticsLabel(RegExp('^Paying since, ')),
+      );
+      await pickDay(tester, 2);
+      await tapVisible(tester, find.text('Save changes'));
+
+      expect(repo.fetchAll().single.startedOn, DateTime(2026, 3, 2));
+      expect(repo.fetchAll().single.billingAnchor, DateTime(2026, 12, 10));
+    });
+
+    testWidgets('a new subscription is paying since today by default', (
+      tester,
+    ) async {
+      await pumpBillfern(tester);
+      await openTab(tester, AppDestination.subscriptions);
+      await tester.tap(find.bySemanticsLabel('Add subscription').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Create custom subscription'));
+      await tester.pumpAndSettle();
+      final field = find.bySemanticsLabel('Paying since, Nov 24, 2026');
+      if (field.evaluate().isEmpty) await scrollTo(tester, field);
+      expect(field, findsOneWidget);
+    });
+
     testWidgets('pause and resume', (tester) async {
       final repo = await pumpBillfern(tester, seed: [_netflix()]);
       await openDetails(tester);

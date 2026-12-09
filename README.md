@@ -212,8 +212,9 @@ Billfern never invents history:
   says so.
 - Suggestions only look at your subscription list. Billfern has no usage data, so it
   never claims that a service is unused.
-- History starts on the day each subscription was added. Earlier spending can't be
-  entered yet.
+- History starts at each subscription's "Paying since" date (today unless you choose an
+  earlier one). Earlier months are estimated from the billing terms; Billfern doesn't
+  record actual payments.
 - Deleted subscriptions that already counted in earlier months move to **Ended**
   (Subscriptions → Ended), where you can see their history and remove it for good.
 - Paused subscriptions are not projected, even if you plan to resume them.

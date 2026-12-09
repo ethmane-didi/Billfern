@@ -276,8 +276,10 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
 - **`Subscription` equality is by value** (all fields). Riverpod only notifies when
   `==` changes, so id-only equality would hide edits. Use `id` for identity.
 - **History-safe dates:**
-  - `startedOn` is when spending starts counting. For new subscriptions it's the day
-    they were added, so the history chart isn't invented.
+  - `startedOn` is when spending starts counting. The form's "Paying since"
+    (A1.2) sets it: today by default, any date from 2000 to today, never a future
+    date (a stored later date is accepted unchanged on edit). Earlier months are
+    **estimated** from the billing terms, never recorded as payments.
   - `billingAnchor` is a known billing date that renewals are computed from. Edits
     move only this.
   - `pausedOn` and `pauseHistory` (`PausePeriod`s): `isBilledInMonth` counts a month
@@ -566,8 +568,8 @@ source, and no local operation waits for the network.
 
   When there is no data at all, it shows `EmptyStateCard` with "Add subscription" and
   "Explore sample data".
-- **Known limitations:** history starts when a subscription is added (there's no
-  backfill), and paused subscriptions are never projected. Ended records can be
+- **Known limitations:** history before "Paying since" doesn't exist, past months
+  are estimates at the recorded terms, and paused subscriptions are never projected. Ended records can be
   removed from history (A1.1).
 
 ### Insights (Phase 6A, `features/insights/`)
