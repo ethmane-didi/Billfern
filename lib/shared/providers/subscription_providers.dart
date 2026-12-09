@@ -152,17 +152,38 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
   /// Removes a subscription from the user's list.
   ///
   /// When it already counted towards an earlier month it is kept as an
-  /// ended record so the spending history does not change; one added this
-  /// month has no history and is deleted outright.
-  Future<void> delete(String id) async {
+  /// ended record so the spending history does not change
+  /// ([DeleteOutcome.ended]); one added this month has no history and is
+  /// deleted outright ([DeleteOutcome.removed]).
+  Future<DeleteOutcome> delete(String id) async {
     final current = byId(id);
     final monthStart = DateMath.monthStart(_today);
+    final DeleteOutcome outcome;
     if (current != null && current.startedOn.isBefore(monthStart)) {
       await _repository.save(current.end(_today));
+      outcome = DeleteOutcome.ended;
     } else {
       await _repository.delete(id);
+      outcome = DeleteOutcome.removed;
     }
     _refresh();
+    return outcome;
+  }
+
+  /// Permanently removes an **ended** subscription and the spending history
+  /// it carries (dashboard history, Analytics and Insights recompute).
+  ///
+  /// Uses the repository's normal delete, so an account records one delete
+  /// operation and the server keeps its usual tombstone. Returns `false`
+  /// (and changes nothing) when [id] isn't an ended subscription of the
+  /// current repository: current subscriptions go through [delete] first.
+  Future<bool> removeFromHistory(String id) async {
+    final repository = _repository;
+    final record = repository.fetchEnded().where((sub) => sub.id == id);
+    if (record.isEmpty) return false;
+    await repository.delete(id);
+    _refresh();
+    return true;
   }
 
   DateTime get _today => ref.read(todayProvider);
@@ -182,6 +203,15 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
     }
     return null;
   }
+}
+
+/// What [SubscriptionsNotifier.delete] did.
+enum DeleteOutcome {
+  /// Kept as an ended record, because it counted in earlier months.
+  ended,
+
+  /// Removed outright (it had no history yet).
+  removed,
 }
 
 final subscriptionsProvider =
@@ -220,6 +250,17 @@ final subscriptionByIdProvider = Provider.family<Subscription?, String>((
   id,
 ) {
   for (final sub in ref.watch(subscriptionsProvider)) {
+    if (sub.id == id) return sub;
+  }
+  return null;
+});
+
+/// One ended subscription by id (current repository only), or `null`.
+final endedSubscriptionByIdProvider = Provider.family<Subscription?, String>((
+  ref,
+  id,
+) {
+  for (final sub in ref.watch(endedSubscriptionsProvider)) {
     if (sub.id == id) return sub;
   }
   return null;

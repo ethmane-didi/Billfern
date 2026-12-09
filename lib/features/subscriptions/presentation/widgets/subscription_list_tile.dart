@@ -8,7 +8,8 @@ import '../../../../shared/models/subscription.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
 
-/// A subscription row: logo, name and plan, next renewal (or pause date),
+/// A subscription row: logo, name and plan, next renewal (or the pause or
+/// end date),
 /// and the price in its **original** currency and billing cycle, with a
 /// converted monthly hint when the currency differs from the display one.
 class SubscriptionListTile extends StatelessWidget {
@@ -33,7 +34,10 @@ class SubscriptionListTile extends StatelessWidget {
     final sub = subscription;
     final price = CurrencyFormatter.format(sub.price);
     final renewal = sub.nextRenewal(today);
-    final schedule = renewal == null
+    final ended = sub.endedOn;
+    final schedule = ended != null
+        ? 'Ended ${DateLabels.date(ended)}'
+        : renewal == null
         ? 'Paused since ${DateLabels.shortDate(sub.pausedOn ?? today)}'
         : 'Renews ${DateLabels.shortDate(renewal)}';
     final title = sub.plan.isEmpty ? sub.name : '${sub.name} · ${sub.plan}';

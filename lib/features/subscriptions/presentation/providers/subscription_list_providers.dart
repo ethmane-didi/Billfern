@@ -30,30 +30,37 @@ final subscriptionListQueryProvider =
       SubscriptionListQueryNotifier.new,
     );
 
-/// The subscriptions list after search, filters and sorting.
+/// The subscriptions list after search, filters and sorting. Reads current
+/// **and** ended subscriptions; the status filter decides which are shown
+/// ("All" is current only).
 final filteredSubscriptionsProvider = Provider<List<Subscription>>((ref) {
   return ref
       .watch(subscriptionListQueryProvider)
       .apply(
-        ref.watch(subscriptionsProvider),
+        ref.watch(subscriptionHistoryProvider),
         converter: ref.watch(moneyConverterProvider),
         today: ref.watch(todayProvider),
       );
 });
 
-/// Counts for the All / Active / Paused tabs.
+/// Counts for the All / Active / Paused / Ended tabs.
 final statusCountsProvider = Provider<Map<StatusFilter, int>>((ref) {
-  final subs = ref.watch(subscriptionsProvider);
+  final subs = ref.watch(subscriptionHistoryProvider);
   return {
     for (final filter in StatusFilter.values)
       filter: subs.where(filter.matches).length,
   };
 });
 
-/// Categories present in the user's subscriptions, in enum order.
+/// Categories present among the subscriptions the status filter shows, in
+/// enum order.
 final usedCategoriesProvider = Provider<List<SubscriptionCategory>>((ref) {
+  final status = ref.watch(
+    subscriptionListQueryProvider.select((query) => query.status),
+  );
   final used = {
-    for (final sub in ref.watch(subscriptionsProvider)) sub.category,
+    for (final sub in ref.watch(subscriptionHistoryProvider))
+      if (status.matches(sub)) sub.category,
   };
   return [
     for (final category in SubscriptionCategory.values)

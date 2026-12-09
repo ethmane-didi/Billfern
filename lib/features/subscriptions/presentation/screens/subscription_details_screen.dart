@@ -26,11 +26,14 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
+import '../../../account/domain/auth_models.dart';
+import '../../../account/presentation/providers/account_providers.dart';
 import '../../../notifications/data/notification_gateway.dart';
 import '../../../notifications/presentation/providers/notification_settings_providers.dart';
 import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
 import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
+import '../../domain/subscription_history_summary.dart';
 
 /// Everything about one subscription, with edit, pause/resume and delete.
 class SubscriptionDetailsScreen extends ConsumerWidget {
@@ -44,7 +47,10 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sub = ref.watch(subscriptionByIdProvider(subscriptionId));
+    final current = ref.watch(subscriptionByIdProvider(subscriptionId));
+    final sub =
+        current ?? ref.watch(endedSubscriptionByIdProvider(subscriptionId));
+    final ended = sub != null && sub.isEnded;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return SafeArea(
@@ -66,7 +72,7 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
               ScreenHeader(
                 title: sub?.name ?? 'Subscription',
                 onBack: () => _back(context),
-                trailing: sub == null
+                trailing: sub == null || ended
                     ? null
                     : CircleIconButton(
                         icon: LucideIcons.pencil,
@@ -82,7 +88,16 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
                   title: 'Subscription not found',
                   message: 'It may have been deleted.',
                 )
-              else ...[
+              else if (ended) ...[
+                _Hero(subscription: sub),
+                const SizedBox(height: AppSpacing.md),
+                _EndedFacts(subscription: sub),
+                const SizedBox(height: AppSpacing.xl),
+                _EndedActions(
+                  subscription: sub,
+                  onRemoved: () => _back(context),
+                ),
+              ] else ...[
                 _Hero(subscription: sub),
                 const SizedBox(height: AppSpacing.md),
                 _Facts(subscription: sub),
@@ -106,7 +121,10 @@ class _Hero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sub = subscription;
     final converter = ref.watch(moneyConverterProvider);
-    final foreign = sub.currencyCode != converter.targetCurrency;
+    // An ended subscription no longer costs anything: no monthly or yearly
+    // estimates, only the last price it had.
+    final foreign =
+        !sub.isEnded && sub.currencyCode != converter.targetCurrency;
     final monthly = foreign
         ? converter.convert(sub.monthlyCost)
         : sub.monthlyCost;
@@ -115,7 +133,9 @@ class _Hero extends ConsumerWidget {
     final price = CurrencyFormatter.format(sub.price);
 
     String? estimates;
-    if (monthly != null && annual != null) {
+    if (sub.isEnded) {
+      estimates = 'Last price before it ended';
+    } else if (monthly != null && annual != null) {
       final showMonthly =
           foreign || sub.billingCycle.kind != BillingCycleKind.monthly;
       estimates = [
@@ -142,7 +162,7 @@ class _Hero extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          _StatusPill(isActive: sub.isActive),
+          _StatusPill(subscription: sub),
           const SizedBox(height: AppSpacing.md),
           Semantics(
             container: true,
@@ -194,23 +214,28 @@ class _Hero extends ConsumerWidget {
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.isActive});
+  const _StatusPill({required this.subscription});
 
-  final bool isActive;
+  final Subscription subscription;
 
   @override
   Widget build(BuildContext context) {
+    final sub = subscription;
+    final (label, background, foreground) = sub.isEnded
+        ? ('Ended', AppColors.cream, AppColors.textPrimary)
+        : sub.isActive
+        ? ('Active', AppColors.mintSoft, AppColors.successStrong)
+        : ('Paused', AppColors.lavender, AppColors.textPrimary);
     return Container(
       padding: AppSpacing.badgePadding,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.mintSoft : AppColors.lavender,
+        color: background,
         borderRadius: AppRadius.pillAll,
+        border: sub.isEnded ? Border.all(color: AppColors.borderStrong) : null,
       ),
       child: Text(
-        isActive ? 'Active' : 'Paused',
-        style: AppTypography.labelMedium.copyWith(
-          color: isActive ? AppColors.successStrong : AppColors.textPrimary,
-        ),
+        label,
+        style: AppTypography.labelMedium.copyWith(color: foreground),
       ),
     );
   }
@@ -438,16 +463,22 @@ class _Actions extends ConsumerWidget {
         title: 'Delete ${sub.name}?',
         message:
             'This removes the subscription from your list, renewals and '
-            'projections. Spending in earlier months stays in your history. '
-            'It does not cancel the service with the provider.',
+            'projections. If it counted in earlier months, it moves to '
+            'Ended so that spending stays in your history. It does not '
+            'cancel the service with the provider.',
         confirmLabel: 'Delete subscription',
         destructive: true,
       );
       if (!confirmed) return;
-      await notifier.delete(sub.id);
+      final outcome = await notifier.delete(sub.id);
       if (!context.mounted) return;
       onDeleted();
-      showStatusMessage(context, '${sub.name} deleted.');
+      showStatusMessage(
+        context,
+        outcome == DeleteOutcome.ended
+            ? '${sub.name} moved to Ended.'
+            : '${sub.name} deleted.',
+      );
     }
 
     return Column(
@@ -483,5 +514,209 @@ class _Actions extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Facts about an ended subscription: when it ran, the months it still
+/// counts in and their estimated spending (never recorded payments).
+class _EndedFacts extends ConsumerWidget {
+  const _EndedFacts({required this.subscription});
+
+  final Subscription subscription;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sub = subscription;
+    final summary = SubscriptionHistorySummary.of(
+      sub,
+      today: ref.watch(todayProvider),
+    );
+    final notes = sub.notes;
+    final facts = <(IconData, String, String)>[
+      (LucideIcons.calendarX, 'Ended on', DateLabels.date(sub.endedOn!)),
+      (
+        LucideIcons.calendarClock,
+        'Paying since',
+        DateLabels.date(sub.startedOn),
+      ),
+      (LucideIcons.history, 'Counts in', EndedCopy.countedMonths(summary)),
+      if (summary.hasHistory)
+        (
+          LucideIcons.wallet,
+          'Estimated spending',
+          EndedCopy.estimatedTotal(summary),
+        ),
+      (LucideIcons.repeat, 'Billing cycle', sub.billingCycle.label),
+      (
+        LucideIcons.banknote,
+        'Charged in',
+        '${sub.price.currency.name} (${sub.currencyCode})',
+      ),
+      (sub.category.icon, 'Category', sub.category.label),
+      if (sub.websiteDomain != null)
+        (LucideIcons.globe, 'Website', sub.websiteDomain!),
+      if (notes != null) (LucideIcons.stickyNote, 'Notes', notes),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xxs,
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < facts.length; i++) ...[
+                if (i > 0) const Divider(),
+                _FactRow(
+                  icon: facts[i].$1,
+                  label: facts[i].$2,
+                  value: facts[i].$3,
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          EndedCopy.estimateNote,
+          style: AppTypography.caption.copyWith(
+            color: AppColors.textMutedOnGradient,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EndedActions extends ConsumerStatefulWidget {
+  const _EndedActions({required this.subscription, required this.onRemoved});
+
+  final Subscription subscription;
+  final VoidCallback onRemoved;
+
+  @override
+  ConsumerState<_EndedActions> createState() => _EndedActionsState();
+}
+
+class _EndedActionsState extends ConsumerState<_EndedActions> {
+  bool _removing = false;
+
+  Future<void> _remove() async {
+    final sub = widget.subscription;
+    final summary = SubscriptionHistorySummary.of(
+      sub,
+      today: ref.read(todayProvider),
+    );
+    final confirmed = await showConfirmationSheet(
+      context,
+      title: 'Remove ${sub.name} from history?',
+      message: EndedCopy.removeConsequences(
+        summary,
+        sample: ref.read(dataModeProvider) == DataMode.sample,
+        signedIn: ref.read(authControllerProvider) is SignedIn,
+      ),
+      confirmLabel: 'Remove from history',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _removing = true);
+    final notifier = ref.read(subscriptionsProvider.notifier);
+    bool removed;
+    try {
+      removed = await notifier.removeFromHistory(sub.id);
+    } on Object {
+      removed = false;
+    }
+    if (!mounted) return;
+    setState(() => _removing = false);
+    if (removed) {
+      widget.onRemoved();
+      showStatusMessage(context, '${sub.name} removed from history.');
+    } else {
+      showStatusMessage(context, EndedCopy.removeFailed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          EndedCopy.explanation,
+          textAlign: TextAlign.center,
+          style: AppTypography.caption.copyWith(
+            color: AppColors.textMutedOnGradient,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BaseButton(
+          label: 'Remove from history',
+          icon: LucideIcons.trash2,
+          onPressed: _removing ? null : _remove,
+          isLoading: _removing,
+          backgroundColor: AppColors.dangerSoft,
+          foregroundColor: AppColors.dangerStrong,
+        ),
+      ],
+    );
+  }
+}
+
+/// Wording for ended subscriptions.
+abstract final class EndedCopy {
+  static const explanation =
+      'Ended subscriptions stay here so earlier months keep the spending '
+      'that counted then. They no longer renew, count towards your totals '
+      'or need reminders.';
+
+  static const estimateNote =
+      'Estimated from the billing terms you entered. Billfern doesn\'t '
+      'record actual payments.';
+
+  static const removeFailed = "Couldn't remove it. Try again.";
+
+  static String countedMonths(SubscriptionHistorySummary summary) {
+    final range = monthRange(summary);
+    if (range == null) return 'No months of spending';
+    return '${months(summary.countedMonths)} · $range';
+  }
+
+  static String months(int count) => count == 1 ? '1 month' : '$count months';
+
+  /// "Jan 2025 – Feb 2026", or one month; `null` without history.
+  static String? monthRange(SubscriptionHistorySummary summary) {
+    final first = summary.firstMonth;
+    final last = summary.lastMonth;
+    if (first == null || last == null) return null;
+    return first == last
+        ? DateLabels.monthYear(first)
+        : '${DateLabels.monthYear(first)} – ${DateLabels.monthYear(last)}';
+  }
+
+  static String estimatedTotal(SubscriptionHistorySummary summary) => summary
+      .estimatedTotals
+      .map((total) => '≈ ${CurrencyFormatter.format(total)}')
+      .join(' + ');
+
+  static String removeConsequences(
+    SubscriptionHistorySummary summary, {
+    required bool sample,
+    required bool signedIn,
+  }) {
+    final what = summary.hasHistory
+        ? 'Its ${months(summary.countedMonths)} of estimated spending '
+              '(${monthRange(summary)}) will no longer count in your '
+              'dashboard, Analytics and Insights history.'
+        : 'It will no longer appear in your history.';
+    final where = sample
+        ? 'Sample data changes are discarded when you leave sample data.'
+        : signedIn
+        ? 'It is also removed from your account, so your other devices '
+              'remove it when they sync.'
+        : 'It is removed from this device.';
+    return '$what $where This can\'t be undone.';
   }
 }

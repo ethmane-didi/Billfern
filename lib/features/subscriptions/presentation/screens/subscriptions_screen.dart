@@ -33,6 +33,7 @@ class SubscriptionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(subscriptionsProvider);
+    final hasEnded = ref.watch(endedSubscriptionsProvider).isNotEmpty;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     void add() => context.go(AppRoutes.addSubscription);
 
@@ -63,7 +64,7 @@ class SubscriptionsScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             padded(const SampleDataBanner()),
             const SizedBox(height: AppSpacing.sm),
-            if (all.isEmpty)
+            if (all.isEmpty && !hasEnded)
               padded(
                 EmptyStateCard(
                   icon: LucideIcons.inbox,
@@ -129,6 +130,51 @@ class SubscriptionsScreen extends ConsumerWidget {
     final converter = ref.watch(moneyConverterProvider);
     final today = ref.watch(todayProvider);
 
+    final query = ref.watch(subscriptionListQueryProvider);
+    final unfiltered = query.text.trim().isEmpty && query.category == null;
+    if (results.isEmpty && unfiltered && query.status == StatusFilter.all) {
+      return [
+        Padding(
+          padding: horizontal,
+          child: EmptyStateCard(
+            icon: LucideIcons.inbox,
+            title: 'No current subscriptions',
+            message:
+                'Ended subscriptions are under Ended, where they keep your '
+                'spending history.',
+            actions: [
+              PrimaryButton(
+                label: 'Add subscription',
+                icon: LucideIcons.plus,
+                onPressed: () => context.go(AppRoutes.addSubscription),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    if (results.isEmpty && unfiltered && query.status == StatusFilter.ended) {
+      return [
+        Padding(
+          padding: horizontal,
+          child: EmptyStateCard(
+            icon: LucideIcons.history,
+            title: 'No ended subscriptions',
+            message:
+                'A subscription you delete after it counted in earlier '
+                'months moves here, so that spending stays in your history.',
+            actions: [
+              SecondaryButton(
+                label: 'Show all',
+                onPressed: () => ref
+                    .read(subscriptionListQueryProvider.notifier)
+                    .setStatus(StatusFilter.all),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
     if (results.isEmpty) {
       return [
         Padding(
@@ -158,7 +204,8 @@ class SubscriptionsScreen extends ConsumerWidget {
             key: ValueKey(sub.id),
             subscription: sub,
             today: today,
-            convertedMonthly: sub.currencyCode == converter.targetCurrency
+            convertedMonthly:
+                sub.isEnded || sub.currencyCode == converter.targetCurrency
                 ? null
                 : converter.convert(sub.monthlyCost),
             onTap: () => context.go(AppRoutes.subscriptionDetails(sub.id)),
@@ -241,13 +288,17 @@ class _StatusFilters extends ConsumerWidget {
       padding: padding,
       children: [
         for (final filter in StatusFilter.values)
-          ChoicePill(
-            label: '${filter.label} ${counts[filter] ?? 0}',
-            selected: filter == selected,
-            onSelected: () => ref
-                .read(subscriptionListQueryProvider.notifier)
-                .setStatus(filter),
-          ),
+          // Ended appears once there is something to show (or while chosen).
+          if (filter != StatusFilter.ended ||
+              (counts[filter] ?? 0) > 0 ||
+              filter == selected)
+            ChoicePill(
+              label: '${filter.label} ${counts[filter] ?? 0}',
+              selected: filter == selected,
+              onSelected: () => ref
+                  .read(subscriptionListQueryProvider.notifier)
+                  .setStatus(filter),
+            ),
       ],
     );
   }
@@ -290,7 +341,11 @@ class _ResultsHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(filteredSubscriptionsProvider).length;
-    final sort = ref.watch(subscriptionListQueryProvider).sort;
+    final query = ref.watch(subscriptionListQueryProvider);
+    final sort = query.sort;
+    final noun = query.status == StatusFilter.ended
+        ? (count == 1 ? 'ended subscription' : 'ended subscriptions')
+        : (count == 1 ? 'subscription' : 'subscriptions');
 
     Future<void> pickSort() async {
       final chosen = await showModalBottomSheet<SubscriptionSort>(
@@ -338,12 +393,7 @@ class _ResultsHeader extends ConsumerWidget {
 
     return Row(
       children: [
-        Expanded(
-          child: Text(
-            count == 1 ? '1 subscription' : '$count subscriptions',
-            style: AppTypography.bodySmall,
-          ),
-        ),
+        Expanded(child: Text('$count $noun', style: AppTypography.bodySmall)),
         Semantics(
           container: true,
           button: true,

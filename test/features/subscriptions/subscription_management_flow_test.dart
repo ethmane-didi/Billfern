@@ -345,6 +345,61 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(repo.fetchAll(), isEmpty);
+      // It counted in earlier months, so it is kept as an ended record.
+      expect(repo.fetchEnded().single.id, 'netflix-1');
+      expect(find.text('Netflix moved to Ended.'), findsOneWidget);
+      expect(find.text('No current subscriptions'), findsOneWidget);
+    });
+
+    testWidgets('ended subscriptions open read-only and can be removed', (
+      tester,
+    ) async {
+      final repo = await pumpBillfern(tester, seed: [_netflix()]);
+      await openDetails(tester);
+      await tapVisible(tester, find.text('Delete subscription'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Delete subscription'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('Ended 1'));
+      expect(find.text('1 ended subscription'), findsOneWidget);
+      expect(find.textContaining('Ended Nov 24, 2026'), findsOneWidget);
+      await tapVisible(tester, find.byType(SubscriptionListTile));
+
+      expect(find.byType(SubscriptionDetailsScreen), findsOneWidget);
+      expect(find.text('Ended'), findsOneWidget);
+      expect(find.text('Last price before it ended'), findsOneWidget);
+      expect(find.bySemanticsLabel('Edit Netflix'), findsNothing);
+      expect(find.text('Pause subscription'), findsNothing);
+      // March to October 2026: November ended before its last day.
+      expect(find.text('8 months · Mar 2026 – Oct 2026'), findsOneWidget);
+      expect(find.text(r'≈ $123.92'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Remove from history'));
+      expect(find.text('Remove Netflix from history?'), findsOneWidget);
+      expect(
+        find.textContaining('8 months of estimated spending'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.fetchEnded(), hasLength(1));
+
+      await tapVisible(tester, find.text('Remove from history'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Remove from history'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.fetchEnded(), isEmpty);
+      expect(find.text('Netflix removed from history.'), findsOneWidget);
+      expect(find.byType(SubscriptionDetailsScreen), findsNothing);
       expect(find.text('No subscriptions yet'), findsOneWidget);
     });
   });

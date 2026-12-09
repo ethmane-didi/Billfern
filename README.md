@@ -214,8 +214,8 @@ Billfern never invents history:
   never claims that a service is unused.
 - History starts on the day each subscription was added. Earlier spending can't be
   entered yet.
-- Deleted subscriptions keep their history. You can't erase that history from the app
-  yet.
+- Deleted subscriptions that already counted in earlier months move to **Ended**
+  (Subscriptions → Ended), where you can see their history and remove it for good.
 - Paused subscriptions are not projected, even if you plan to resume them.
 
 ## Accounts and cloud sync (optional)

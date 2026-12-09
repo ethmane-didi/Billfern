@@ -1764,6 +1764,28 @@ Validation: `dart format`, `flutter analyze` and the full suite in CI
 (no skips, `MIN_TESTS` raised); Android APK and iOS Simulator builds in
 CI. Simulator review only with approval and the resource checks.
 
+#### A1 progress (approved 2026-12-09)
+
+- **A1.6 done:** `showStatusMessage` confirms completed actions (added,
+  saved, deleted); `showComingSoon` and the unused `PlaceholderView` are
+  removed. No placeholder message, empty handler or dead navigation
+  remains in `lib/`.
+- **A1.1 done:** the Subscriptions screen's filters are All (current
+  only), Active, Paused and Ended (shown once there is an ended record);
+  Paused now means paused, never ended. Ended rows say "Ended Nov 24,
+  2026" and sort by end date. An ended subscription opens read-only
+  (no edit, pause or reminders): Ended badge, last price, ended on,
+  paying since, the months it counts in and their estimated spending per
+  currency (`SubscriptionHistorySummary`, the dashboard's own rules,
+  labelled as estimates, never payments). "Remove from history" asks for
+  confirmation naming the months, the screens affected and, for
+  accounts, the other devices, then calls
+  `SubscriptionsNotifier.removeFromHistory` (ended records only; the
+  repository's normal delete, so accounts record one delete operation and
+  sync it like any deletion). Deleting a current subscription now says
+  whether it moved to Ended. No schema, codec, sync protocol or migration
+  change. Ended records never count towards the free limit.
+
 ### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
 
 Builds the gates and the free limit so they can be tested, while every

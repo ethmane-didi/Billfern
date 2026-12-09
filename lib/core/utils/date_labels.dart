@@ -25,4 +25,11 @@ abstract final class DateLabels {
   /// Header date, e.g. "Tuesday, Nov 24".
   static String weekdayDate(DateTime date) =>
       DateFormat('EEEE, MMM d').format(date);
+
+  /// Date with its year, e.g. "Mar 3, 2025" (history, where the year
+  /// matters).
+  static String date(DateTime date) => DateFormat.yMMMd().format(date);
+
+  /// Month and year, e.g. "Mar 2025".
+  static String monthYear(DateTime date) => DateFormat.yMMM().format(date);
 }

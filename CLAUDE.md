@@ -296,6 +296,12 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
     lists, renewals, projections, categories and current totals, but still count in
     the months before `endedOn`. `isActive` is false for them. Use `isPaused` and
     `isEnded` rather than reading `status` directly.
+  - **Ended subscriptions in the UI (A1.1):** the list's Ended filter
+    (`StatusFilter.ended`; All is current only), a read-only details view
+    (`endedSubscriptionByIdProvider`, `SubscriptionHistorySummary`,
+    `EndedCopy`) and `SubscriptionsNotifier.removeFromHistory` (ended
+    records only, through the repository's normal delete). `delete`
+    returns a `DeleteOutcome` (`ended` or `removed`).
   - `subscriptionHistoryProvider` = current plus ended subscriptions. **History
     calculations** (the hero's previous month, the trend chart, year to date) use it.
     Everything else uses `subscriptionsProvider`.
@@ -561,8 +567,8 @@ source, and no local operation waits for the network.
   When there is no data at all, it shows `EmptyStateCard` with "Add subscription" and
   "Explore sample data".
 - **Known limitations:** history starts when a subscription is added (there's no
-  backfill), ended records can't be erased from the UI yet, and paused subscriptions
-  are never projected.
+  backfill), and paused subscriptions are never projected. Ended records can be
+  removed from history (A1.1).
 
 ### Insights (Phase 6A, `features/insights/`)
 

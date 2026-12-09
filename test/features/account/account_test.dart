@@ -534,6 +534,37 @@ void main() {
     },
   );
 
+  test(
+    'removing an ended subscription from history syncs as a delete',
+    () async {
+      final cloud = FakeCloud();
+      final a = (await app(cloud: cloud)).container;
+      await signIn(a, alex);
+      final notifier = a.read(subscriptionsProvider.notifier);
+      await notifier.add(sub('keep'));
+      await notifier.add(sub('gone', name: 'Hulu', price: 799));
+      expect(await notifier.delete('gone'), DeleteOutcome.ended);
+      await a.read(syncControllerProvider.notifier).sync(manual: true);
+
+      final b = (await app(cloud: cloud)).container;
+      await signIn(b, alex);
+      await b.read(syncControllerProvider.notifier).sync(manual: true);
+      expect(b.read(endedSubscriptionsProvider).single.id, 'gone');
+
+      expect(await notifier.removeFromHistory('keep'), isFalse); // current
+      expect(await notifier.removeFromHistory('gone'), isTrue);
+      await a.read(syncControllerProvider.notifier).sync(manual: true);
+      await b.read(syncControllerProvider.notifier).sync(manual: true);
+
+      expect(a.read(endedSubscriptionsProvider), isEmpty);
+      expect(b.read(endedSubscriptionsProvider), isEmpty);
+      expect(visibleIds(b), ['keep']);
+      List<Object?> trend(ProviderContainer c) =>
+          c.read(spendingTrendProvider).points.map((p) => p.estimated).toList();
+      expect(trend(b), trend(a));
+    },
+  );
+
   test('the display currency syncs in both directions', () async {
     final cloud = FakeCloud();
     final a = (await app(cloud: cloud)).container;
