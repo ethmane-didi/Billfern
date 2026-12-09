@@ -1796,6 +1796,18 @@ CI. Simulator review only with approval and the resource checks.
   no payment or transaction is created. Renewals still come only from the
   billing anchor. Details show "Paying since".
 
+- **A1.7 done (O1):** store products keep the provider's localized price
+  string. The yearly plan's per-month equivalent is computed from the
+  store's micros (`MembershipPricing`, one rounding) and formatted with
+  `CurrencyFormatter.formatLike`, which copies the store string's symbol,
+  separators and position: it looks for the store price's digits in some
+  locale's number format (device locale first) and swaps in the derived
+  amount; the string is never read as a number. "US$ 79,99" now gives
+  "US$ 6,67 a month, billed yearly". When the string can't be matched the
+  per-month line is omitted (the saving percentage, from micros in one
+  currency, stays). Tracked subscriptions keep `CurrencyFormatter.format`
+  and integer minor units; membership prices are never converted.
+
 ### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
 
 Builds the gates and the free limit so they can be tested, while every

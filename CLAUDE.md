@@ -1105,7 +1105,9 @@ membership screens only display state. Spec sections 9, 9.6, 14 and 17
   - Prices come only from `MembershipOffer`s (`loadOffers` →
     `OffersLoaded` / `OffersUnavailable` / `OffersFailed`); the
     per-month equivalent uses `MembershipPricing` (micros → `Money`, one
-    rounding) and the saving `MembershipSavings` (same currency only).
+    rounding), formatted like the store's string with
+    `CurrencyFormatter.formatLike` (omitted if it can't be matched; A1.7),
+    and the saving `MembershipSavings` (same currency only).
     Never parse price labels, never hard-code production prices.
   - Without a provider (production today): no price, purchase disabled
     with an explanation, no Restore or Manage.

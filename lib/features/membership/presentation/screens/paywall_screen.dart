@@ -14,6 +14,7 @@ import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
 import '../../../support/presentation/providers/support_providers.dart';
+import '../../../../core/money/money.dart';
 import '../../data/purchase_provider.dart';
 import '../../domain/membership.dart';
 import '../../domain/membership_savings.dart';
@@ -485,7 +486,7 @@ class _PlanOption extends StatelessWidget {
         : null;
     final perMonthText = perMonth == null
         ? null
-        : MembershipCopy.perMonthEquivalent(CurrencyFormatter.format(perMonth));
+        : MembershipOfferFormat.perMonth(offer, perMonth);
     final title = MembershipCopy.period(offer.period);
     final price =
         '${offer.priceLabel} ${MembershipCopy.perPeriod(offer.period)}';
@@ -723,5 +724,29 @@ class _Cell extends StatelessWidget {
         style: AppTypography.labelSmall.copyWith(color: AppColors.textPrimary),
       ),
     };
+  }
+}
+
+/// Formats figures derived from a store offer in the store's own format
+/// (Phase 8 A1.7, observation O1): the store's localized price string stays
+/// as given, and the per-month equivalent copies its symbol, separators and
+/// position, so one card never mixes two formats.
+abstract final class MembershipOfferFormat {
+  /// "US$ 6,67 a month, billed yearly" for a yearly offer, or `null` (no per-month
+  /// line) when the store's string can't be matched.
+  static String? perMonth(MembershipOffer offer, Money perMonth) {
+    final reference = MembershipPricing.fromMicros(
+      offer.priceMicros,
+      offer.currencyCode,
+    );
+    if (reference == null) return null;
+    final formatted = CurrencyFormatter.formatLike(
+      perMonth,
+      template: offer.priceLabel,
+      reference: reference,
+    );
+    return formatted == null
+        ? null
+        : MembershipCopy.perMonthEquivalent(formatted);
   }
 }

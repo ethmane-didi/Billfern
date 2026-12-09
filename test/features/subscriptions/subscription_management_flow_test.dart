@@ -403,6 +403,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Let the "moved to Ended" message close so it can't cover the sheet.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       await tapVisible(tester, find.text('Ended 1'));
       expect(find.text('1 ended subscription'), findsOneWidget);
