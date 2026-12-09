@@ -8,7 +8,7 @@ import 'package:billfern/features/membership/presentation/providers/membership_p
 import 'package:billfern/features/subscriptions/domain/subscription_history_summary.dart';
 import 'package:billfern/features/subscriptions/domain/subscription_list_query.dart';
 import 'package:billfern/features/subscriptions/presentation/providers/subscription_list_providers.dart';
-import 'package:billfern/features/subscriptions/presentation/screens/subscription_details_screen.dart';
+import 'package:billfern/features/subscriptions/presentation/ended_copy.dart';
 import 'package:billfern/shared/data/app_preference_store.dart';
 import 'package:billfern/shared/data/subscription_repository.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
