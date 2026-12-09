@@ -130,13 +130,6 @@ void main() {
         RestrictionReason.membershipUnverified,
       );
     });
-
-    test('without the full list only the first suggestion shows', () {
-      expect(FeatureAccess.visibleSuggestions(4, full: false), 1);
-      expect(FeatureAccess.visibleSuggestions(0, full: false), 0);
-      expect(FeatureAccess.visibleSuggestions(1, full: false), 1);
-      expect(FeatureAccess.visibleSuggestions(4, full: true), 4);
-    });
   });
 
   test('only Pro states unlock Pro', () {

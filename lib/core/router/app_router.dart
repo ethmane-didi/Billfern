@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/account/presentation/screens/email_change_screen.dart';
 import '../../features/account/presentation/screens/import_guest_data_screen.dart';
-import '../../features/membership/domain/membership.dart';
 import '../../features/account/presentation/screens/sign_in_screen.dart';
 import '../../features/account/presentation/screens/verify_email_screen.dart';
 import '../../features/analytics/presentation/screens/analytics_screen.dart';
@@ -12,15 +11,18 @@ import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/insights/presentation/screens/budget_editor_screen.dart';
 import '../../features/insights/presentation/screens/insight_detail_screen.dart';
 import '../../features/insights/presentation/screens/insights_screen.dart';
+import '../../features/membership/domain/feature_access.dart';
+import '../../features/membership/domain/membership.dart';
+import '../../features/membership/presentation/screens/membership_screen.dart';
+import '../../features/membership/presentation/screens/paywall_screen.dart';
+import '../../features/membership/presentation/widgets/pro_gate.dart';
+import '../../features/notifications/presentation/screens/notification_centre_screen.dart';
+import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
 import '../../features/onboarding/domain/onboarding_step.dart';
 import '../../features/onboarding/presentation/providers/onboarding_providers.dart';
 import '../../features/onboarding/presentation/screens/welcome_screen.dart';
-import '../../features/membership/presentation/screens/membership_screen.dart';
-import '../../features/membership/presentation/screens/paywall_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/settings/presentation/screens/currency_preference_screen.dart';
-import '../../features/notifications/presentation/screens/notification_centre_screen.dart';
-import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/subscriptions/presentation/screens/add_subscription_screen.dart';
 import '../../features/subscriptions/presentation/screens/subscription_details_screen.dart';
@@ -191,17 +193,29 @@ final List<RouteBase> _subscriptionRoutes = [
 final List<RouteBase> _insightRoutes = [
   GoRoute(
     path: 'insights',
-    builder: (context, state) => const InsightsScreen(),
+    builder: (context, state) => const ProGatedPage(
+      feature: ProFeature.insightsOverview,
+      title: 'Your insights',
+      child: InsightsScreen(),
+    ),
     routes: [
       GoRoute(
         path: 'budget',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const BudgetEditorScreen(),
+        builder: (context, state) => const ProGatedPage(
+          feature: ProFeature.budget,
+          title: 'Monthly budget',
+          fullScreen: true,
+          child: BudgetEditorScreen(),
+        ),
       ),
       GoRoute(
         path: ':id',
-        builder: (context, state) =>
-            InsightDetailScreen(insightId: state.pathParameters['id']!),
+        builder: (context, state) => ProGatedPage(
+          feature: ProFeature.insightDetails,
+          title: 'Insight',
+          child: InsightDetailScreen(insightId: state.pathParameters['id']!),
+        ),
       ),
     ],
   ),

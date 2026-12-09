@@ -22,10 +22,10 @@ import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/search_field.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../../domain/subscription_list_query.dart';
 import '../providers/subscription_list_providers.dart';
 import '../widgets/subscription_list_tile.dart';
-import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// Subscriptions destination: totals, search, filters, sorting and the list.
 class SubscriptionsScreen extends ConsumerWidget {

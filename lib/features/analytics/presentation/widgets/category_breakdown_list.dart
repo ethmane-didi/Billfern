@@ -12,6 +12,9 @@ import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
 import '../../../dashboard/domain/dashboard_models.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
+import '../../domain/analytics_models.dart';
 import '../providers/analytics_providers.dart';
 
 /// Category rows from the dashboard's breakdown (same totals and
@@ -202,51 +205,71 @@ class _Members extends ConsumerWidget {
       child: Column(
         children: [
           Container(height: AppSizes.hairline, color: AppColors.border),
-          for (final member in members)
-            Semantics(
-              container: true,
-              button: true,
-              label:
-                  '${member.subscription.name}, '
-                  '${CurrencyFormatter.format(member.monthly)} a month',
-              excludeSemantics: true,
-              child: PressableScale(
-                onPressed: () => onSubscriptionTap(member.subscription.id),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: AppSizes.minTapTarget,
+          ProGate(
+            feature: ProFeature.categoryDetails,
+            embedded: true,
+            child: Column(
+              children: [
+                for (final member in members)
+                  _MemberRow(
+                    member: member,
+                    onTap: () => onSubscriptionTap(member.subscription.id),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Row(
-                      children: [
-                        UserSubscriptionLogo(
-                          subscription: member.subscription,
-                          size: SubscriptionLogoSize.small,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            member.subscription.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.titleSmall,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          '${CurrencyFormatter.format(member.monthly)}/mo',
-                          style: AppTypography.labelMedium,
-                        ),
-                      ],
-                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One subscription inside an expanded category.
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({required this.member, required this.onTap});
+
+  final CategoryMember member;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label:
+          '${member.subscription.name}, '
+          '${CurrencyFormatter.format(member.monthly)} a month',
+      excludeSemantics: true,
+      child: PressableScale(
+        onPressed: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                UserSubscriptionLogo(
+                  subscription: member.subscription,
+                  size: SubscriptionLogoSize.small,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    member.subscription.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.titleSmall,
                   ),
                 ),
-              ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  '${CurrencyFormatter.format(member.monthly)}/mo',
+                  style: AppTypography.labelMedium,
+                ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

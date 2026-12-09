@@ -6,6 +6,8 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../shared/widgets/app_card.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/payment_record.dart';
 import '../analytics_copy.dart';
 import '../providers/analytics_providers.dart';
@@ -61,30 +63,34 @@ class SpendingSummariesCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.lg),
           const _GroupTitle(title: 'Yearly'),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: AnalyticsMetric(
-                  label: '${yearly.year} so far',
-                  value: money(yearly.isEstimate, yearly.yearToDate),
-                  caption: yearly.isPartialYear && since != null
-                      ? 'Estimated · since ${DateLabels.shortMonth(since)}'
-                      : SpendingBasis.estimated.label,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: AnalyticsMetric(
-                  label: 'Next 12 months',
-                  value: money(
-                    summary.isEstimate,
-                    yearly.projectedNext12Months,
+          ProGate(
+            feature: ProFeature.yearlySummaries,
+            embedded: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AnalyticsMetric(
+                    label: '${yearly.year} so far',
+                    value: money(yearly.isEstimate, yearly.yearToDate),
+                    caption: yearly.isPartialYear && since != null
+                        ? 'Estimated · since ${DateLabels.shortMonth(since)}'
+                        : SpendingBasis.estimated.label,
                   ),
-                  caption: '${SpendingBasis.projected.label} · active plans',
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: AnalyticsMetric(
+                    label: 'Next 12 months',
+                    value: money(
+                      summary.isEstimate,
+                      yearly.projectedNext12Months,
+                    ),
+                    caption: '${SpendingBasis.projected.label} · active plans',
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

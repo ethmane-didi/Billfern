@@ -119,10 +119,4 @@ abstract final class FeatureAccess {
   /// when the window is free.
   static ProFeature? forUpcomingWindow(int days) =>
       freeUpcomingWindows.contains(days) ? null : ProFeature.ninetyDayUpcoming;
-
-  /// How many of [total] smart suggestions to show: all when the full list
-  /// is available ([full]), otherwise the first one (the combined
-  /// potential-savings card stays free either way).
-  static int visibleSuggestions(int total, {required bool full}) =>
-      full || total < 1 ? total : 1;
 }

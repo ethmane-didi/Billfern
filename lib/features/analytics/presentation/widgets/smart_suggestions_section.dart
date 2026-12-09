@@ -6,9 +6,12 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../insights/domain/insight.dart';
 import '../../../insights/presentation/insight_copy.dart';
 import '../../../insights/presentation/insight_presentation.dart';
 import '../../../insights/presentation/providers/insight_providers.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../analytics_copy.dart';
 import '../providers/analytics_providers.dart';
 
@@ -96,13 +99,25 @@ class SmartSuggestionsSection extends ConsumerWidget {
               ],
             ),
           ),
-        for (final insight in insights) ...[
+        // The first suggestion is free; the rest of the list is Pro.
+        if (insights.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.sm),
-          _SuggestionTile(
-            icon: InsightPresentation.icon(insight.kind),
-            title: InsightCopy.title(insight),
-            message: InsightCopy.message(insight),
-            onTap: () => onInsightTap(insight.id),
+          _InsightTile(insight: insights.first, onTap: onInsightTap),
+        ],
+        if (insights.length > 1) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ProGate(
+            feature: ProFeature.fullSuggestions,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final insight in insights.skip(1)) ...[
+                  _InsightTile(insight: insight, onTap: onInsightTap),
+                  if (insight != insights.last)
+                    const SizedBox(height: AppSpacing.sm),
+                ],
+              ],
+            ),
           ),
         ],
         const SizedBox(height: AppSpacing.sm),
@@ -112,6 +127,24 @@ class SmartSuggestionsSection extends ConsumerWidget {
           onPressed: onSeeAll,
         ),
       ],
+    );
+  }
+}
+
+/// One insight as a suggestion tile; opens its details.
+class _InsightTile extends StatelessWidget {
+  const _InsightTile({required this.insight, required this.onTap});
+
+  final Insight insight;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SuggestionTile(
+      icon: InsightPresentation.icon(insight.kind),
+      title: InsightCopy.title(insight),
+      message: InsightCopy.message(insight),
+      onTap: () => onTap(insight.id),
     );
   }
 }

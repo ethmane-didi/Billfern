@@ -13,6 +13,8 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/choice_pill.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/analytics_models.dart';
 import '../../domain/payment_record.dart';
 import '../analytics_copy.dart';
@@ -96,29 +98,42 @@ class _SpendingTrendChartCardState
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (!trend.hasEnoughHistory)
-            _InsufficientHistory(trend: trend)
-          else ...[
-            _SelectedMonth(
-              trend: trend,
-              index: selected,
-              canGoBack: selected > firstWithData,
-              canGoForward: selected < last,
-              onStep: (delta) => select(selected + delta),
+          ProGate(
+            feature: FeatureAccess.forTrendPeriod(period.months),
+            embedded: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!trend.hasEnoughHistory)
+                  _InsufficientHistory(trend: trend)
+                else ...[
+                  _SelectedMonth(
+                    trend: trend,
+                    index: selected,
+                    canGoBack: selected > firstWithData,
+                    canGoForward: selected < last,
+                    onStep: (delta) => select(selected + delta),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _TrendChart(
+                    trend: trend,
+                    selected: selected,
+                    onSelect: select,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _PeriodSummary(trend: trend),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                _Footnote(trend: trend, selected: trend.points[selected]),
+                ConversionNote(
+                  isEstimate: trend.isEstimate,
+                  usesMockRates: converter.usesMockRates,
+                  ratesAreStale: converter.ratesAreStale,
+                  excludedCount: trend.excludedCount,
+                  missingCurrencies: trend.missingCurrencies,
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            _TrendChart(trend: trend, selected: selected, onSelect: select),
-            const SizedBox(height: AppSpacing.md),
-            _PeriodSummary(trend: trend),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          _Footnote(trend: trend, selected: trend.points[selected]),
-          ConversionNote(
-            isEstimate: trend.isEstimate,
-            usesMockRates: converter.usesMockRates,
-            ratesAreStale: converter.ratesAreStale,
-            excludedCount: trend.excludedCount,
-            missingCurrencies: trend.missingCurrencies,
           ),
         ],
       ),

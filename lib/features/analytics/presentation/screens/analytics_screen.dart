@@ -15,6 +15,9 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/section_header.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_overview.dart';
 import '../widgets/category_breakdown_list.dart';
@@ -22,7 +25,6 @@ import '../widgets/smart_suggestions_section.dart';
 import '../widgets/spending_summaries_card.dart';
 import '../widgets/spending_trend_chart_card.dart';
 import '../widgets/upcoming_payments_card.dart';
-import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// Analytics destination: overview, interactive trend, monthly and yearly
 /// summaries, categories, upcoming payments and smart suggestions.
@@ -101,7 +103,12 @@ class AnalyticsScreen extends ConsumerWidget {
                 SmartSuggestionsSection(
                   onInsightTap: (id) =>
                       context.push(AppRoutes.insightDetails(id)),
-                  onSeeAll: () => context.push(AppRoutes.insights),
+                  onSeeAll: () => openProArea(
+                    context,
+                    ref,
+                    feature: ProFeature.insightsOverview,
+                    open: () => context.push(AppRoutes.insights),
+                  ),
                 ),
               ),
               if (!hasCurrent) ...[

@@ -19,6 +19,7 @@ import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../../domain/insight.dart';
 import '../insight_presentation.dart';
 import '../providers/insight_providers.dart';
@@ -27,7 +28,6 @@ import '../widgets/budget_overview_card.dart';
 import '../widgets/insight_tile.dart';
 import '../widgets/savings_overview_card.dart';
 import '../widgets/savings_scenario_sheet.dart';
-import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// "Your insights": the featured savings scenario, priority
 /// recommendations, spending patterns, renewals, the monthly budget and

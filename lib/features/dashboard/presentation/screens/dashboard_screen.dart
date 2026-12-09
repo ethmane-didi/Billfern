@@ -12,17 +12,19 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/empty_state.dart';
-import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
+import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../../insights/presentation/widgets/insight_preview_card.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../widgets/category_breakdown_card.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/recently_added_section.dart';
 import '../widgets/spending_overview.dart';
 import '../widgets/spending_trend_card.dart';
 import '../widgets/upcoming_renewals_section.dart';
-import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// Home destination: spending overview, renewals, insights and analytics.
 class DashboardScreen extends ConsumerWidget {
@@ -105,7 +107,12 @@ class DashboardScreen extends ConsumerWidget {
                 InsightPreviewCard(
                   onOpenInsight: (id) =>
                       context.go(AppRoutes.insightDetails(id)),
-                  onSeeAll: () => context.go(AppRoutes.insights),
+                  onSeeAll: () => openProArea(
+                    context,
+                    ref,
+                    feature: ProFeature.insightsOverview,
+                    open: () => context.go(AppRoutes.insights),
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),

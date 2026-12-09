@@ -19,20 +19,20 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/base_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
-import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
-import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../../../notifications/data/notification_gateway.dart';
 import '../../../notifications/presentation/providers/notification_settings_providers.dart';
 import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
 import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
 import '../widgets/detail_fact_row.dart';
-import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../widgets/ended_subscription_sections.dart';
 
 /// Everything about one subscription, with edit, pause/resume and delete.
