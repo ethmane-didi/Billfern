@@ -1820,6 +1820,31 @@ CI. Simulator review only with approval and the resource checks.
   checks every profile state. The local-only build's "On this device
   only" card (no accounts at all) is unchanged.
 
+- **A1.3 done (application states):** audited loading, empty, error,
+  offline, sample, guest, missing-record, long-name and large-amount
+  states on Home, Subscriptions, details, the forms, Settings, Profile,
+  My membership, Plans and Sign in. Defects corrected: a storage failure
+  while saving the add or edit form left the button spinning and the
+  failure unreported (now "Couldn't save it. Your changes are still
+  here. Try again.", input kept); a failed pause, resume or delete on
+  details reported nothing (now "Couldn't save that change. Try
+  again.", nothing changes); a subscription that no longer exists
+  showed a dead end (now "Back to subscriptions"). Regression tests:
+  `subscription_failures_test.dart`.
+
+- **A1.5 done (accessibility sweep):** `a1_layout_accessibility_test.dart`
+  pumps every Phase 8 and A1 screen above with a long name and large
+  amounts on iPhone SE (320 × 568) and 16 Pro Max at 1.0×, 1.35× and
+  2.0× text, scrolls each to the end and checks Android and iOS tap
+  targets, labelled tappables and text contrast. Defects corrected:
+  `textMuted` (#66666E, was 4.35–4.46:1 on the gradient) and
+  `dangerStrong` (#B93338, was 4.44:1) now reach at least 4.6:1 on every
+  gradient stop; the dashboard category card's title row and the
+  Subscriptions count and sort row overflowed at 2.0× on iPhone SE and
+  now wrap. Not covered by automated tests (runtime review): focus order
+  with VoiceOver and TalkBack, right-to-left layout, and the screens on
+  a simulator or device.
+
 - **Launcher icon (investigated, needs a design decision):** iOS and
   Android still ship Flutter's default icon (`AppIcon.appiconset`,
   `mipmap-*`, unchanged since the project was created). The only approved

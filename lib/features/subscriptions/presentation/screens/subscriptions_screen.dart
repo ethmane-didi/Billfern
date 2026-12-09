@@ -406,8 +406,10 @@ class _ResultsHeader extends ConsumerWidget {
           excludeSemantics: true,
           child: PressableScale(
             onPressed: pickSort,
-            child: SizedBox(
-              height: AppSizes.minTapTarget,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.minTapTarget,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -417,7 +419,10 @@ class _ResultsHeader extends ConsumerWidget {
                     color: AppColors.textPrimary,
                   ),
                   const SizedBox(width: AppSpacing.xxs),
-                  Text(sort.label, style: AppTypography.labelMedium),
+                  // Wraps at very large text rather than overflowing.
+                  Flexible(
+                    child: Text(sort.label, style: AppTypography.labelMedium),
+                  ),
                 ],
               ),
             ),

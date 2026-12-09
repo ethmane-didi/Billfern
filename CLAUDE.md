@@ -81,9 +81,15 @@ address without a verified sending domain; the domain plan is in spec 17
 for release preparation, nothing bought or changed), freshness and expiry
 at runtime, restore and ownership, Apple and Google sandboxes, hosted
 profile and email-change checks, and the production restore, privacy and
-recovery policies. Proposed next (each needs approval): **A1**
-application experience completion and **M5a** enforcement built behind a
-disabled `BILLFERN_ENFORCE_PRO` flag. CI on `0104b7c`: Flutter CI
+recovery policies. **A1** (application experience, approved
+2026-12-09) is implemented: A1.1 ended subscriptions and Remove from
+history, A1.2 Paying since, A1.3 application states and storage
+failures, A1.4 one sync vocabulary, A1.5 the accessibility sweep and
+contrast fixes, A1.6 no placeholders, A1.7 store-formatted derived
+prices, A1.8 onboarding currency; the launcher icon needs a symbol-only
+mark or approval to derive one (spec, "A1 progress"). **M5a**
+(enforcement behind a disabled `BILLFERN_ENFORCE_PRO` flag) is proposed
+and needs approval. CI on `0104b7c`: Flutter CI
 48085431078, 1,279 passed, 0 failed, 0 skipped; Android 48085431045 and
 iOS 48085430854 green. Not done and not
 allowed without approval: any production RevenueCat, store product or
@@ -138,7 +144,7 @@ CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the 
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) and M5a (enforcement behind a disabled flag) proposed, need approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) implemented, not reviewed on a device; M5a (enforcement behind a disabled flag) proposed, needs approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -839,8 +845,8 @@ action.
     read without prompting).
     CI on `370f21a`: Flutter CI 47560962844 (push) and 47560966881 (pull request), 976 passed, 0 failed, 0 skipped; Android APK 47560962815 and iOS Simulator 47560962995 green.
   - Small copy drawn directly on the gradient uses
-    `AppColors.textMutedOnGradient` (textMuted is below 4.5:1 on the
-    darker gradient stops).
+    `AppColors.textMutedOnGradient` (written when textMuted was below
+    4.5:1 there; since A1.5 textMuted itself is at least 4.6:1).
   - CI on `5e48e6a`: Flutter CI 47403945742 (push) and 47403959387 (pull request): 972 passed, 0 failed, 0 skipped; iOS Simulator build 47403959420 and Android APK 47403959407 green (the Android run was re-run after a Maven Central 429).
     Not reviewed on a simulator or device; runtime checks are the N6 plan.
 
@@ -1568,6 +1574,13 @@ flutter test
 - `test/features/dashboard/dashboard_screen_test.dart` includes a **layout overflow
   sweep** (iPhone SE, 13 mini, 16 and 16 Pro Max, at 1.0× and 1.35× text). Extend it
   when adding sections.
+- `test/features/a1_layout_accessibility_test.dart` (A1.5) sweeps Home,
+  Subscriptions, details (current and ended), the form, Settings, Profile, My
+  membership, Plans and Sign in on iPhone SE and 16 Pro Max at 1.0×, 1.35× and
+  2.0× text with a long name and large amounts, failing with the full layout
+  error, and checks tap targets, labels and text contrast. Add new screens to
+  it. Header rows that pair a label with a control use `Wrap`, so the control
+  moves to the next line at large text.
 - Provider/domain tests assert cross-component consistency (hero = chart's last bar =
   sum of categories). Keep them green when changing calculations.
 - Analytics tests (`test/features/analytics/`):
