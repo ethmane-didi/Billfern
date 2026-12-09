@@ -1545,6 +1545,52 @@ Layout notes:
 - Never commit secrets or API keys. Future keys belong in `--dart-define` or env config, never in source.
 - Don't modify platform folders (`ios/`, `android/`, …) unless the task requires it.
 
+## Code quality standards (permanent, 2026-12-09)
+
+Billfern should stay a clean, consistent, minimalist codebase that its owner
+can open, understand and confidently change. These rules apply to all code,
+existing and future.
+
+**Clean architecture**
+- Follow the feature-first layout above. Each file has one clear
+  responsibility.
+- Keep screens, reusable widgets, business logic, state (Riverpod) and data
+  access separate. Screens compose components; they don't hold business
+  logic or calculations.
+- Avoid monolithic files. Review any file over **300 lines** for a simpler
+  shape, but don't split cohesive code into tiny files for the sake of it.
+
+**Simplicity and readability**
+- Prefer simple functions and straightforward code over abstractions.
+  Add a layer only when it removes real duplication or risk.
+- Avoid deep nesting and clever expressions; return early.
+- Use descriptive names for variables, functions and classes.
+- Keep async flows and error handling linear and easy to follow.
+- Comment the *why* of important decisions, never the obvious *what*.
+- No new dependency without a clear need (see Tech stack).
+
+**Reusable components**
+- Check `lib/shared/widgets/` and the feature's `widgets/` before creating
+  a component. Reuse buttons, cards, forms, status messages, sheets,
+  loading and error states.
+- Extract a widget into its own file only when it is genuinely reused.
+  Feature-specific components stay in their feature.
+- Centralize repeated business logic and calculations (one source per
+  rule: money in `SpendingCalculator`, access in `FeatureAccess` and the
+  gate providers).
+- Use design tokens only (see Design system).
+
+**Maintainability**
+- Consistent naming and file organization; follow the existing Riverpod
+  and GoRouter patterns.
+- Remove unused code, imports and outdated comments in the files you
+  touch.
+- Readable over clever. One operation per function.
+- Business logic must be testable without widgets.
+- Large refactors are their own approved task. When a change touches a
+  file, make focused improvements there and record unrelated refactoring
+  opportunities in the phase specification instead of rewriting.
+
 ## Testing and validation
 
 Run after every change:
