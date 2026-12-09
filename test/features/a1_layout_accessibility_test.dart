@@ -132,10 +132,20 @@ Finder get _verticalScrollable => find.byWidgetPredicate(
       widget is Scrollable && widget.axisDirection == AxisDirection.down,
 );
 
+/// Layout errors reported while a sweep runs, with their full details
+/// (the overflowing widget and its creator chain), so an overflow can be
+/// fixed from the CI log.
+final List<FlutterErrorDetails> _errors = [];
+
+void _expectNoLayoutError(String when) {
+  if (_errors.isEmpty) return;
+  fail('$when:\n${_errors.first}');
+}
+
 /// Scrolls the screen's main list to its end, failing on the first layout
 /// error (overflow, clipping assertions).
 Future<void> _scrollThrough(WidgetTester tester, String label) async {
-  expect(tester.takeException(), isNull, reason: '$label on open');
+  _expectNoLayoutError('$label on open');
   for (var i = 0; i < 25; i++) {
     final scrollable = _verticalScrollable;
     if (scrollable.evaluate().isEmpty) return;
@@ -143,7 +153,7 @@ Future<void> _scrollThrough(WidgetTester tester, String label) async {
     if (position.pixels >= position.maxScrollExtent) return;
     await tester.drag(scrollable.first, const Offset(0, -300));
     await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: '$label while scrolling');
+    _expectNoLayoutError('$label while scrolling');
   }
 }
 
@@ -156,8 +166,15 @@ void main() {
       for (final scale in [1.0, 1.35, 2.0]) {
         for (final MapEntry(key: label, value: location) in _screens.entries) {
           testWidgets('$label on $device at ${scale}x', (tester) async {
-            await _pumpAt(tester, location, size: size, textScale: scale);
-            await _scrollThrough(tester, label);
+            _errors.clear();
+            final previous = FlutterError.onError;
+            FlutterError.onError = _errors.add;
+            try {
+              await _pumpAt(tester, location, size: size, textScale: scale);
+              await _scrollThrough(tester, label);
+            } finally {
+              FlutterError.onError = previous;
+            }
           });
         }
       }

@@ -1450,8 +1450,8 @@ Add a token if one is missing. Brand colours inside mock data are the only excep
 | `cream` | #F5EFEB | Gradient, soft containers |
 | `surface` | #FFFFFF | Cards and sheets |
 | `secondaryText` / `textSecondary` | #85858D | **Large text (≥18px, or ≥14px bold), icons and hints only** (3.7:1) |
-| `textMuted` | #6B6B73 | AA-compliant small secondary copy |
-| `successStrong` / `dangerStrong` | #17725F / #C2363B | Status text on light surfaces |
+| `textMuted` | #66666E | AA-compliant small secondary copy, also directly on the gradient (≥ 4.6:1; A1.5) |
+| `successStrong` / `dangerStrong` | #17725F / #B93338 | Status text on light surfaces and the gradient |
 
 ### Accessibility rules
 

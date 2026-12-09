@@ -53,9 +53,10 @@ abstract final class AppColors {
   /// Large / non-essential secondary text. See [secondaryText].
   static const Color textSecondary = secondaryText;
 
-  /// AA-compliant secondary text for small copy (5.3:1 on white, 4.6:1 on
-  /// cream).
-  static const Color textMuted = Color(0xFF6B6B73);
+  /// AA-compliant secondary text for small copy: 5.7:1 on white and at
+  /// least 4.6:1 on the background gradient's lightest lavender and mint
+  /// stops (A1.5 measured #6B6B73 at 4.35:1 there).
+  static const Color textMuted = Color(0xFF66666E);
 
   /// Small secondary copy placed directly on the background gradient,
   /// whose lavender and mint stops are darker than white (5.3:1 on
@@ -81,8 +82,9 @@ abstract final class AppColors {
 
   static const Color danger = Color(0xFFFF6B6B);
 
-  /// Danger text/icons on light surfaces (5.4:1 on white).
-  static const Color dangerStrong = Color(0xFFC2363B);
+  /// Danger text/icons on light surfaces: 5.8:1 on white, at least 4.6:1
+  /// on the background gradient (A1.5 measured #C2363B at 4.44:1).
+  static const Color dangerStrong = Color(0xFFB93338);
 
   /// Danger text/icons on [midnight] surfaces.
   static const Color dangerOnDark = Color(0xFFFF8A80);
