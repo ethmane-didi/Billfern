@@ -1476,7 +1476,6 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `ConversionNote` | Caption labelling converted totals as estimates, or warning about stale or missing rates |
 | `TrendBadge` | Spending-change pill (decrease is mint/good, increase is coral/bad), with an `onDark` mode |
 | `PressableScale` | Shared tap affordance: press-scale and selection haptic, used instead of ink ripples |
-| `PlaceholderView` | "Coming soon" state for unfinished destinations |
 | `EmptyStateCard` | Empty or no-results card: icon tile, title, message, action buttons |
 | `ScreenHeader` / `CircleIconButton` | Title row with a circular back button and trailing action |
 | `SearchField` | Pill search input with clear button |
@@ -1486,7 +1485,7 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `showConfirmationSheet()` | Bottom-sheet confirmation (destructive variant for delete) |
 | `SampleDataBanner` | Visible whenever sample data is shown, with "Exit" |
 | `FadeSlideIn` | Subtle staggered entrance (fade and 16 px rise). Respects reduced motion |
-| `showComingSoon()` | Snackbar for actions whose flow isn't built yet (don't add new uses: hide unbuilt actions instead) |
+| `showStatusMessage()` | Snackbar confirming an action that actually completed ("Netflix added."). Never for unbuilt features: hide those instead (A1.6 removed `showComingSoon` and `PlaceholderView`) |
 | `ProfileAvatar` | The person's initials on the midnight gradient, or a neutral person icon (`neutral-avatar` key) without a name; decorative |
 
 ### Dashboard widgets (`lib/features/dashboard/presentation/widgets/`)

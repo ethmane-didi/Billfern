@@ -25,7 +25,7 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
-import '../../../../shared/widgets/coming_soon.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/currency_selector.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
@@ -323,7 +323,7 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
       context.go(AppRoutes.subscriptionDetails(subscription.id));
     }
     final saved = _isEdit ? 'Changes saved.' : '${subscription.name} added.';
-    showComingSoon(
+    showStatusMessage(
       context,
       reminderFailed
           ? "$saved Its reminder choice couldn't be saved. Try again from "

@@ -19,7 +19,7 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/base_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
-import '../../../../shared/widgets/coming_soon.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
@@ -447,7 +447,7 @@ class _Actions extends ConsumerWidget {
       await notifier.delete(sub.id);
       if (!context.mounted) return;
       onDeleted();
-      showComingSoon(context, '${sub.name} deleted.');
+      showStatusMessage(context, '${sub.name} deleted.');
     }
 
     return Column(
