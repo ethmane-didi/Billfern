@@ -61,22 +61,29 @@ tagged `phase-7-baseline` (a development baseline, not a release).
 
 **Phase 8** (monetization, membership, profile and Settings) is on
 `feat/monetization` (from `main` at `d12a0a4`), following
-`docs/specifications/phase-08-monetization.md` (revision 5). M0 is
+`docs/specifications/phase-08-monetization.md` (revision 6). M0 is
 approved. M1 (entitlement and membership foundation), M2 (personal
 profile, Settings redesign, My membership, paywall UI) and the M3
 development integration (RevenueCat provider, account-bound purchases,
 display-name sync, verified email change) are implemented; see
 Membership and Profile, Settings and support below. M4 (development
-validation) was approved on 2026-12-07 and is in progress (spec 17, "M4
-progress"): the RevenueCat development project (Test Store, `pro`,
-`default` offering at $9.99 / $79.99 test prices, sandbox-only "Keep with
-original App User ID") was configured by the user; the cached-answer
-freshness fix is in. Runtime session 1 (2026-12-08, Billfern Simulator)
-produced unplanned evidence only (U1 SDK connectivity, U2 a yearly Test
-Store purchase recorded by RevenueCat as sandbox data, U3 guest isolation
-after sign-out) and two fixed defects (membership not ageing while the app
-stays open, `2b0c40e`; the usage meter's empty fill, `0104b7c`); formal
-cases T1–T16 have not run (memory pressure). CI on `0104b7c`: Flutter CI
+validation, approved 2026-12-07) was **closed on 2026-12-09 as development
+implementation complete with runtime validation deferred** (spec 17, "M4
+checkpoint"); it is not fully validated or production-ready. Verified:
+the RevenueCat development project (Test Store, `pro`, `default` offering
+at $9.99 / $79.99 test prices, sandbox-only "Keep with original App User
+ID", configured by the user), genuine SDK connectivity, a genuine yearly
+Test Store purchase with Pro activation, guest membership isolation and
+the usage meter fix at runtime (sessions 1 and 2: U1–U5, R1–R3), and the
+freshness fix (`2b0c40e`, regression tests only). Deferred: T1–T16 (none
+passed), test accounts A and B (Resend delivers only to the owner's exact
+address without a verified sending domain; the domain plan is in spec 17
+for release preparation, nothing bought or changed), freshness and expiry
+at runtime, restore and ownership, Apple and Google sandboxes, hosted
+profile and email-change checks, and the production restore, privacy and
+recovery policies. Proposed next (each needs approval): **A1**
+application experience completion and **M5a** enforcement built behind a
+disabled `BILLFERN_ENFORCE_PRO` flag. CI on `0104b7c`: Flutter CI
 48085431078, 1,279 passed, 0 failed, 0 skipped; Android 48085431045 and
 iOS 48085430854 green. Not done and not
 allowed without approval: any production RevenueCat, store product or
@@ -131,7 +138,7 @@ CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the 
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 5); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 development validation in progress (RevenueCat development project configured, Test Store run pending); M5 needs approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) and M5a (enforcement behind a disabled flag) proposed, need approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and

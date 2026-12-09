@@ -2,12 +2,17 @@
 
 ## 1. Status and Approval Gates
 
-**Status: revision 5 (2026-12-06). M0 approved; M1 (entitlement and
+**Status: revision 6 (2026-12-09). M0 approved; M1 (entitlement and
 membership foundation), M2 (profile, Settings, membership and paywall
 UI) and the M3 development integration (RevenueCat provider, account-
 bound purchases, display-name sync, verified email change) implemented
-on `feat/monetization`; M4 awaits approval.** M3 is development-only
-(section 17, "M3 implementation"): no RevenueCat project, store product,
+on `feat/monetization`. M4 closed as
+development implementation complete with runtime validation deferred
+(section 17, "M4 checkpoint"), not fully validated or production-ready;
+A1 (application experience) and M5a (enforcement behind a disabled flag)
+proposed.** M3 is development-only
+(section 17, "M3 implementation"): at M3 no RevenueCat project (the
+development project followed in M4), store product,
 hosted Supabase setting or backend change exists, builds without keys
 stay Free with purchases unavailable, and no feature is restricted. This
 document doesn't authorize implementation by itself: every milestone
@@ -30,6 +35,7 @@ Rules for every milestone:
 
 | Rev | Date | Change |
 |---|---|---|
+| 6 | 2026-12-09 | M4 checkpoint: runtime session 2 (R1–R3, O1, U4, U5, blocker B1), verified and deferred items, M4 closed as development implementation complete with runtime validation deferred; sending-domain plan preserved for release preparation; A1 (application experience completion) and M5a (enforcement behind a disabled flag) proposed; M5 split into M5a and M5b |
 | 5 | 2026-12-06 | M3 development integration (section 17, "M3 implementation"): `purchases_flutter` 12.1.0, `RevenueCatPurchaseProvider`, environments, account required before purchase (Apple 5.1.1(v) risk recorded), ownership cases mapped to 9.5, transfer configuration recommended (not applied), Test Store instructions, display-name sync, email change behind a flag with the two hosted settings, RevenueCat data on deletion (backend change proposed only), M4 acceptance criteria |
 | 4 | 2026-12-06 | M2 implemented (section 17, "M2 implementation"): profile stored on this device per identity (remote sync stays M3), placeholder profile removed, Settings in Account / Preferences / Support / About / Data & security, My membership, paywall, development purchase preview, feedback, rating link, version, export, deletion notice (12.2). Deviations from the plan recorded there |
 | 3 | 2026-12-05 | M0 approved with the decisions below; M1 implemented. Offline grace of 7 days approved with safeguards (9.4); purchase identity approved with safeguards and the restore/transfer cases to approve before M3 (9.5); profile storage in user metadata approved, Supabase dashboard changes need separate approval (6.3, 6.5); dependencies approved in principle, each added only with its milestone (10.2). Model names updated to the implementation (9.1, 9.6) |
@@ -1295,11 +1301,11 @@ the RevenueCat customer page showing App User ID = the account UUID).
 | T17 | Pending purchase | No (Test Store has no pending state) |
 | T18 | Receipt owned by another account, shared Apple Account / Google account, transfer, refund through the store, billing grace and retry, Ask to Buy | No: Apple sandbox / Google license testing |
 
-**Validation matrix** (status today).
+**Validation matrix** (status at the M4 checkpoint, 2026-12-09).
 
 | Area | Mocked tests | Test Store | Apple sandbox | Google license | Hosted dev Supabase | Simulator review | Device review | Production |
 |---|---|---|---|---|---|---|---|---|
-| Offerings and prices | Passed | Not performed (seen in U2, not a formal case) | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
+| Offerings and prices | Passed | Not performed (seen in U2 and R3, not a formal case) | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Purchase, cancel, failure | Passed | Not performed (one purchase seen in U2) | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Pending purchase | Passed | Not applicable | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Renewal, expiry, revocation | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
@@ -1308,7 +1314,7 @@ the RevenueCat customer page showing App User ID = the account UUID).
 | Offline grace and cache | Passed | Not performed | Not performed | Not performed | Not applicable | Not performed | Not performed | Not performed |
 | Profile sync | Passed | Not applicable | Not applicable | Not applicable | Not performed | Not performed | Not performed | Not performed |
 | Email change | Passed | Not applicable | Not applicable | Not applicable | Blocked (settings not applied) | Not performed | Not performed | Not performed |
-| Visual review (M2/M3 screens) | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Failed (usage meter fill; fixed in `0104b7c`, re-review needed) | Not performed | Not performed |
+| Visual review (M2/M3 screens) | Not applicable | Not applicable | Not applicable | Not applicable | Not applicable | Usage meter fix verified (R2); full review not performed | Not performed | Not performed |
 
 #### Runtime session 1 (2026-12-08, Billfern Simulator, Test Store)
 
@@ -1363,6 +1369,114 @@ main or the effective sandbox setting, or whether transfer rules apply to
 Test Store purchases at all (they exist only on the customer that made
 them). Nothing was changed; settle it with RevenueCat support or the Apple
 sandbox case S13.
+
+#### Runtime session 2 (2026-12-08 to 2026-12-09, Billfern Simulator, Test Store)
+
+One approved incremental debug build of `0104b7c` (no uninstall, no
+`flutter clean`, app data kept), relaunched with `simctl` afterwards.
+Every result comes from Claude's own simulator screenshots; images pasted
+into the conversation were not used as evidence. Memory pressure reached
+warning repeatedly, and steps paused until it was normal. No formal case
+passed (see "M4 checkpoint" below).
+
+| # | Evidence | Result |
+|---|---|---|
+| R1 | Guest after sign-out: "Guest · no account", My membership "Billfern Free", "Sign in to upgrade", no Pro details | Guest membership isolation verified on the rebuilt app |
+| R2 | My membership with 3 active subscriptions: "3 of 5 active subscriptions", the fill measured at 0.599 of the track width, from the start edge, full height | Usage meter fix (`0104b7c`) verified at runtime |
+| R3 | T1, app side only: guest plans screen with both plans, $9.99 / $79.99, "Save 33%", "RevenueCat Test Store" label | Not a pass: the RevenueCat side of T1 (no customer beyond the anonymous paywall) wasn't checked |
+| O1 | One card mixes number formats: the store's price string follows the simulator's region ("US$ 79,99"), Billfern's per-month figure follows the device locale ("$6.67") | Presentation inconsistency, amounts correct; decision in A1 |
+| U4 | After signing in to the personal account from the paywall: My membership "Billfern Pro · Yearly" and "Welcome to Billfern Pro." (shown only after a purchase or restore ends in Pro) | Unplanned. Purchase or restore **not determined** until RevenueCat's transaction history is read |
+| U5 | Next morning (2026-12-09 08:10 UTC), same personal account: "Billfern Free" | Unplanned. Consistent with the Test Store yearly cycle (hourly renewals, at most five) ending, but **expiry is not validated** until RevenueCat's renewal and expiry timestamps are read |
+| B1 | Account A: one OTP request to the registered address with a `+billfern-a` suffix gave "Something went wrong. Please try again." (`AuthFailureKind.unknown`); only the exact registered address can sign in | Blocker. Resend without a verified sending domain delivers only to the account owner's exact address. Attempts stopped after the single approved one; no setting changed |
+
+No email address or user id is recorded. The personal account and its
+RevenueCat customer were left untouched: no revocation, refund, transfer
+or deletion.
+
+#### M4 checkpoint (closed 2026-12-09): development implementation complete, runtime validation deferred
+
+M4 is **development implementation complete with runtime validation
+deferred**. It is not fully validated and not production-ready. The
+user decided not to set up a sending domain now and to return to
+application development.
+
+**Verified:**
+
+- Automated: 1,279 tests passed, 0 failed, 0 skipped (Flutter CI
+  48085431078 on `0104b7c`); Android APK (48085431045) and unsigned iOS
+  Simulator (48085430854) builds green.
+- Genuine RevenueCat SDK connectivity with the Test Store key under an
+  account App User ID (U1).
+- A genuine yearly Test Store purchase, recorded by RevenueCat as sandbox
+  data, and Pro entitlement activation shown in the app (U2).
+- Guest membership isolation after sign-out (U3, R1).
+- The usage meter fix, at runtime (R2).
+- The entitlement freshness defect (membership not ageing while the app
+  stays open) corrected in `2b0c40e` and covered by 17 regression tests;
+  **not** validated at runtime.
+- Unplanned observations U1–U5 (U4 and U5 are not interpreted beyond the
+  table above).
+
+**Not verified (deferred):**
+
+- Formal cases T1–T16: none passed (T1's app side only, R3).
+- Dedicated test accounts A and B (blocked by B1).
+- Entitlement freshness and expiry at runtime: the 15-minute confirmed →
+  cached switch, expiry, revocation and offline grace. Not passed until
+  RevenueCat's timestamps confirm them.
+- Purchase restoration and cross-account ownership (T13, T14, S12, S13,
+  S14), and Q1.
+- Apple sandbox and Google license testing (S1–S16); needs paid developer
+  accounts.
+- Hosted Supabase profile sync (P1–P8) and email change (E0–E10).
+- The production restore policy.
+- Privacy, retention and purchase-recovery policy (including RevenueCat
+  customer data on account deletion).
+- The full manual review checklist (simulator and devices, VoiceOver,
+  TalkBack).
+
+**To resume:** a verified sending domain (plan below), then accounts A
+and B, then T1–T16 one step at a time with the RevenueCat customer pages
+read alongside.
+
+#### Test-account email delivery: sending-domain plan (deferred to release preparation)
+
+Not executed. The existing Resend and Supabase configuration and the
+existing API key stay unchanged; no domain is bought and no DNS record is
+changed. Each step needs approval when release preparation starts.
+
+1. **Record current state (read only):** the Supabase development
+   project's SMTP host, port, username, sender email and name, and the
+   auth email rate limit. Never the password (the Resend API key).
+2. **Domain:** one whose DNS the user controls (an existing domain costs
+   nothing; a new .com is about USD 10–15 a year, depending on the
+   registrar). Send from a dedicated subdomain such as
+   `auth-dev.<domain>`, so the root domain's mail is untouched.
+3. **Resend:** Domains → Add the subdomain. Optionally a new API key
+   limited to sending from it (then the Supabase password changes too).
+4. **DNS:** copy exactly from Resend's Records tab: DKIM (TXT at
+   `resend._domainkey.<subdomain>`) and SPF on `send.<subdomain>` (MX and
+   TXT, or CNAMEs for domains added after August 2026). No proxying.
+   DMARC (`p=none`) optional. Check with `dig`; Resend shows Verified,
+   usually within about 15 minutes, at most 72 hours.
+5. **Supabase (development project):** change only the sender email to
+   an address on the subdomain. Host `smtp.resend.com`, port 465,
+   username `resend` unchanged.
+6. **Smoke test:** one code to the registered address; check the sender
+   and delivery.
+7. **Accounts A and B** (from guest, one step at a time): request one code
+   for the `+billfern-a` address, enter it, choose "Keep them on this
+   device only" for guest data, check the suffix on the sync card, check
+   in RevenueCat that the App User ID differs from the personal one
+   (first and last four characters only), confirm Free; then B with
+   `+billfern-b`.
+8. **Rollback:** restore the recorded sender email (and the old key if
+   swapped), delete the domain in Resend, remove the DNS records. A and B
+   stay unless their deletion is approved.
+
+Costs: Resend's free plan (100 emails a day, 3,000 a month, up to three
+domains) costs nothing; the domain costs nothing if already owned. The
+same domain later serves production auth email.
 
 #### Guest purchase alternative (prepared, not implemented)
 
@@ -1620,6 +1734,83 @@ an Android device (TalkBack).
   change. Each reported as passed, failed or not performed, with
   evidence.
 
+### A1 — Application experience completion (proposed 2026-12-09; needs approval)
+
+Finishes the app itself while M4's runtime validation waits. Constraints:
+no domain, no paid developer account, no production payments, no hosted
+infrastructure change, no Supabase migration, no new dependency, no
+change to `Subscription`, `SubscriptionCodec` or the synced `reminder`
+field, and no local iOS build (CI builds only). Sample mode keeps
+demonstrating everything. Each work package is reported separately.
+
+| # | Work package | Scope | Acceptance criteria |
+|---|---|---|---|
+| A1.1 | Ended subscriptions | A "Ended" view on the Subscriptions screen (filter or section) listing archived records with their end date and the months they still count in; details read-only with "Remove from history" (typed confirmation). Removal is a normal delete through `SubscriptionsNotifier` (tombstone on accounts), so history, analytics and insights recompute | Ended records reachable; removal updates the dashboard, trend, year to date and insights at once; sync sends one delete; sample mode never writes; README limitation removed |
+| A1.2 | Earlier spending ("tracking since") | The add form gets an optional "Paying since" date in the past for new subscriptions (sets `startedOn`; the renewal date rule is unchanged); edits keep history rules (no revision before the start date) | History, trend and year to date include the backfilled months; no invented months before the date; validation and copy tested; README limitation updated |
+| A1.3 | State audit | A table of every screen (dashboard, list, details including an unknown id, add and form, analytics, insights, budget, notification centre and settings, Settings, profile, email change, membership, paywall, sign-in, verify, import, welcome) × loading, empty, error, offline, sample. Each gap gets the existing pattern (`EmptyStateCard`, typed message with retry, no fake data) and a widget test | No screen shows a spinner forever, a raw error or a blank area; every failure has a recovery action where one exists |
+| A1.4 | Offline behaviour | One consistent offline vocabulary: sync card, paywall ("Connect to the internet to load prices"), membership (cached and grace lines), profile ("waiting to sync"), sign-in (network message). Tested with `FakeConnectivity` and failing fakes | The same situation reads the same everywhere; nothing claims "saved" or "synced" without confirmation; local edits never wait for the network |
+| A1.5 | Accessibility sweep | Extend the overflow sweep (iPhone SE to 16 Pro Max, 1.0×, 1.35× and 2.0× text) and `meetsGuideline` (tap targets, labelled targets, text contrast) to Settings, profile, email change, membership, paywall, sign-in, verify, import and the feedback and deletion sheets; semantics order and headers checked | No overflow, every guideline passes, money figures have plain labels, external rows announce "opens outside Billfern" |
+| A1.6 | Messages and snackbars | Replace the two uses of `showComingSoon` for success messages (subscription added or saved, deleted) with a dedicated status-message helper; remove `showComingSoon` and `PlaceholderView` if nothing else uses them | No "coming soon" mechanism left for real actions; wording unchanged or improved; tests updated |
+| A1.7 | Price formatting (O1) | Decide and implement one rule for the paywall and My membership: keep the store's localized price string and format Billfern's derived figures (per-month equivalent) in the **store's** currency with the device locale, labelled as an equivalent; or show derived figures only as a saving percentage | One card never mixes two formats for the same currency without explanation; tests at en_US, nb_NO and de_DE |
+| A1.8 | Onboarding (optional) | A second welcome step confirming the display currency (`CurrencyOptionList`); never a permission request, account wall or paywall | Skippable; the redirect logic and existing welcome tests stay green |
+
+Not in A1 (blocked or separate approval): AI insights (6B), a real
+exchange-rate API, confirmed payments sync (`payment_records`; a
+local-only "mark as paid" would diverge between devices, so it waits for
+a sync design), the launcher icon (asset not supplied), legal and support
+URLs, and anything in section 19 that needs external setup.
+
+Validation: `dart format`, `flutter analyze` and the full suite in CI
+(no skips, `MIN_TESTS` raised); Android APK and iOS Simulator builds in
+CI. Simulator review only with approval and the resource checks.
+
+### M5a — Premium enforcement behind a disabled flag (proposed 2026-12-09; needs approval)
+
+Builds the gates and the free limit so they can be tested, while every
+build behaves exactly as today. Activation (M5b) needs the preconditions
+in the enforcement plan above (M4 progress) and a separate approval.
+
+- **Flag:** `BILLFERN_ENFORCE_PRO` (build define, default `false`, ignored
+  values treated as `false`), read once by `proEnforcementProvider`.
+  Tests override the provider; no remote configuration.
+- **Single decision point:** with the flag off, `proFeatureAccessProvider`
+  and `subscriptionLimitProvider` keep their decisions available for
+  display but every caller treats them as allowed. Callers never read
+  the flag themselves; a `GateDecision` (allowed, requiresPro,
+  membershipUnverified) comes from one provider.
+- **Gates (section 4.2, inactive by default):** `ProGateCard` (the 4.4
+  card: "Included with Billfern Pro", one-sentence reason, "See Billfern
+  Pro" → `AppRoutes.upgrade`), placed at the 12-month trend pill, the
+  yearly summaries card, category drill-down, 90-day upcoming, the
+  smart-suggestions list beyond the first, the Insights overview, details,
+  scenario sheet and budget editor. "See all insights" opens the paywall
+  for Free members only when enforced. `membershipUnverified` shows
+  "Couldn't confirm your membership" with retry and never hides data.
+- **Free limit:** evaluated inside the serialized `SubscriptionsNotifier`
+  write for add, resume and reactivate only, against the latest list; at
+  the limit the action returns a typed result and the UI shows the 5.2
+  explanation, then the paywall. Never for sync pulls, guest import,
+  conflict "keep this device", edits, pauses or deletes. Nothing is
+  deleted, hidden or locked.
+- **Never gated:** reminders and the notification centre, sync, export,
+  erase, sign out, account deletion, every existing record, the
+  dashboard's top-insight preview, sample mode.
+- **Tests (flag on and off):** the flag off reproduces today's behaviour
+  on every gated screen (regression); with the flag on: boundaries (5 and
+  6 active; paused and ended not counted), resume at the limit, incoming
+  synced records over the limit, guest import over the limit, Pro,
+  cached Pro, offline grace, expired, revoked, unknown, identity switches
+  mid-action, sample mode, no paywall at launch or from notification taps,
+  gate copy wording (banned phrases), accessibility of `ProGateCard`.
+- **Acceptance:** CI green with no skips; a test proves no production or
+  default build enables enforcement; README and CLAUDE.md say "built,
+  disabled".
+
+### M5b — Activation and commercial release hardening
+
+M5's original scope (below) plus turning the flag on, after M4's runtime
+validation and the enforcement preconditions.
+
 ### M5 — Commercial release hardening
 
 - Full regression, secret scan, logging audit, privacy review (App
@@ -1667,6 +1858,12 @@ Billfern isn't production-ready while any remains:
   store public SDK keys.
 - The charged-without-access question (S14) answered in Apple sandbox
   and Google license testing.
+- A verified sending domain for auth email (Resend without one delivers
+  only to the account owner's address: no test accounts, no production
+  sign-in emails); plan in section 17, "Test-account email delivery".
+- M4 runtime validation deferred at the checkpoint (section 17): T1–T16,
+  accounts A and B, freshness and expiry at runtime, U4 and U5 read
+  against RevenueCat's history.
 - The two hosted Supabase settings for email change (secure email
   change on, code template) and a custom SMTP provider; email change
   stays hidden until then.

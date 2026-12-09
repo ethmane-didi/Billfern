@@ -577,8 +577,9 @@ is in `docs/specifications/phase-08-monetization.md`.
     git-ignored, passed with `--dart-define-from-file`), the plans screen
     shows the store's prices and can buy, restore and manage Pro.
     RevenueCat's Test Store works in debug builds only. Test Store,
-    sandbox and development-preview purchases are labelled. No RevenueCat
-    project, store product or real purchase exists yet.
+    sandbox and development-preview purchases are labelled. A RevenueCat
+    development project with Test Store products exists; there are no
+    store products and no real purchases.
   - **Pro needs an account:** guests keep every free feature and can see
     the plans; buying or restoring asks you to sign in first, keeps the
     plan you chose, offers the usual choice for your guest data, and
@@ -597,10 +598,17 @@ is in `docs/specifications/phase-08-monetization.md`.
     `BILLFERN_PLAY_STORE_LISTED=true`); none is configured yet, so those
     rows are hidden. Feedback opens your own mail app with only what you
     typed and, if you keep it, the app version.
-  - These screens pass automated (mocked) tests and compile for iOS and
-    Android, but haven't been reviewed on a simulator or device, and no
-    purchase has been made against the Test Store, Apple sandbox or
-    Google license testing yet (milestone M4).
+  - **Validation status (M4 checkpoint, 2026-12-09):** development
+    implementation complete, runtime validation deferred; not fully
+    validated or production-ready. Verified: the automated suite (1,279
+    tests) and the iOS and Android CI builds, RevenueCat connectivity, one
+    yearly Test Store purchase that activated Pro, guest isolation after
+    sign-out, and the corrected usage meter on the iOS Simulator. Not yet
+    verified: the formal Test Store cases, dedicated test accounts (they
+    need a verified email sending domain), renewal and expiry timing,
+    restore and cross-account ownership, Apple sandbox and Google license
+    testing, hosted profile and email-change checks, and a full review on
+    a simulator and devices.
 - **Your data is never held back:** when limits arrive, records above
   the free limit stay viewable, editable, pausable and deletable, records
   from other devices are never rejected, and nothing is deleted, hidden
