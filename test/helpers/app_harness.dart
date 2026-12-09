@@ -16,9 +16,12 @@ const double _dpr = 3;
 
 /// Pumps the whole app with an in-memory personal repository (returned so
 /// tests can inspect what was persisted) and waits for the catalog asset.
+/// Pass [repository] to use a specific one (for example a failing
+/// repository) instead of a fresh one built from [seed].
 Future<InMemorySubscriptionRepository> pumpBillfern(
   WidgetTester tester, {
   List<Subscription> seed = const [],
+  InMemorySubscriptionRepository? repository,
   DataMode mode = DataMode.personal,
   bool onboarded = true,
   Size size = const Size(393, 1400),
@@ -34,14 +37,14 @@ Future<InMemorySubscriptionRepository> pumpBillfern(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-  final repository = InMemorySubscriptionRepository(seed);
+  final personal = repository ?? InMemorySubscriptionRepository(seed);
   var counter = 0;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         ...baseTestOverrides,
         ...preferenceOverrides(mode: mode, onboarded: onboarded),
-        personalSubscriptionRepositoryProvider.overrideWithValue(repository),
+        personalSubscriptionRepositoryProvider.overrideWithValue(personal),
         subscriptionIdGeneratorProvider.overrideWithValue(
           () => 'sub-${++counter}',
         ),
@@ -57,7 +60,7 @@ Future<InMemorySubscriptionRepository> pumpBillfern(
     () => container.read(subscriptionCatalogProvider.future),
   );
   await tester.pumpAndSettle();
-  return repository;
+  return personal;
 }
 
 /// Taps a bottom-navigation destination.

@@ -391,9 +391,14 @@ class _ResultsHeader extends ConsumerWidget {
       }
     }
 
-    return Row(
+    // Wraps so the sort control moves below the count on narrow screens
+    // with large text instead of overflowing (A1.5).
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.xs,
       children: [
-        Expanded(child: Text('$count $noun', style: AppTypography.bodySmall)),
+        Text('$count $noun', style: AppTypography.bodySmall),
         Semantics(
           container: true,
           button: true,

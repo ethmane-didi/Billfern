@@ -8,7 +8,6 @@ import 'package:billfern/shared/data/subscription_repository.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
-import 'package:billfern/shared/providers/subscription_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,12 +47,7 @@ final _netflix = Subscription(
 
 Future<_FailingRepository> _pump(WidgetTester tester, String location) async {
   final repository = _FailingRepository([_netflix]);
-  await pumpBillfern(
-    tester,
-    overrides: [
-      personalSubscriptionRepositoryProvider.overrideWithValue(repository),
-    ],
-  );
+  await pumpBillfern(tester, repository: repository);
   ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
       .read(appRouterProvider)
       .go(location);

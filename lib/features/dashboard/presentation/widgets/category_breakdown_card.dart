@@ -27,19 +27,22 @@ class CategoryBreakdownCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // Wraps so the pill moves below the title on narrow screens with
+          // large text instead of overflowing (A1.5).
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: [
-              Expanded(
-                child: Semantics(
-                  container: true,
-                  header: true,
-                  child: Text(
-                    'Where your money goes',
-                    style: AppTypography.titleMedium,
-                  ),
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  'Where your money goes',
+                  style: AppTypography.titleMedium,
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
               const _PeriodPill(label: 'This month'),
             ],
           ),
