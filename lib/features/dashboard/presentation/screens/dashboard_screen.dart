@@ -22,6 +22,7 @@ import '../widgets/recently_added_section.dart';
 import '../widgets/spending_overview.dart';
 import '../widgets/spending_trend_card.dart';
 import '../widgets/upcoming_renewals_section.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// Home destination: spending overview, renewals, insights and analytics.
 class DashboardScreen extends ConsumerWidget {
@@ -33,7 +34,12 @@ class DashboardScreen extends ConsumerWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     void goTo(AppDestination destination) => context.go(destination.path);
-    void add() => context.push(AppRoutes.addSubscription);
+    void add() {
+      if (canAddSubscription(context, ref)) {
+        context.push(AppRoutes.addSubscription);
+      }
+    }
+
     void openDetails(String id) =>
         context.go(AppRoutes.subscriptionDetails(id));
 

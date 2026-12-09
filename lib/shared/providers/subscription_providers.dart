@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/date_math.dart';
 import '../../core/utils/uuid.dart';
+import '../../features/membership/domain/subscription_limit.dart';
+import '../../features/membership/presentation/providers/pro_access_providers.dart';
 import '../data/app_preference_store.dart';
 import '../data/subscription_repository.dart';
 import '../models/subscription.dart';
@@ -122,13 +124,19 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
 
   /// Adds the user's own subscription. Adding from sample mode switches to
   /// personal mode first, so sample data is never mixed with real data.
-  Future<void> add(Subscription subscription) async {
+  ///
+  /// Returns the free-limit decision; when it isn't allowed nothing was
+  /// saved. It is always allowed while Pro enforcement is off.
+  Future<LimitDecision> add(Subscription subscription) => _oneAtATime(() async {
     if (ref.read(dataModeProvider) == DataMode.sample) {
       await ref.read(dataModeProvider.notifier).set(DataMode.personal);
     }
+    final decision = _checkLimit(LimitAction.add);
+    if (!decision.isAllowed) return decision;
     await _repository.save(subscription);
     _refresh();
-  }
+    return decision;
+  });
 
   /// Replaces an existing subscription (matched by id).
   ///
@@ -147,7 +155,14 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
 
   Future<void> pause(String id) => _change(id, (s) => s.pause(_today));
 
-  Future<void> resume(String id) => _change(id, (s) => s.resume(_today));
+  /// Resumes a paused subscription. Returns the free-limit decision, like
+  /// [add]; when it isn't allowed nothing changed.
+  Future<LimitDecision> resume(String id) => _oneAtATime(() async {
+    final decision = _checkLimit(LimitAction.resume);
+    if (!decision.isAllowed) return decision;
+    await _change(id, (s) => s.resume(_today));
+    return decision;
+  });
 
   /// Removes a subscription from the user's list.
   ///
@@ -187,6 +202,20 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
   }
 
   DateTime get _today => ref.read(todayProvider);
+
+  /// The free limit, checked against the repository's latest list.
+  LimitDecision _checkLimit(LimitAction action) =>
+      ref.read(subscriptionLimitGuardProvider)(action, _repository.fetchAll());
+
+  // Adds and resumes run one at a time, so two quick taps can't both pass
+  // the free limit on the same list.
+  Future<void> _activations = Future.value();
+
+  Future<T> _oneAtATime<T>(Future<T> Function() action) {
+    final result = _activations.then((_) => action());
+    _activations = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   Future<void> _change(
     String id,

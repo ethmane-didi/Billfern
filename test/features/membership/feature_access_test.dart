@@ -100,43 +100,42 @@ void main() {
   group('analytics options', () {
     const free = FreeMembership(FreeReason.neverPurchased);
 
-    test('3- and 6-month trends are free; 12 months is Pro', () {
-      expect(FeatureAccess.trendPeriod(3, free).isAllowed, isTrue);
-      expect(FeatureAccess.trendPeriod(6, free).isAllowed, isTrue);
+    test('3- and 6-month trends are free; 12 months needs Pro', () {
+      expect(FeatureAccess.forTrendPeriod(3), isNull);
+      expect(FeatureAccess.forTrendPeriod(6), isNull);
+      expect(FeatureAccess.forTrendPeriod(12), ProFeature.twelveMonthTrend);
       expect(
-        FeatureAccess.trendPeriod(12, free).reason,
+        FeatureAccess.check(ProFeature.twelveMonthTrend, free).reason,
         RestrictionReason.requiresPro,
       );
-      expect(FeatureAccess.trendPeriod(12, _pro).isAllowed, isTrue);
       expect(
-        FeatureAccess.trendPeriod(12, free, sampleMode: true).isAllowed,
+        FeatureAccess.check(
+          ProFeature.twelveMonthTrend,
+          free,
+          sampleMode: true,
+        ).isAllowed,
         isTrue,
       );
     });
 
-    test('7- and 30-day upcoming windows are free; 90 days is Pro', () {
-      expect(FeatureAccess.upcomingWindow(7, free).isAllowed, isTrue);
-      expect(FeatureAccess.upcomingWindow(30, free).isAllowed, isTrue);
+    test('7- and 30-day upcoming windows are free; 90 days needs Pro', () {
+      expect(FeatureAccess.forUpcomingWindow(7), isNull);
+      expect(FeatureAccess.forUpcomingWindow(30), isNull);
+      expect(FeatureAccess.forUpcomingWindow(90), ProFeature.ninetyDayUpcoming);
       expect(
-        FeatureAccess.upcomingWindow(90, free).reason,
-        RestrictionReason.requiresPro,
-      );
-      expect(FeatureAccess.upcomingWindow(90, _pro).isAllowed, isTrue);
-      expect(
-        FeatureAccess.upcomingWindow(
-          90,
+        FeatureAccess.check(
+          ProFeature.ninetyDayUpcoming,
           const UnknownMembership(UnknownReason.loading),
         ).reason,
         RestrictionReason.membershipUnverified,
       );
     });
 
-    test('Free shows the first suggestion; Pro and sample show all', () {
-      expect(FeatureAccess.visibleSuggestions(4, free), 1);
-      expect(FeatureAccess.visibleSuggestions(0, free), 0);
-      expect(FeatureAccess.visibleSuggestions(1, free), 1);
-      expect(FeatureAccess.visibleSuggestions(4, _pro), 4);
-      expect(FeatureAccess.visibleSuggestions(4, free, sampleMode: true), 4);
+    test('without the full list only the first suggestion shows', () {
+      expect(FeatureAccess.visibleSuggestions(4, full: false), 1);
+      expect(FeatureAccess.visibleSuggestions(0, full: false), 0);
+      expect(FeatureAccess.visibleSuggestions(1, full: false), 1);
+      expect(FeatureAccess.visibleSuggestions(4, full: true), 4);
     });
   });
 

@@ -35,6 +35,7 @@ import '../../../notifications/presentation/providers/subscription_reminder_prov
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
 import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
 import '../../domain/subscription_draft.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../widgets/subscription_form_fields.dart';
 
 enum _FormMode { custom, catalog, edit }
@@ -327,7 +328,15 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
       if (_isEdit) {
         await notifier.update(subscription);
       } else {
-        await notifier.add(subscription);
+        final limit = await notifier.add(subscription);
+        if (!limit.isAllowed) {
+          // The free limit applies (Pro enforcement only): nothing was
+          // saved. Keep the form and explain.
+          if (!mounted) return;
+          setState(() => _saving = false);
+          await showSubscriptionLimitSheet(context, ref, limit);
+          return;
+        }
       }
     } on Object {
       // Storage failed: nothing was saved. Keep the form and its input.

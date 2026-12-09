@@ -17,6 +17,7 @@ import '../../domain/membership.dart';
 import '../../domain/subscription_limit.dart';
 import '../membership_copy.dart';
 import '../providers/membership_providers.dart';
+import '../providers/pro_access_providers.dart';
 import '../widgets/membership_widgets.dart';
 import '../widgets/purchase_account_sheet.dart';
 

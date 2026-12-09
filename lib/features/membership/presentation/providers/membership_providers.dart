@@ -6,15 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/data/local_store.dart';
 import '../../../../shared/providers/clock_provider.dart';
 import '../../../../shared/providers/local_store_providers.dart';
-import '../../../../shared/providers/subscription_providers.dart';
 import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../data/membership_cache_repository.dart';
 import '../../data/purchase_preview.dart';
 import '../../data/purchase_provider.dart';
-import '../../domain/feature_access.dart';
 import '../../domain/membership.dart';
 import '../../domain/membership_policy.dart';
-import '../../domain/subscription_limit.dart';
 
 /// The purchase system: the labelled development preview when requested
 /// (`BILLFERN_PURCHASE_PREVIEW`, never in release builds), else RevenueCat
@@ -660,36 +657,3 @@ final membershipProvider =
     NotifierProvider<MembershipController, MembershipView>(
       MembershipController.new,
     );
-
-/// Whether [ProFeature] is available to the active identity right now.
-/// Sample mode is a demo of every feature. Nothing enforces this until the
-/// gate's milestone is approved.
-final proFeatureAccessProvider = Provider.family<AccessDecision, ProFeature>((
-  ref,
-  feature,
-) {
-  final membership = ref.watch(
-    membershipProvider.select((view) => view.membership),
-  );
-  final sample = ref.watch(dataModeProvider) == DataMode.sample;
-  return FeatureAccess.check(feature, membership, sampleMode: sample);
-});
-
-/// The free-limit decision for [LimitAction] on the active identity's
-/// personal subscriptions (never sample data). Not enforced yet.
-final subscriptionLimitProvider = Provider.family<LimitDecision, LimitAction>((
-  ref,
-  action,
-) {
-  ref.watch(subscriptionDataRevisionProvider);
-  final membership = ref.watch(
-    membershipProvider.select((view) => view.membership),
-  );
-  final sample = ref.watch(dataModeProvider) == DataMode.sample;
-  return SubscriptionLimit.check(
-    action,
-    subscriptions: ref.read(personalSubscriptionRepositoryProvider).fetchAll(),
-    membership: membership,
-    sampleMode: sample,
-  );
-});

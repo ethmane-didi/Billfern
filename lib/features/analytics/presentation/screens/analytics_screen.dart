@@ -22,6 +22,7 @@ import '../widgets/smart_suggestions_section.dart';
 import '../widgets/spending_summaries_card.dart';
 import '../widgets/spending_trend_chart_card.dart';
 import '../widgets/upcoming_payments_card.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// Analytics destination: overview, interactive trend, monthly and yearly
 /// summaries, categories, upcoming payments and smart suggestions.
@@ -38,7 +39,12 @@ class AnalyticsScreen extends ConsumerWidget {
     final hasCurrent = ref.watch(subscriptionsProvider).isNotEmpty;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    void add() => context.push(AppRoutes.addSubscription);
+    void add() {
+      if (canAddSubscription(context, ref)) {
+        context.push(AppRoutes.addSubscription);
+      }
+    }
+
     void openDetails(String id) =>
         context.go(AppRoutes.subscriptionDetails(id));
 

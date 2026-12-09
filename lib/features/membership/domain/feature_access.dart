@@ -110,36 +110,19 @@ abstract final class FeatureAccess {
     };
   }
 
-  /// A trend period of [months].
-  static AccessDecision trendPeriod(
-    int months,
-    MembershipState membership, {
-    bool sampleMode = false,
-  }) => freeTrendMonths.contains(months)
-      ? AccessDecision.allowed
-      : check(ProFeature.twelveMonthTrend, membership, sampleMode: sampleMode);
+  /// The Pro feature a trend period of [months] needs, or `null` when the
+  /// period is free.
+  static ProFeature? forTrendPeriod(int months) =>
+      freeTrendMonths.contains(months) ? null : ProFeature.twelveMonthTrend;
 
-  /// An upcoming-payments window of [days].
-  static AccessDecision upcomingWindow(
-    int days,
-    MembershipState membership, {
-    bool sampleMode = false,
-  }) => freeUpcomingWindows.contains(days)
-      ? AccessDecision.allowed
-      : check(ProFeature.ninetyDayUpcoming, membership, sampleMode: sampleMode);
+  /// The Pro feature an upcoming-payments window of [days] needs, or `null`
+  /// when the window is free.
+  static ProFeature? forUpcomingWindow(int days) =>
+      freeUpcomingWindows.contains(days) ? null : ProFeature.ninetyDayUpcoming;
 
-  /// How many smart suggestions are visible: all for Pro, the first one on
-  /// Free (with the combined potential-savings card, which stays free).
-  static int visibleSuggestions(
-    int total,
-    MembershipState membership, {
-    bool sampleMode = false,
-  }) =>
-      check(
-        ProFeature.fullSuggestions,
-        membership,
-        sampleMode: sampleMode,
-      ).isAllowed
-      ? total
-      : (total < 1 ? total : 1);
+  /// How many of [total] smart suggestions to show: all when the full list
+  /// is available ([full]), otherwise the first one (the combined
+  /// potential-savings card stays free either way).
+  static int visibleSuggestions(int total, {required bool full}) =>
+      full || total < 1 ? total : 1;
 }

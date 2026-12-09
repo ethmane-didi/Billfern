@@ -35,6 +35,10 @@ enum LimitAction {
 class LimitDecision {
   const LimitDecision._({required this.access, required this.activeCount});
 
+  /// Allowed, with [activeCount] active subscriptions.
+  const LimitDecision.allowed(int activeCount)
+    : this._(access: AccessDecision.allowed, activeCount: activeCount);
+
   /// The access decision; restricted only for add, resume and reactivate.
   final AccessDecision access;
 
@@ -92,10 +96,7 @@ abstract final class SubscriptionLimit {
       _ => false,
     };
     if (!counted || sampleMode || active < freeMaxActive) {
-      return LimitDecision._(
-        access: AccessDecision.allowed,
-        activeCount: active,
-      );
+      return LimitDecision.allowed(active);
     }
     return LimitDecision._(
       access: FeatureAccess.check(

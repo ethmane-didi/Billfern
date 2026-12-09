@@ -8,6 +8,7 @@ import 'package:billfern/features/membership/domain/membership.dart';
 import 'package:billfern/features/membership/domain/membership_policy.dart';
 import 'package:billfern/features/membership/domain/subscription_limit.dart';
 import 'package:billfern/features/membership/presentation/providers/membership_providers.dart';
+import 'package:billfern/features/membership/presentation/providers/pro_access_providers.dart';
 import 'package:billfern/features/sync/presentation/providers/sync_providers.dart';
 import 'package:billfern/shared/data/local_store.dart';
 import 'package:billfern/shared/models/subscription.dart';

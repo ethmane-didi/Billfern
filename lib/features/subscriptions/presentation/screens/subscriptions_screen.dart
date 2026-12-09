@@ -25,6 +25,7 @@ import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../../domain/subscription_list_query.dart';
 import '../providers/subscription_list_providers.dart';
 import '../widgets/subscription_list_tile.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// Subscriptions destination: totals, search, filters, sorting and the list.
 class SubscriptionsScreen extends ConsumerWidget {
@@ -35,7 +36,11 @@ class SubscriptionsScreen extends ConsumerWidget {
     final all = ref.watch(subscriptionsProvider);
     final hasEnded = ref.watch(endedSubscriptionsProvider).isNotEmpty;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    void add() => context.go(AppRoutes.addSubscription);
+    void add() {
+      if (canAddSubscription(context, ref)) {
+        context.go(AppRoutes.addSubscription);
+      }
+    }
 
     return SafeArea(
       bottom: false,
@@ -146,7 +151,11 @@ class SubscriptionsScreen extends ConsumerWidget {
               PrimaryButton(
                 label: 'Add subscription',
                 icon: LucideIcons.plus,
-                onPressed: () => context.go(AppRoutes.addSubscription),
+                onPressed: () {
+                  if (canAddSubscription(context, ref)) {
+                    context.go(AppRoutes.addSubscription);
+                  }
+                },
               ),
             ],
           ),

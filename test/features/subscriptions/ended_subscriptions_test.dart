@@ -4,7 +4,7 @@ import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:billfern/features/membership/domain/subscription_limit.dart';
-import 'package:billfern/features/membership/presentation/providers/membership_providers.dart';
+import 'package:billfern/features/membership/presentation/providers/pro_access_providers.dart';
 import 'package:billfern/features/subscriptions/domain/subscription_history_summary.dart';
 import 'package:billfern/features/subscriptions/domain/subscription_list_query.dart';
 import 'package:billfern/features/subscriptions/presentation/providers/subscription_list_providers.dart';

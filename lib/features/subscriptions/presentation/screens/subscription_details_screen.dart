@@ -32,6 +32,7 @@ import '../../../notifications/presentation/providers/subscription_reminder_prov
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
 import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
 import '../widgets/detail_fact_row.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../widgets/ended_subscription_sections.dart';
 
 /// Everything about one subscription, with edit, pause/resume and delete.
@@ -474,7 +475,10 @@ class _Actions extends ConsumerWidget {
               if (sub.isActive) {
                 await notifier.pause(sub.id);
               } else {
-                await notifier.resume(sub.id);
+                final limit = await notifier.resume(sub.id);
+                if (!limit.isAllowed && context.mounted) {
+                  await showSubscriptionLimitSheet(context, ref, limit);
+                }
               }
             } on Object {
               if (context.mounted) {

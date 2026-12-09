@@ -27,6 +27,7 @@ import '../widgets/budget_overview_card.dart';
 import '../widgets/insight_tile.dart';
 import '../widgets/savings_overview_card.dart';
 import '../widgets/savings_scenario_sheet.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 
 /// "Your insights": the featured savings scenario, priority
 /// recommendations, spending patterns, renewals, the monthly budget and
@@ -213,7 +214,11 @@ class _EmptyInsights extends ConsumerWidget {
         PrimaryButton(
           label: 'Add subscription',
           icon: LucideIcons.plus,
-          onPressed: () => context.push(AppRoutes.addSubscription),
+          onPressed: () {
+            if (canAddSubscription(context, ref)) {
+              context.push(AppRoutes.addSubscription);
+            }
+          },
         ),
         SecondaryButton(
           label: 'Explore sample data',
