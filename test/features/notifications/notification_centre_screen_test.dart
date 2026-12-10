@@ -8,6 +8,7 @@ import 'package:billfern/features/notifications/domain/planned_reminder.dart';
 import 'package:billfern/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:billfern/features/notifications/presentation/providers/notification_settings_providers.dart';
 import 'package:billfern/features/notifications/presentation/providers/reminder_scheduling_providers.dart';
+import 'package:billfern/features/notifications/presentation/notification_centre_copy.dart';
 import 'package:billfern/features/notifications/presentation/screens/notification_centre_screen.dart';
 import 'package:billfern/features/notifications/presentation/screens/notification_settings_screen.dart';
 import 'package:billfern/features/subscriptions/presentation/screens/subscription_details_screen.dart';
