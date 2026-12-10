@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/clock_time.dart';
 import '../../../../core/utils/date_labels.dart';
@@ -124,9 +124,7 @@ class _NotificationSettingsScreenState
         children: [
           ScreenHeader(
             title: ReminderSettingsCopy.title,
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppDestination.settings.path),
+            onBack: () => context.popOrGo(AppDestination.settings.path),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(

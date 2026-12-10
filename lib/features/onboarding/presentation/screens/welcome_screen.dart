@@ -1,22 +1,21 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/money/currency.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
-import '../../../../core/money/currency.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
-import '../../../../shared/widgets/currency_selector.dart';
-import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
+import '../../../../shared/widgets/currency_selector.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../account/domain/auth_models.dart';
 import '../../../account/presentation/providers/account_providers.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
@@ -39,9 +38,9 @@ class WelcomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final inset = math.max(
-              AppSpacing.xl,
-              (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
+            final inset = ContentInsetBuilder.insetFor(
+              constraints.maxWidth,
+              minimum: AppSpacing.xl,
             );
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(

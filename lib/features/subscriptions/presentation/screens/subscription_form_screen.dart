@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +8,7 @@ import '../../../../core/money/money.dart';
 import '../../../../core/money/money_parser.dart';
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../core/utils/date_math.dart';
@@ -24,6 +23,7 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
 import '../../../../shared/widgets/screen_header.dart';
@@ -139,9 +139,8 @@ class _Missing extends StatelessWidget {
   }
 }
 
-void _leave(BuildContext context) => context.canPop()
-    ? context.pop()
-    : context.go(AppDestination.subscriptions.path);
+void _leave(BuildContext context) =>
+    context.popOrGo(AppDestination.subscriptions.path);
 
 class _SubscriptionForm extends ConsumerStatefulWidget {
   const _SubscriptionForm({
@@ -385,12 +384,8 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
           customGlyph: _draft.customGlyph,
         );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final inset = math.max(
-          AppSpacing.screenHorizontal,
-          (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-        );
+    return ContentInsetBuilder(
+      builder: (context, inset) {
         return ListView(
           padding: EdgeInsets.fromLTRB(
             inset,

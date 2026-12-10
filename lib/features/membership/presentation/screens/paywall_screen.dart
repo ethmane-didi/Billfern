@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/money/money.dart';
 import '../../../../core/router/app_destination.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/app_card.dart';
@@ -12,9 +13,9 @@ import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
 import '../../../support/presentation/providers/support_providers.dart';
-import '../../../../core/money/money.dart';
 import '../../data/purchase_provider.dart';
 import '../../domain/membership.dart';
 import '../../domain/membership_savings.dart';
@@ -88,24 +89,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   }
 
   void _close() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppDestination.settings.path);
-    }
-  }
-
-  void _say(String message) {
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    context.popOrGo(AppDestination.settings.path);
   }
 
   Future<void> _purchase(MembershipOffer offer) async {
     await ref.read(membershipProvider.notifier).purchase(offer.id);
     if (!mounted) return;
     if (ref.read(membershipProvider).membership is ProMembership) {
-      _say(MembershipCopy.proWelcome);
+      showStatusMessage(context, MembershipCopy.proWelcome);
       _close();
     }
   }
@@ -114,7 +105,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     await ref.read(membershipProvider.notifier).restore();
     if (!mounted) return;
     if (ref.read(membershipProvider).membership is ProMembership) {
-      _say(MembershipCopy.proWelcome);
+      showStatusMessage(context, MembershipCopy.proWelcome);
       _close();
     }
   }

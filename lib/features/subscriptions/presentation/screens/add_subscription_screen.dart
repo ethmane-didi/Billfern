@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/models/subscription_catalog_item.dart';
 import '../../../../shared/models/subscription_category.dart';
@@ -14,6 +13,7 @@ import '../../../../shared/providers/catalog_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
@@ -41,9 +41,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     });
   }
 
-  void _close() => context.canPop()
-      ? context.pop()
-      : context.go(AppDestination.subscriptions.path);
+  void _close() => context.popOrGo(AppDestination.subscriptions.path);
 
   @override
   Widget build(BuildContext context) {
@@ -55,12 +53,8 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
     return GradientScaffold(
       body: SafeArea(
         bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final inset = math.max(
-              AppSpacing.screenHorizontal,
-              (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-            );
+        child: ContentInsetBuilder(
+          builder: (context, inset) {
             final horizontal = EdgeInsets.symmetric(horizontal: inset);
             Widget padded(Widget child) =>
                 Padding(padding: horizontal, child: child);

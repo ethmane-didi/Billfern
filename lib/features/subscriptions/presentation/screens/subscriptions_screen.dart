@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +13,7 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
@@ -44,12 +43,8 @@ class SubscriptionsScreen extends ConsumerWidget {
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           final horizontal = EdgeInsets.symmetric(horizontal: inset);
           Widget padded(Widget child) =>
               Padding(padding: horizontal, child: child);

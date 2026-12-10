@@ -8,6 +8,7 @@ import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../onboarding/presentation/providers/onboarding_providers.dart';
 import '../../application/notification_tap_resolver.dart';
 import '../../data/notification_gateway.dart';
@@ -116,9 +117,7 @@ class _NotificationTapListenerState
     if (message == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      showStatusMessage(context, message);
     });
   }
 

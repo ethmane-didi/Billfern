@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
@@ -168,9 +169,7 @@ class ProGatedPage extends ConsumerWidget {
         children: [
           ScreenHeader(
             title: title,
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppDestination.analytics.path),
+            onBack: () => context.popOrGo(AppDestination.analytics.path),
           ),
           const SizedBox(height: AppSpacing.sm),
           ProGateCard(feature: feature, reason: reason),

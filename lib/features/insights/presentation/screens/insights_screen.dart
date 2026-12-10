@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,12 +5,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
@@ -46,9 +46,7 @@ class InsightsScreen extends ConsumerStatefulWidget {
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   bool _showDismissed = false;
 
-  void _back() => context.canPop()
-      ? context.pop()
-      : context.go(AppDestination.analytics.path);
+  void _back() => context.popOrGo(AppDestination.analytics.path);
 
   void _openInsight(Insight insight) =>
       context.push(AppRoutes.insightDetails(insight.id));
@@ -89,12 +87,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           return ListView(
             padding: EdgeInsets.fromLTRB(
               inset,

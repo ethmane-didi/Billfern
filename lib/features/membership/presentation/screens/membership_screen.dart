@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
@@ -55,9 +56,7 @@ class MembershipScreen extends ConsumerWidget {
         children: [
           ScreenHeader(
             title: 'My membership',
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppDestination.settings.path),
+            onBack: () => context.popOrGo(AppDestination.settings.path),
           ),
           const SizedBox(height: AppSpacing.xl),
           if (MembershipCopy.environmentLabel(view) case final label?) ...[

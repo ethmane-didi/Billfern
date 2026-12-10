@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/utils/clock_time.dart';
+import '../../../shared/widgets/status_message.dart';
 import '../application/reminder_schedule_status.dart';
 import '../data/notification_gateway.dart';
 import '../domain/notification_preferences.dart';
@@ -59,7 +60,7 @@ abstract final class ReminderSettingsCopy {
   static const String noDaysSummary = 'No reminder days selected';
   static const String sampleNote =
       'Reminders come from your own subscriptions, never from sample data.';
-  static const String saveFailed = "Couldn't save that change. Try again.";
+  static const String saveFailed = StatusCopy.saveFailed;
   static const String turnOnFailed = "Couldn't turn on reminders. Try again.";
   static const String unavailable =
       "Reminders aren't available on this device.";

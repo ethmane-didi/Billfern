@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
@@ -20,6 +19,7 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/base_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
@@ -41,9 +41,8 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
 
   final String subscriptionId;
 
-  void _back(BuildContext context) => context.canPop()
-      ? context.pop()
-      : context.go(AppDestination.subscriptions.path);
+  void _back(BuildContext context) =>
+      context.popOrGo(AppDestination.subscriptions.path);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -55,12 +54,8 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           return ListView(
             padding: EdgeInsets.fromLTRB(
               inset,
@@ -511,5 +506,5 @@ class _Actions extends ConsumerWidget {
 
 /// Wording for the details screen.
 abstract final class DetailsCopy {
-  static const changeFailed = "Couldn't save that change. Try again.";
+  static const changeFailed = StatusCopy.saveFailed;
 }

@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/models/subscription.dart';
@@ -14,10 +13,12 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/section_header.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
 import '../../domain/insight.dart';
 import '../../domain/insight_evidence.dart';
@@ -37,8 +38,7 @@ class InsightDetailScreen extends ConsumerWidget {
 
   final String insightId;
 
-  void _back(BuildContext context) =>
-      context.canPop() ? context.pop() : context.go(AppRoutes.insights);
+  void _back(BuildContext context) => context.popOrGo(AppRoutes.insights);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,12 +47,8 @@ class InsightDetailScreen extends ConsumerWidget {
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           return ListView(
             padding: EdgeInsets.fromLTRB(
               inset,
@@ -109,9 +105,7 @@ class _InsightBody extends ConsumerWidget {
       await action();
     } on Object {
       if (!context.mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t save that change. Try again.')),
-      );
+      showStatusMessage(context, StatusCopy.saveFailed);
     }
   }
 

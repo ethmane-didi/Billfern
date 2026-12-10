@@ -12,6 +12,7 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../membership/domain/membership.dart';
 import '../../../membership/presentation/membership_copy.dart';
 import '../../../membership/presentation/providers/membership_providers.dart';
@@ -296,9 +297,7 @@ class AccountSecurityActions extends ConsumerWidget {
       await ref.read(authControllerProvider.notifier).deleteAccount();
     } on AuthFailure catch (failure) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Account not deleted. ${failure.message}')),
-      );
+      showStatusMessage(context, 'Account not deleted. ${failure.message}');
     }
   }
 }

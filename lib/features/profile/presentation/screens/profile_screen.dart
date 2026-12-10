@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
@@ -14,10 +15,11 @@ import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
 import '../../../../shared/widgets/profile_avatar.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/status_message.dart';
+import '../../../account/presentation/providers/email_change_providers.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
 import '../../domain/display_name.dart';
 import '../../domain/user_profile.dart';
-import '../../../account/presentation/providers/email_change_providers.dart';
 import '../profile_copy.dart';
 import '../providers/profile_providers.dart';
 
@@ -98,7 +100,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       case ProfileSaveResult.saved || ProfileSaveResult.unchanged:
         // Show the stored (normalized) form.
         _name.text = _savedName ?? '';
-        _announce(removing ? ProfileCopy.removed : ProfileCopy.saved);
+        showStatusMessage(
+          context,
+          removing ? ProfileCopy.removed : ProfileCopy.saved,
+        );
       case ProfileSaveResult.failed:
         setState(() => _failure = ProfileCopy.saveFailed);
       case ProfileSaveResult.stale:
@@ -120,12 +125,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await _save();
   }
 
-  void _announce(String message) {
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   Future<bool> _confirmDiscard() async {
     if (!_dirty) return true;
     final discard = await showConfirmationSheet(
@@ -144,11 +143,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => _leaving = true);
     await SchedulerBinding.instance.endOfFrame;
     if (!mounted) return;
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppDestination.settings.path);
-    }
+    context.popOrGo(AppDestination.settings.path);
   }
 
   @override

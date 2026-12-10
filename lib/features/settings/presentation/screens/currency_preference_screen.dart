@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/money/exchange_rates.dart';
 import '../../../../core/router/app_destination.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../shared/providers/currency_providers.dart';
@@ -39,9 +39,7 @@ class CurrencyPreferenceScreen extends ConsumerWidget {
           Row(
             children: [
               _BackButton(
-                onPressed: () => context.canPop()
-                    ? context.pop()
-                    : context.go(AppDestination.settings.path),
+                onPressed: () => context.popOrGo(AppDestination.settings.path),
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(

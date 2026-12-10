@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../domain/auth_models.dart';
@@ -66,7 +67,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
   }
 
-  void _back() => context.canPop() ? context.pop() : context.go('/');
+  void _back() => context.popOrGo('/');
 
   @override
   Widget build(BuildContext context) {

@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../domain/notification_preferences.dart';
 import '../providers/notification_providers.dart';
 import '../providers/notification_settings_providers.dart';
@@ -26,19 +26,13 @@ mixin ReminderPermissionFlow<T extends ConsumerStatefulWidget>
   NotificationSettingsController get _controller =>
       ref.read(notificationSettingsProvider.notifier);
 
-  void showReminderSnack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   /// Stores a preference change; a failure shows a snackbar.
   Future<void> updatePreferences(
     NotificationPreferences Function(NotificationPreferences) change,
   ) async {
     final result = await _controller.update(change);
     if (mounted && result == ReminderSaveResult.failed) {
-      showReminderSnack(ReminderSettingsCopy.saveFailed);
+      showStatusMessage(context, ReminderSettingsCopy.saveFailed);
     }
   }
 
@@ -84,9 +78,9 @@ mixin ReminderPermissionFlow<T extends ConsumerStatefulWidget>
   void _report(ReminderEnableResult result) {
     switch (result) {
       case ReminderEnableResult.failed:
-        showReminderSnack(ReminderSettingsCopy.turnOnFailed);
+        showStatusMessage(context, ReminderSettingsCopy.turnOnFailed);
       case ReminderEnableResult.unsupported:
-        showReminderSnack(ReminderSettingsCopy.unavailable);
+        showStatusMessage(context, ReminderSettingsCopy.unavailable);
       case ReminderEnableResult.enabled:
       case ReminderEnableResult.denied: // the denied card explains it
       case ReminderEnableResult.needsPermission:
@@ -98,7 +92,7 @@ mixin ReminderPermissionFlow<T extends ConsumerStatefulWidget>
   Future<void> turnOffReminders() => _runBusy(() async {
     final result = await _controller.turnOff();
     if (mounted && result == ReminderSaveResult.failed) {
-      showReminderSnack(ReminderSettingsCopy.saveFailed);
+      showStatusMessage(context, ReminderSettingsCopy.saveFailed);
     }
   });
 
@@ -109,7 +103,9 @@ mixin ReminderPermissionFlow<T extends ConsumerStatefulWidget>
         .read(deviceGatewayProvider)
         .openNotificationSettings();
     if (!mounted) return;
-    if (!opened) showReminderSnack(ReminderSettingsCopy.openSettingsFailed);
+    if (!opened) {
+      showStatusMessage(context, ReminderSettingsCopy.openSettingsFailed);
+    }
     ref.invalidate(notificationPermissionProvider);
   }
 

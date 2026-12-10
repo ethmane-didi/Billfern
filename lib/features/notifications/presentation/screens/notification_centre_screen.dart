@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/clock_time.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -177,9 +178,7 @@ class _NotificationCentreScreenState
         children: [
           ScreenHeader(
             title: NotificationCentreCopy.title,
-            onBack: () => context.canPop()
-                ? context.pop()
-                : context.go(AppDestination.home.path),
+            onBack: () => context.popOrGo(AppDestination.home.path),
             trailing: CircleIconButton(
               icon: LucideIcons.settings2,
               label: 'Reminder settings',
