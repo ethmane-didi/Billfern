@@ -1845,7 +1845,8 @@ CI. Simulator review only with approval and the resource checks.
   with VoiceOver and TalkBack, right-to-left layout, and the screens on
   a simulator or device.
 
-- **Launcher icon (investigated, needs a design decision):** iOS and
+- **Launcher icon (investigated, needs a design decision; resolved
+  2026-12-10, see "Launcher icons"):** iOS and
   Android still ship Flutter's default icon (`AppIcon.appiconset`,
   `mipmap-*`, unchanged since the project was created). The only approved
   brand asset is `assets/branding/billfern_logo.png`: the "B" mark **and**
@@ -2168,11 +2169,63 @@ delivery works, see "Test-account email delivery") or a physical device.
 | Guest and sample modes | Sample banner and Exit, adding from sample switches to personal data, sample never persisted, guest data survives restarts | Sample data never uploaded after sign-in |
 | Offline | Airplane mode: everything local works, sync status says offline, plans show no prices with retry, no crash | Reconnect sends pending changes (Retry sync); cached Pro and offline grace (T15) |
 | Accessibility | Tap targets, contrast, headers, reading order, money read as plain amounts, external rows announced (A1.5 automated; visual check here) | VoiceOver on a physical iPhone, TalkBack on Android (N6 D2, A7; M4 criterion 8) |
+| Launcher icon | — | iOS home screen, Spotlight, Settings; Android masks, themed icon (see "Launcher icons") |
 | Layouts | No clipping or overflow at the sizes and text scales above, on every screen; wide screens centred | Physical small and large phones |
 | Loading, empty, error | Empty Home, list, Analytics, Insights and centre; catalog loading; failed save message; plans unavailable with retry; erase failure and partial deletion messages are covered by tests only (can't be forced on a device) | Sync failures and retry; purchase failures (T6, T8) |
 
 Release blockers stay as listed in section 19 and the M4 checkpoint:
 nothing above is passed yet.
+
+### Launcher icons (approved 2026-12-10)
+
+Supplied: `assets/branding/billfern_app_icon.png` (the B symbol on the
+dark tile) and `assets/branding/billfern_icon_foreground.png` (the symbol,
+transparent); `billfern_logo.png` unchanged.
+
+**Asset check before generating.**
+
+| Check | Result |
+|---|---|
+| Size and resolution | Both 1254 × 1254 PNG, no DPI metadata (not needed) |
+| Transparency | App icon fully opaque (RGB); foreground RGBA with a clean transparent surround |
+| Background | App icon: tile about `#07031A`, close to the approved `#08061A`, but with **pre-rounded corners on a pure black (`#000000`) border** (tile 126–1125 × 136–1122 px), so it is not full-bleed and can't be used directly on either platform |
+| Symbol proportions | Foreground symbol 698 × 716 px; in the app icon the symbol is 59% of the tile's width |
+| Alignment | Foreground symbol 27 px (2.2%) below centre; centred in the generated icons (translation only) |
+| Edges | Semi-transparent edge pixels were matted against white (mean luminance 190); not visible in a composite check, but replaced with the nearest opaque colour so no light rim can appear on the dark background; about 1,600 near-invisible stray pixels (alpha ≤ 2) cleared |
+| Small sizes | Previewed at 20, 29, 40, 60 px and Android 24–48 px under circle, squircle, rounded-square and teardrop masks: the two-colour B stays recognisable |
+
+**Approach.** `tool/branding/build_launcher_icons.py` (Pillow, run
+locally; no Dart dependency) composes the symbol on `#08061A` and writes
+every platform file. No shape or colour of the symbol changes.
+
+- **iOS:** all 19 `AppIcon.appiconset` entries (15 files, 20 px to the
+  1024 × 1024 App Store icon), opaque RGB, full-bleed, symbol at 59% of
+  the width like the supplied app icon. `Contents.json` unchanged.
+- **Android:** `mipmap-anydpi-v26/ic_launcher.xml` and
+  `ic_launcher_round.xml` (background `@color/ic_launcher_background` =
+  `#08061A` in `values/ic_launcher_background.xml`, foreground, monochrome);
+  per density (mdpi to xxxhdpi) `ic_launcher_foreground.png` and
+  `ic_launcher_monochrome.png` (108 dp; the symbol's farthest point within
+  a 64 dp circle, inside the guaranteed 66 dp), and legacy
+  `ic_launcher.png` (square) and `ic_launcher_round.png` (round) built from
+  the adaptive icon's visible 72 dp. The manifest adds
+  `android:roundIcon`. The default Flutter PNGs were replaced in place;
+  nothing else was obsolete.
+- `pubspec.yaml` bundles only `billfern_logo.png`, so the 1.4 MB of icon
+  sources never ship in the app.
+- Launch screens are unchanged (still the default blank screens).
+
+**Validation.** `test/platform/launcher_icons_test.dart` (every iOS size
+and no alpha; Android sizes, transparency of the layers, adaptive XML,
+colour and manifest). The iOS CI job checks `CFBundleIconName` =
+`AppIcon` and `Assets.car`; the Android job checks the merged manifest's
+`roundIcon` and that the adaptive, round, foreground and monochrome files
+are in the APK.
+
+**Remaining visual verification (device or simulator, needs approval):**
+iOS home screen, Spotlight, Settings and App Library sizes; Android
+launchers with different masks, the themed icon on Android 13+ and the
+legacy icon on Android 7.x if supported; light and dark wallpapers.
 
 ### M5b — Activation and commercial release hardening
 
@@ -2214,8 +2267,8 @@ Billfern isn't production-ready while any remains:
 - Phase 5 hosted backend and device validation; production Supabase
   approval.
 - Production exchange-rate source (mock rates are development-only).
-- Launcher icon (symbol-only asset not supplied; investigated in A1:
-  needs a design decision, not a developer account).
+- Launcher icon visual check on devices (implemented 2026-12-10, see
+  "Launcher icons"; not yet seen on a home screen).
 - Privacy policy, terms of service, support channel, store listings.
 - Apple and Google developer accounts, agreements, tax and banking.
 - RevenueCat production configuration and purchase lifecycle validation
