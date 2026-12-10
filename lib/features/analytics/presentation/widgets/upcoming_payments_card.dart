@@ -11,6 +11,8 @@ import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
 import '../../../dashboard/domain/dashboard_models.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/payment_record.dart';
 import '../analytics_copy.dart';
 import '../providers/analytics_providers.dart';
@@ -67,72 +69,84 @@ class _UpcomingPaymentsCardState extends ConsumerState<UpcomingPaymentsCard> {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Semantics(
-            container: true,
-            liveRegion: true,
-            label:
-                'Next ${window.days} days: '
-                '${AnalyticsCopy.paymentCount(window.count)}, '
-                '${total.isConverted ? 'about ' : ''}'
-                '${CurrencyFormatter.format(total.total)} in total',
-            excludeSemantics: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+          ProGate(
+            feature: FeatureAccess.forUpcomingWindow(window.days),
+            embedded: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
+                const SizedBox(height: AppSpacing.sm),
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label:
+                      'Next ${window.days} days: '
+                      '${AnalyticsCopy.paymentCount(window.count)}, '
+                      '${total.isConverted ? 'about ' : ''}'
+                      '${CurrencyFormatter.format(total.total)} in total',
+                  excludeSemantics: true,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            '$approx${CurrencyFormatter.format(total.total)}',
+                            maxLines: 1,
+                            style: AppTypography.amountMedium,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        AnalyticsCopy.paymentCount(window.count),
+                        style: AppTypography.labelMedium.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ConversionNote(
+                  isEstimate: total.isConverted,
+                  usesMockRates: converter.usesMockRates,
+                  ratesAreStale: converter.ratesAreStale,
+                  excludedCount: total.excludedCount,
+                  missingCurrencies: total.missingCurrencies,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                if (window.payments.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                    ),
                     child: Text(
-                      '$approx${CurrencyFormatter.format(total.total)}',
-                      maxLines: 1,
-                      style: AppTypography.amountMedium,
+                      'No payments expected in the next ${window.days} days.',
+                      style: AppTypography.bodySmall,
+                    ),
+                  )
+                else
+                  for (final payment in shown)
+                    _PaymentRow(
+                      payment: payment,
+                      onTap: () =>
+                          widget.onSubscriptionTap(payment.subscription.id),
+                    ),
+                if (more > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xxs),
+                    child: Text(
+                      'and $more more',
+                      style: AppTypography.labelMedium.copyWith(
+                        color: AppColors.textMuted,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  AnalyticsCopy.paymentCount(window.count),
-                  style: AppTypography.labelMedium.copyWith(
-                    color: AppColors.textMuted,
-                  ),
-                ),
               ],
             ),
           ),
-          ConversionNote(
-            isEstimate: total.isConverted,
-            usesMockRates: converter.usesMockRates,
-            ratesAreStale: converter.ratesAreStale,
-            excludedCount: total.excludedCount,
-            missingCurrencies: total.missingCurrencies,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          if (window.payments.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Text(
-                'No payments expected in the next ${window.days} days.',
-                style: AppTypography.bodySmall,
-              ),
-            )
-          else
-            for (final payment in shown)
-              _PaymentRow(
-                payment: payment,
-                onTap: () => widget.onSubscriptionTap(payment.subscription.id),
-              ),
-          if (more > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xxs),
-              child: Text(
-                'and $more more',
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             'Based on active billing schedules. Paused subscriptions are '

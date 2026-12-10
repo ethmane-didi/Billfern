@@ -5,7 +5,12 @@ import '../../../../core/money/money.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/widgets/app_card.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/pro_gate_copy.dart';
+import '../../../membership/presentation/providers/pro_access_providers.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/payment_record.dart';
 import '../analytics_copy.dart';
 import '../providers/analytics_providers.dart';
@@ -23,6 +28,12 @@ class SpendingSummariesCard extends ConsumerWidget {
     final yearly = ref.watch(yearlySpendingSummaryProvider);
     final average = trend.monthlyAverage;
     final since = trend.trackingSince;
+    // The average belongs to the selected trend period, so it follows that
+    // period's gate (the 12-month trend is Pro; spec 4.2).
+    final periodFeature = FeatureAccess.forTrendPeriod(trend.period.months);
+    final averageGate = periodFeature == null
+        ? null
+        : ref.watch(proGateProvider(periodFeature)).reason;
 
     String money(bool estimate, Money amount) =>
         '${AnalyticsCopy.approx(estimate)}${CurrencyFormatter.format(amount)}';
@@ -45,46 +56,57 @@ class SpendingSummariesCard extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: AnalyticsMetric(
-                  label: 'Average · ${trend.period.label}',
-                  value: average == null
-                      ? '—'
-                      : money(trend.isEstimate, average),
-                  caption: trend.monthsWithData < trend.period.months
-                      ? 'Over ${trend.monthsWithData} tracked '
-                            '${trend.monthsWithData == 1 ? 'month' : 'months'}'
-                      : SpendingBasis.estimated.label,
-                ),
+                child: averageGate != null
+                    ? AnalyticsMetric(
+                        label: 'Average · ${trend.period.label}',
+                        value: '—',
+                        semanticValue: 'not shown',
+                        caption: ProGateCopy.shortTitle(averageGate),
+                      )
+                    : AnalyticsMetric(
+                        label: 'Average · ${trend.period.label}',
+                        value: average == null
+                            ? '—'
+                            : money(trend.isEstimate, average),
+                        caption: trend.monthsWithData < trend.period.months
+                            ? 'Over ${trend.monthsWithData} tracked '
+                                  '${Plural.noun(trend.monthsWithData, 'month')}'
+                            : SpendingBasis.estimated.label,
+                      ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
           const _GroupTitle(title: 'Yearly'),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: AnalyticsMetric(
-                  label: '${yearly.year} so far',
-                  value: money(yearly.isEstimate, yearly.yearToDate),
-                  caption: yearly.isPartialYear && since != null
-                      ? 'Estimated · since ${DateLabels.shortMonth(since)}'
-                      : SpendingBasis.estimated.label,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: AnalyticsMetric(
-                  label: 'Next 12 months',
-                  value: money(
-                    summary.isEstimate,
-                    yearly.projectedNext12Months,
+          ProGate(
+            feature: ProFeature.yearlySummaries,
+            embedded: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AnalyticsMetric(
+                    label: '${yearly.year} so far',
+                    value: money(yearly.isEstimate, yearly.yearToDate),
+                    caption: yearly.isPartialYear && since != null
+                        ? 'Estimated · since ${DateLabels.shortMonth(since)}'
+                        : SpendingBasis.estimated.label,
                   ),
-                  caption: '${SpendingBasis.projected.label} · active plans',
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: AnalyticsMetric(
+                    label: 'Next 12 months',
+                    value: money(
+                      summary.isEstimate,
+                      yearly.projectedNext12Months,
+                    ),
+                    caption: '${SpendingBasis.projected.label} · active plans',
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

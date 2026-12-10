@@ -6,19 +6,24 @@ import '../../../shared/models/subscription.dart';
 import '../../../shared/models/subscription_category.dart';
 
 /// Status filter of the subscriptions list.
+///
+/// "All" means every **current** subscription (active and paused); ended
+/// subscriptions, kept only for spending history, appear under [ended].
 enum StatusFilter {
   all('All'),
   active('Active'),
-  paused('Paused');
+  paused('Paused'),
+  ended('Ended');
 
   const StatusFilter(this.label);
 
   final String label;
 
   bool matches(Subscription sub) => switch (this) {
-    StatusFilter.all => true,
+    StatusFilter.all => !sub.isEnded,
     StatusFilter.active => sub.isActive,
-    StatusFilter.paused => !sub.isActive,
+    StatusFilter.paused => sub.isPaused,
+    StatusFilter.ended => sub.isEnded,
   };
 }
 
@@ -74,7 +79,8 @@ class SubscriptionListQuery {
   /// - Price sorting compares the monthly equivalent converted with
   ///   [converter], so different currencies and billing cycles rank fairly;
   ///   subscriptions without an exchange rate go last.
-  /// - Next renewal puts paused subscriptions last.
+  /// - Next renewal puts paused subscriptions last, and orders ended ones
+  ///   by end date, most recent first.
   List<Subscription> apply(
     List<Subscription> subscriptions, {
     required MoneyConverter converter,
@@ -123,6 +129,14 @@ class SubscriptionListQuery {
         descending: false,
       ),
       SubscriptionSort.nextRenewal => (a, b) {
+        final ea = a.endedOn;
+        final eb = b.endedOn;
+        if (ea != null || eb != null) {
+          if (ea == null) return -1;
+          if (eb == null) return 1;
+          final compared = eb.compareTo(ea);
+          return compared != 0 ? compared : byName(a, b);
+        }
         final ra = a.nextRenewal(today);
         final rb = b.nextRenewal(today);
         if (ra == null || rb == null) {

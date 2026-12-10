@@ -17,7 +17,7 @@ find subscriptions they no longer need, and save money.
 
 The home screen shows:
 
-- A greeting (the name is still a placeholder until the personal profile arrives in Phase 8) and a notifications button that opens the notification centre
+- A greeting with your optional display name and a notifications button that opens the notification centre
 - Monthly spending, the change versus last month, the number of active subscriptions
   and a projected yearly total
 - Upcoming renewals for the next 30 days
@@ -212,10 +212,11 @@ Billfern never invents history:
   says so.
 - Suggestions only look at your subscription list. Billfern has no usage data, so it
   never claims that a service is unused.
-- History starts on the day each subscription was added. Earlier spending can't be
-  entered yet.
-- Deleted subscriptions keep their history. You can't erase that history from the app
-  yet.
+- History starts at each subscription's "Paying since" date (today unless you choose an
+  earlier one). Earlier months are estimated from the billing terms; Billfern doesn't
+  record actual payments.
+- Deleted subscriptions that already counted in earlier months move to **Ended**
+  (Subscriptions → Ended), where you can see their history and remove it for good.
 - Paused subscriptions are not projected, even if you plan to resume them.
 
 ## Accounts and cloud sync (optional)
@@ -541,7 +542,88 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 - Upcoming renewal timeline and renewal reminders (in development)
 - Categories and spending analytics
 - AI-powered savings recommendations and insights
-- Premium plans
+- Premium plans (Billfern Pro; in development, see below)
+
+### Billfern Pro (in development)
+
+Billfern will offer **Billfern Free** and **Billfern Pro** (monthly or
+yearly, priced in the App Store and Google Play; no free trial). The plan
+is in `docs/specifications/phase-08-monetization.md`.
+
+- **Current state (milestones M1, M2 and the M3 development integration,
+  `feat/monetization`):**
+  - **Profile:** Settings → Personal profile lets you set an optional
+    display name used in the dashboard greeting and avatar. Guests keep
+    it on this device. When you're signed in it is also saved to your
+    account (Supabase user metadata), works offline and is sent when
+    you're back online; the screen says whether it's saved on this device
+    only, waiting to sync, synced, or failed (retried automatically). Your
+    email is never used as a name.
+  - **Email change** (verified codes to both addresses) is built but
+    hidden until the hosted Supabase settings are approved
+    (`--dart-define=BILLFERN_EMAIL_CHANGE=true` turns it on).
+  - **Settings** is grouped into Account (profile, My membership,
+    account and sync), Preferences, Support (shown only when the build
+    configures real destinations), About (version) and Data & security
+    (export your data as a file, erase this device, sign out, delete
+    account).
+  - **My membership and the Billfern Pro plans screen** show your
+    membership state, the planned Free allowance (five active
+    subscriptions; paused and ended ones don't count) and what Pro adds.
+  - **Payments (RevenueCat, `purchases_flutter`)** are integrated for
+    development only. Builds without RevenueCat keys, including CI and
+    every build today, report purchases as unavailable, show no price and
+    never grant Pro. With a public SDK key
+    (`config/revenuecat.example.json` → `config/revenuecat.json`,
+    git-ignored, passed with `--dart-define-from-file`), the plans screen
+    shows the store's prices and can buy, restore and manage Pro.
+    RevenueCat's Test Store works in debug builds only. Test Store,
+    sandbox and development-preview purchases are labelled. A RevenueCat
+    development project with Test Store products exists; there are no
+    store products and no real purchases.
+  - **Pro needs an account:** guests keep every free feature and can see
+    the plans; buying or restoring asks you to sign in first, keeps the
+    plan you chose, offers the usual choice for your guest data, and
+    never starts a payment by itself.
+  - Development builds can also simulate purchase states with
+    `--dart-define=BILLFERN_PURCHASE_PREVIEW=success|pending|cancel|error`
+    or `BILLFERN_PRO_OVERRIDE`; both are labelled "Development preview"
+    and ignored in release builds.
+  - **Deleting your account doesn't cancel a store subscription:** cancel
+    it in the App Store or Google Play first.
+  - **Nothing is enforced:** no feature is restricted and adding
+    subscriptions isn't limited. The Pro gates and the five-subscription
+    limit are built but disabled; only a build made with
+    `--dart-define=BILLFERN_ENFORCE_PRO=true` turns them on, and no
+    build configuration does.
+  - **Support destinations** come from build defines
+    (`BILLFERN_SUPPORT_EMAIL`, `BILLFERN_HELP_URL`, `BILLFERN_PRIVACY_URL`,
+    `BILLFERN_TERMS_URL`, `BILLFERN_APP_STORE_ID`,
+    `BILLFERN_PLAY_STORE_LISTED=true`); none is configured yet, so those
+    rows are hidden. Feedback opens your own mail app with only what you
+    typed and, if you keep it, the app version.
+  - **Validation status (M4 checkpoint, 2026-12-09):** development
+    implementation complete, runtime validation deferred; not fully
+    validated or production-ready. Verified: the automated suite (1,279
+    tests) and the iOS and Android CI builds, RevenueCat connectivity, one
+    yearly Test Store purchase that activated Pro, guest isolation after
+    sign-out, and the corrected usage meter on the iOS Simulator. Not yet
+    verified: the formal Test Store cases, dedicated test accounts (they
+    need a verified email sending domain), renewal and expiry timing,
+    restore and cross-account ownership, Apple sandbox and Google license
+    testing, hosted profile and email-change checks, and a full review on
+    a simulator and devices.
+- **Your data is never held back:** when limits arrive, records above
+  the free limit stay viewable, editable, pausable and deletable, records
+  from other devices are never rejected, and nothing is deleted, hidden
+  or locked when Pro ends.
+- **Offline:** a verified Pro membership keeps working offline until its
+  paid period ends, plus seven days. This check runs on the device and
+  isn't tamper-proof; purchases are always verified by the store's
+  provider.
+- **Privacy:** purchases are linked to the account's random user id,
+  never to an email address or a name. Your display name is never sent to
+  the payment provider.
 
 ## Tech stack
 
@@ -556,7 +638,9 @@ See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 | Local storage | sembast (one database per identity), shared_preferences |
 | Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
 | Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
-| Planned | OpenAI (insights), RevenueCat (monetization) |
+| Links and sharing | `url_launcher`, `share_plus` |
+| Payments | RevenueCat (`purchases_flutter` 12.1.0; development integration, not configured) |
+| Planned | OpenAI (insights) |
 
 ## Architecture
 

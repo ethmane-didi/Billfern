@@ -79,7 +79,11 @@ void main() {
       find.bySemanticsLabel('Notifications, 2 renewals due soon'),
       findsOneWidget,
     );
-    expect(find.text('Good morning, Alex'), findsOneWidget);
+    // No placeholder person: without a saved name the greeting is neutral
+    // and the avatar shows the default icon (Phase 8 M2).
+    expect(find.text('Good morning'), findsOneWidget);
+    expect(find.textContaining('Alex'), findsNothing);
+    expect(find.byKey(const ValueKey('neutral-avatar')), findsOneWidget);
     // Mixed USD/EUR/NOK subscriptions converted to USD at mock rates.
     expect(find.text(r'≈ $164.35'), findsOneWidget);
     expect(

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/local_store.dart';
+import '../data/pending_erasures.dart';
+import 'subscription_providers.dart';
 
 /// Opens identity-scoped databases. `main` overrides this with the
 /// file-backed opener; tests use an in-memory sembast factory.
@@ -45,21 +47,45 @@ class LocalStoreController extends Notifier<LocalStore?> {
     await current?.close();
   }
 
-  /// Permanently erases [identity]'s local database. When it is the active
-  /// store, a fresh guest store takes its place.
-  Future<void> destroy(LocalIdentity identity) =>
-      _serialized(() => _destroy(identity));
+  /// Permanently erases [identity]'s local database and returns whether
+  /// the erasure is confirmed. Never throws.
+  ///
+  /// When it is the active store, it is closed first and a guest store
+  /// takes its place, whatever the outcome, so the erased identity's
+  /// in-memory data is never left on screen. If even that guest store
+  /// can't be opened, no store is active (empty, session-only) rather than
+  /// the closed one.
+  Future<bool> destroy(LocalIdentity identity) async {
+    var erased = false;
+    await _serialized(() async => erased = await _destroy(identity));
+    return erased;
+  }
 
-  Future<void> _destroy(LocalIdentity identity) async {
+  Future<bool> _destroy(LocalIdentity identity) async {
     final opener = ref.read(localStoreOpenerProvider);
-    if (opener == null) return;
+    if (opener == null) return true;
     final current = state;
-    if (current != null && current.identity == identity) {
-      await current.close();
+    final active = current != null && current.identity == identity;
+    if (active) {
+      try {
+        await current.close();
+      } on Object {
+        // Deleting the file below is what matters.
+      }
+    }
+    var erased = true;
+    try {
       await opener.destroy(identity);
+    } on Object {
+      erased = false;
+    }
+    if (!active) return erased;
+    try {
       state = await opener.open(LocalIdentity.guest);
-    } else {
-      await opener.destroy(identity);
+      return erased;
+    } on Object {
+      state = null;
+      return false;
     }
   }
 }
@@ -68,3 +94,8 @@ final activeLocalStoreProvider =
     NotifierProvider<LocalStoreController, LocalStore?>(
       LocalStoreController.new,
     );
+
+/// Account databases still to be erased from this device.
+final pendingErasuresProvider = Provider<PendingErasures>(
+  (ref) => PendingErasures(ref.watch(appPreferenceStoreProvider)),
+);

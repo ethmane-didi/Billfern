@@ -1,6 +1,7 @@
 import 'package:billfern/app.dart';
 import 'package:billfern/core/router/app_destination.dart';
 import 'package:billfern/features/account/data/auth_repository.dart';
+import 'package:billfern/features/account/presentation/erasure_copy.dart';
 import 'package:billfern/features/account/presentation/providers/account_providers.dart';
 import 'package:billfern/features/account/presentation/screens/import_guest_data_screen.dart';
 import 'package:billfern/features/account/presentation/screens/sign_in_screen.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/fake_cloud.dart';
 import '../../helpers/fixed_clock.dart';
+import '../../helpers/flaky_opener.dart';
 
 const double _dpr = 3;
 
@@ -35,7 +37,7 @@ Subscription _sub(String id) => Subscription(
 );
 
 /// Pumps the app wired like `main` with a fake backend.
-Future<({FakeAuthRepository auth, FakeCloud cloud})> _pump(
+Future<({FakeAuthRepository auth, FakeCloud cloud, FlakyOpener opener})> _pump(
   WidgetTester tester, {
   bool configured = true,
   bool onboarded = true,
@@ -55,7 +57,7 @@ Future<({FakeAuthRepository auth, FakeCloud cloud})> _pump(
 
   final auth = FakeAuthRepository(validCode: authCode);
   final cloud = FakeCloud();
-  final opener = memoryOpener(clock: () => fixedNow);
+  final opener = FlakyOpener(memoryOpener(clock: () => fixedNow));
   final guest = (await tester.runAsync(() async {
     final store = await opener.open(LocalIdentity.guest);
     for (final s in guestSeed) {
@@ -89,7 +91,7 @@ Future<({FakeAuthRepository auth, FakeCloud cloud})> _pump(
     () => container.read(subscriptionCatalogProvider.future),
   );
   await tester.pumpAndSettle();
-  return (auth: auth, cloud: cloud);
+  return (auth: auth, cloud: cloud, opener: opener);
 }
 
 /// Scrolls the Settings list (the Home tab's list stays mounted offstage).
@@ -294,6 +296,50 @@ void main() {
     await _settle(tester);
     expect(fake.auth.deleteCalls, 1);
     expect(find.text('Using Billfern without an account'), findsOneWidget);
+    expect(find.text(ErasureCopy.accountDeleted), findsOneWidget);
+  });
+
+  testWidgets('a deleted account whose local data remains says so', (
+    tester,
+  ) async {
+    final fake = await _pump(tester);
+    await _signIn(tester, 'alex@example.test');
+    fake.opener.failDestroy.add(
+      LocalIdentity.account(fake.auth.currentUser!.id),
+    );
+    await tapVisible(tester, find.text('Delete account'));
+    await tester.enterText(find.byType(TextField).last, 'DELETE');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete account permanently'));
+    await _settle(tester);
+    expect(find.text('Using Billfern without an account'), findsOneWidget);
+    expect(find.text(ErasureCopy.accountDeletedLocalPending), findsOneWidget);
+    expect(find.text(ErasureCopy.accountDeleted), findsNothing);
+  });
+
+  testWidgets('erasing this device reports only a confirmed erasure', (
+    tester,
+  ) async {
+    final fake = await _pump(tester, guestSeed: [_sub('n1')]);
+    fake.opener.failDestroy.add(LocalIdentity.guest);
+    await openTab(tester, AppDestination.settings);
+    await _scrollSettingsTo(tester, find.text('Erase data on this device'));
+
+    Future<void> erase() async {
+      await tapVisible(tester, find.text('Erase data on this device'));
+      await tester.tap(find.text('Erase'));
+      await _settle(tester);
+    }
+
+    await erase();
+    expect(find.text(ErasureCopy.eraseFailed), findsOneWidget);
+    expect(find.text(ErasureCopy.erased), findsNothing);
+
+    fake.opener.failDestroy.clear();
+    await tester.pump(const Duration(seconds: 5)); // let the message go
+    await tester.pumpAndSettle();
+    await erase();
+    expect(find.text(ErasureCopy.erased), findsOneWidget);
   });
 
   testWidgets('offline sync is shown honestly', (tester) async {

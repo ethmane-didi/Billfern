@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../onboarding/presentation/providers/onboarding_providers.dart';
@@ -82,7 +83,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       final migration = await ref.read(guestMigrationProvider.future);
       if (!mounted) return;
       if (migration is GuestMigrationNeeded) {
-        context.go(AppRoutes.importGuestData);
+        context.go(AppRoutes.importGuestDataThen(widget.args.returnTo));
       } else {
         context.go(widget.args.returnTo ?? '/');
       }
@@ -125,7 +126,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     return AccountScaffold(
       title: 'Verify email',
       icon: LucideIcons.mailCheck,
-      onBack: () => context.canPop() ? context.pop() : context.go('/'),
+      onBack: () => context.popOrGo('/'),
       heading: 'Check your email',
       message:
           'Enter the verification code we sent to ${widget.args.email}. Codes '
@@ -177,9 +178,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ),
         LinkButton(
           label: 'Use a different email',
-          onPressed: _verifying
-              ? null
-              : () => context.canPop() ? context.pop() : context.go('/'),
+          onPressed: _verifying ? null : () => context.popOrGo('/'),
         ),
       ],
     );

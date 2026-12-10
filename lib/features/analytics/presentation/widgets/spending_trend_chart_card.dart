@@ -8,11 +8,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/choice_pill.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/analytics_models.dart';
 import '../../domain/payment_record.dart';
 import '../analytics_copy.dart';
@@ -96,29 +99,42 @@ class _SpendingTrendChartCardState
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (!trend.hasEnoughHistory)
-            _InsufficientHistory(trend: trend)
-          else ...[
-            _SelectedMonth(
-              trend: trend,
-              index: selected,
-              canGoBack: selected > firstWithData,
-              canGoForward: selected < last,
-              onStep: (delta) => select(selected + delta),
+          ProGate(
+            feature: FeatureAccess.forTrendPeriod(period.months),
+            embedded: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!trend.hasEnoughHistory)
+                  _InsufficientHistory(trend: trend)
+                else ...[
+                  _SelectedMonth(
+                    trend: trend,
+                    index: selected,
+                    canGoBack: selected > firstWithData,
+                    canGoForward: selected < last,
+                    onStep: (delta) => select(selected + delta),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _TrendChart(
+                    trend: trend,
+                    selected: selected,
+                    onSelect: select,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _PeriodSummary(trend: trend),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                _Footnote(trend: trend, selected: trend.points[selected]),
+                ConversionNote(
+                  isEstimate: trend.isEstimate,
+                  usesMockRates: converter.usesMockRates,
+                  ratesAreStale: converter.ratesAreStale,
+                  excludedCount: trend.excludedCount,
+                  missingCurrencies: trend.missingCurrencies,
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            _TrendChart(trend: trend, selected: selected, onSelect: select),
-            const SizedBox(height: AppSpacing.md),
-            _PeriodSummary(trend: trend),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          _Footnote(trend: trend, selected: trend.points[selected]),
-          ConversionNote(
-            isEstimate: trend.isEstimate,
-            usesMockRates: converter.usesMockRates,
-            ratesAreStale: converter.ratesAreStale,
-            excludedCount: trend.excludedCount,
-            missingCurrencies: trend.missingCurrencies,
           ),
         ],
       ),
@@ -167,7 +183,7 @@ class _SelectedMonth extends StatelessWidget {
                     '${AnalyticsCopy.monthTitle(point)}, estimated '
                     '${amount == null ? 'no data' : CurrencyFormatter.format(amount)}'
                     ', ${point.billedCount} '
-                    '${point.billedCount == 1 ? 'subscription' : 'subscriptions'}',
+                    '${Plural.noun(point.billedCount, 'subscription')}',
                 excludeSemantics: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +191,7 @@ class _SelectedMonth extends StatelessWidget {
                     Text(
                       '${AnalyticsCopy.monthTitle(point)} · '
                       '${point.billedCount} '
-                      '${point.billedCount == 1 ? 'subscription' : 'subscriptions'}',
+                      '${Plural.noun(point.billedCount, 'subscription')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.bodySmall,
@@ -459,7 +475,7 @@ class _PeriodSummary extends StatelessWidget {
     final approx = AnalyticsCopy.approx(trend.isEstimate);
     final average = trend.monthlyAverage;
     final months = trend.monthsWithData;
-    final monthsLabel = '$months ${months == 1 ? 'month' : 'months'}';
+    final monthsLabel = Plural.count(months, 'month');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/date_math.dart';
 import '../../core/utils/uuid.dart';
+import '../../features/membership/domain/subscription_limit.dart';
+import '../../features/membership/presentation/providers/pro_access_providers.dart';
 import '../data/app_preference_store.dart';
 import '../data/subscription_repository.dart';
 import '../models/subscription.dart';
@@ -122,13 +124,19 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
 
   /// Adds the user's own subscription. Adding from sample mode switches to
   /// personal mode first, so sample data is never mixed with real data.
-  Future<void> add(Subscription subscription) async {
+  ///
+  /// Returns the free-limit decision; when it isn't allowed nothing was
+  /// saved. It is always allowed while Pro enforcement is off.
+  Future<LimitDecision> add(Subscription subscription) => _oneAtATime(() async {
     if (ref.read(dataModeProvider) == DataMode.sample) {
       await ref.read(dataModeProvider.notifier).set(DataMode.personal);
     }
+    final decision = _checkLimit(LimitAction.add);
+    if (!decision.isAllowed) return decision;
     await _repository.save(subscription);
     _refresh();
-  }
+    return decision;
+  });
 
   /// Replaces an existing subscription (matched by id).
   ///
@@ -147,25 +155,67 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
 
   Future<void> pause(String id) => _change(id, (s) => s.pause(_today));
 
-  Future<void> resume(String id) => _change(id, (s) => s.resume(_today));
+  /// Resumes a paused subscription. Returns the free-limit decision, like
+  /// [add]; when it isn't allowed nothing changed.
+  Future<LimitDecision> resume(String id) => _oneAtATime(() async {
+    final decision = _checkLimit(LimitAction.resume);
+    if (!decision.isAllowed) return decision;
+    await _change(id, (s) => s.resume(_today));
+    return decision;
+  });
 
   /// Removes a subscription from the user's list.
   ///
   /// When it already counted towards an earlier month it is kept as an
-  /// ended record so the spending history does not change; one added this
-  /// month has no history and is deleted outright.
-  Future<void> delete(String id) async {
+  /// ended record so the spending history does not change
+  /// ([DeleteOutcome.ended]); one added this month has no history and is
+  /// deleted outright ([DeleteOutcome.removed]).
+  Future<DeleteOutcome> delete(String id) async {
     final current = byId(id);
     final monthStart = DateMath.monthStart(_today);
+    final DeleteOutcome outcome;
     if (current != null && current.startedOn.isBefore(monthStart)) {
       await _repository.save(current.end(_today));
+      outcome = DeleteOutcome.ended;
     } else {
       await _repository.delete(id);
+      outcome = DeleteOutcome.removed;
     }
     _refresh();
+    return outcome;
+  }
+
+  /// Permanently removes an **ended** subscription and the spending history
+  /// it carries (dashboard history, Analytics and Insights recompute).
+  ///
+  /// Uses the repository's normal delete, so an account records one delete
+  /// operation and the server keeps its usual tombstone. Returns `false`
+  /// (and changes nothing) when [id] isn't an ended subscription of the
+  /// current repository: current subscriptions go through [delete] first.
+  Future<bool> removeFromHistory(String id) async {
+    final repository = _repository;
+    final record = repository.fetchEnded().where((sub) => sub.id == id);
+    if (record.isEmpty) return false;
+    await repository.delete(id);
+    _refresh();
+    return true;
   }
 
   DateTime get _today => ref.read(todayProvider);
+
+  /// The free limit, checked against the repository's latest list.
+  LimitDecision _checkLimit(LimitAction action) =>
+      ref.read(subscriptionLimitGuardProvider)(action, _repository.fetchAll());
+
+  // Adds and resumes run one at a time, so two quick taps can't both pass
+  // the free limit on the same list.
+  Future<void> _activations = Future.value();
+
+  Future<T> _oneAtATime<T>(Future<T> Function() action) {
+    final result = _activations.then((_) => action());
+    _activations = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   Future<void> _change(
     String id,
@@ -182,6 +232,15 @@ class SubscriptionsNotifier extends Notifier<List<Subscription>> {
     }
     return null;
   }
+}
+
+/// What [SubscriptionsNotifier.delete] did.
+enum DeleteOutcome {
+  /// Kept as an ended record, because it counted in earlier months.
+  ended,
+
+  /// Removed outright (it had no history yet).
+  removed,
 }
 
 final subscriptionsProvider =
@@ -207,19 +266,23 @@ final subscriptionHistoryProvider = Provider<List<Subscription>>((ref) {
   ]);
 });
 
-/// Subscriptions that are currently charging.
-final activeSubscriptionsProvider = Provider<List<Subscription>>((ref) {
-  return List.unmodifiable(
-    ref.watch(subscriptionsProvider).where((sub) => sub.isActive),
-  );
-});
-
 /// One subscription by id, or `null` once it has been deleted.
 final subscriptionByIdProvider = Provider.family<Subscription?, String>((
   ref,
   id,
 ) {
   for (final sub in ref.watch(subscriptionsProvider)) {
+    if (sub.id == id) return sub;
+  }
+  return null;
+});
+
+/// One ended subscription by id (current repository only), or `null`.
+final endedSubscriptionByIdProvider = Provider.family<Subscription?, String>((
+  ref,
+  id,
+) {
+  for (final sub in ref.watch(endedSubscriptionsProvider)) {
     if (sub.id == id) return sub;
   }
   return null;

@@ -285,6 +285,28 @@ void main() {
       expect(visibleIds(c), ['offline-edit']);
     });
 
+    test('a sync whose controller is disposed while it schedules a retry '
+        'ends quietly (regression for 954c863)', () async {
+      final cloud = FakeCloud();
+      final c = (await app(cloud: cloud)).container;
+      await signIn(c, alex);
+      cloud.offline = true;
+      await c.read(subscriptionsProvider.notifier).add(sub('offline-edit'));
+
+      // The failed run publishes its offline status and then schedules a
+      // retry from the outbox. Disposing right at that status change is
+      // deterministic: it always lands before the retry reads the clock.
+      final sync = c.read(syncControllerProvider.notifier);
+      var disposed = false;
+      c.listen(syncControllerProvider, (_, next) {
+        if (next.phase != SyncPhase.offline || disposed) return;
+        disposed = true;
+        c.dispose();
+      });
+      await expectLater(sync.sync(), completes);
+      expect(disposed, isTrue);
+    });
+
     test('sample data never enters an account or its outbox', () async {
       final cloud = FakeCloud();
       final c = (await app(cloud: cloud)).container;
@@ -531,6 +553,37 @@ void main() {
         isTrue,
       ); // NOK converted
       expect(b.read(endedSubscriptionsProvider).single.id, 'gone');
+    },
+  );
+
+  test(
+    'removing an ended subscription from history syncs as a delete',
+    () async {
+      final cloud = FakeCloud();
+      final a = (await app(cloud: cloud)).container;
+      await signIn(a, alex);
+      final notifier = a.read(subscriptionsProvider.notifier);
+      await notifier.add(sub('keep'));
+      await notifier.add(sub('gone', name: 'Hulu', price: 799));
+      expect(await notifier.delete('gone'), DeleteOutcome.ended);
+      await a.read(syncControllerProvider.notifier).sync(manual: true);
+
+      final b = (await app(cloud: cloud)).container;
+      await signIn(b, alex);
+      await b.read(syncControllerProvider.notifier).sync(manual: true);
+      expect(b.read(endedSubscriptionsProvider).single.id, 'gone');
+
+      expect(await notifier.removeFromHistory('keep'), isFalse); // current
+      expect(await notifier.removeFromHistory('gone'), isTrue);
+      await a.read(syncControllerProvider.notifier).sync(manual: true);
+      await b.read(syncControllerProvider.notifier).sync(manual: true);
+
+      expect(a.read(endedSubscriptionsProvider), isEmpty);
+      expect(b.read(endedSubscriptionsProvider), isEmpty);
+      expect(visibleIds(b), ['keep']);
+      List<Object?> trend(ProviderContainer c) =>
+          c.read(spendingTrendProvider).points.map((p) => p.estimated).toList();
+      expect(trend(b), trend(a));
     },
   );
 

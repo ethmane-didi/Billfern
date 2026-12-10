@@ -14,8 +14,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // The approved device channel (Phase 7, decision D6): the IANA
-        // time-zone id and opening notification settings. It takes no
-        // arguments and returns nothing else.
+        // time-zone id and opening notification settings, plus the app
+        // version (Phase 8). It takes no arguments and returns nothing else.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.arguments != null) {
@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
                     "timeZoneId" -> result.success(TimeZone.getDefault().id)
                     "openNotificationSettings" ->
                         result.success(openNotificationSettings())
+                    "appVersion" -> result.success(appVersion())
                     else -> result.notImplemented()
                 }
             }
@@ -48,6 +49,22 @@ class MainActivity : FlutterActivity() {
             false
         }
     }
+
+    /** The version name and code (Phase 8, Settings); empty if unknown. */
+    @Suppress("DEPRECATION")
+    private fun appVersion(): Map<String, String> =
+        try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val code =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    info.longVersionCode.toString()
+                } else {
+                    info.versionCode.toString()
+                }
+            mapOf("version" to (info.versionName ?: ""), "build" to code)
+        } catch (e: Exception) {
+            mapOf("version" to "", "build" to "")
+        }
 
     private companion object {
         const val DEVICE_CHANNEL = "com.billfern.app/device"

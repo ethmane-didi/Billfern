@@ -7,15 +7,22 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../../shared/widgets/status_message.dart';
+import '../../../membership/domain/membership.dart';
+import '../../../membership/presentation/membership_copy.dart';
+import '../../../membership/presentation/providers/membership_providers.dart';
+import '../../../membership/presentation/screens/membership_screen.dart';
 import '../../../sync/domain/sync_models.dart';
 import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../../sync/presentation/widgets/sync_status_badge.dart';
 import '../../domain/auth_models.dart';
+import '../erasure_copy.dart';
 import '../providers/account_providers.dart';
 import 'account_scaffold.dart';
 
@@ -181,7 +188,7 @@ class _AccountCard extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 '${sync.pendingCount} pending '
-                '${sync.pendingCount == 1 ? 'change' : 'changes'}',
+                '${Plural.noun(sync.pendingCount, 'change')}',
                 style: AppTypography.caption,
               ),
             ],
@@ -219,7 +226,32 @@ class _AccountCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           _ConflictCard(conflict: conflict),
         ],
-        const SizedBox(height: AppSpacing.sm),
+      ],
+    );
+  }
+}
+
+/// Settings → Data & security: Sign out and Delete account for a signed-in
+/// account (nothing otherwise). Available for every membership; both keep
+/// their confirmations.
+class AccountSecurityActions extends ConsumerWidget {
+  const AccountSecurityActions({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(authControllerProvider) is! SignedIn) {
+      return const SizedBox.shrink();
+    }
+    final sync = ref.watch(syncControllerProvider);
+    return _InfoCard(
+      icon: LucideIcons.userCog,
+      title: 'Your account',
+      message:
+          'Signing out keeps your account data in the cloud and hides it on '
+          'this device until you sign in again. Deleting your account '
+          'removes it permanently.',
+      children: [
+        const SizedBox(height: AppSpacing.md),
         SecondaryButton(
           label: 'Sign out',
           icon: LucideIcons.logOut,
@@ -244,7 +276,7 @@ class _AccountCard extends ConsumerWidget {
       context,
       title: 'Sign out?',
       message: unsynced > 0
-          ? '$unsynced ${unsynced == 1 ? 'change has' : 'changes have'} not '
+          ? '${Plural.count(unsynced, 'change has', 'changes have')} not '
                 'synced yet. They are kept on this device and sync when you '
                 'sign in again. Your account data is hidden until then.'
           : 'Your account data is hidden on this device until you sign in '
@@ -263,14 +295,24 @@ class _AccountCard extends ConsumerWidget {
       builder: (context) => const _DeleteAccountSheet(),
     );
     if (confirmed != true || !context.mounted) return;
-    try {
-      await ref.read(authControllerProvider.notifier).deleteAccount();
-    } on AuthFailure catch (failure) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Account not deleted. ${failure.message}')),
-      );
-    }
+    final message = await _deleteAccountOutcome(ref);
+    if (context.mounted) showStatusMessage(context, message);
+  }
+}
+
+/// The message for a confirmed account deletion request.
+Future<String> _deleteAccountOutcome(WidgetRef ref) async {
+  try {
+    final outcome = await ref
+        .read(authControllerProvider.notifier)
+        .deleteAccount();
+    return switch (outcome) {
+      AccountDeletion.complete => ErasureCopy.accountDeleted,
+      AccountDeletion.localDataPending =>
+        ErasureCopy.accountDeletedLocalPending,
+    };
+  } on AuthFailure catch (failure) {
+    return ErasureCopy.accountNotDeleted(failure.message);
   }
 }
 
@@ -327,16 +369,17 @@ class _ConflictCard extends ConsumerWidget {
   }
 }
 
-class _DeleteAccountSheet extends StatefulWidget {
+class _DeleteAccountSheet extends ConsumerStatefulWidget {
   const _DeleteAccountSheet();
 
   static const String phrase = 'DELETE';
 
   @override
-  State<_DeleteAccountSheet> createState() => _DeleteAccountSheetState();
+  ConsumerState<_DeleteAccountSheet> createState() =>
+      _DeleteAccountSheetState();
 }
 
-class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
+class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
   final _controller = TextEditingController();
 
   @override
@@ -349,6 +392,7 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
   Widget build(BuildContext context) {
     final matches =
         _controller.text.trim().toUpperCase() == _DeleteAccountSheet.phrase;
+    final membership = ref.watch(membershipProvider);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.screenHorizontal,
@@ -378,6 +422,17 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
             'account, sign out instead.',
             style: AppTypography.bodySmall,
           ),
+          // Phase 8 spec 12.2: deleting the account never cancels a store
+          // membership.
+          if (membership.membership is ProMembership) ...[
+            const SizedBox(height: AppSpacing.sm),
+            FormErrorText(MembershipCopy.deletionNotice),
+            if (membership.purchasesAvailable)
+              LinkButton(
+                label: MembershipCopy.manage,
+                onPressed: () => openMembershipManagement(context, ref),
+              ),
+          ],
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _controller,
@@ -403,7 +458,7 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
   }
 }
 
-/// Settings → Data on this device: explicitly confirmed local reset.
+/// Settings → Data & security: explicitly confirmed local reset.
 class LocalDataSection extends ConsumerWidget {
   const LocalDataSection({super.key});
 
@@ -432,7 +487,7 @@ class LocalDataSection extends ConsumerWidget {
               message: signedIn
                   ? (pending > 0
                         ? '$pending unsynced '
-                              '${pending == 1 ? 'change' : 'changes'} will be '
+                              '${Plural.noun(pending, 'change')} will be '
                               'lost. Your account\'s synced data is kept.'
                         : 'Your account\'s synced data is kept and downloads '
                               'again.')
@@ -442,7 +497,14 @@ class LocalDataSection extends ConsumerWidget {
               destructive: true,
             );
             if (!confirmed) return;
-            await ref.read(authControllerProvider.notifier).eraseThisDevice();
+            final erased = await ref
+                .read(authControllerProvider.notifier)
+                .eraseThisDevice();
+            if (!context.mounted) return;
+            showStatusMessage(
+              context,
+              erased ? ErasureCopy.erased : ErasureCopy.eraseFailed,
+            );
           },
         ),
       ],

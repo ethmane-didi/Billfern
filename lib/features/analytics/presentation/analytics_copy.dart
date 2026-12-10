@@ -1,8 +1,6 @@
-import '../../../core/money/money.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_labels.dart';
-import '../../../shared/models/subscription.dart';
-import '../../../shared/models/subscription_category.dart';
+import '../../../core/utils/plural.dart';
 import '../domain/analytics_models.dart';
 
 /// User-facing wording for analytics figures. Kept out of widgets so the
@@ -59,62 +57,5 @@ abstract final class AnalyticsCopy {
   }
 
   /// "5 payments" / "1 payment".
-  static String paymentCount(int count) =>
-      '$count ${count == 1 ? 'payment' : 'payments'}';
-
-  /// Title of a smart suggestion.
-  static String suggestionTitle(SmartSuggestion s) => switch (s.kind) {
-    SuggestionKind.duplicateService =>
-      '${s.subscriptions.first.name} tracked ${s.subscriptions.length} times',
-    SuggestionKind.overlappingServices =>
-      '${s.subscriptions.length} ${_categoryNoun(s)}',
-    SuggestionKind.annualRenewal =>
-      '${s.subscriptions.first.name} renews ${DateLabels.shortDate(s.date!)}',
-    SuggestionKind.largestSubscription =>
-      '${s.subscriptions.first.name} is your largest subscription',
-  };
-
-  /// Body text of a smart suggestion. Never claims a service is unused or
-  /// unnecessary: Billfern has no usage data.
-  static String suggestionMessage(SmartSuggestion s) {
-    final monthly = _money(s.monthlySavings, s.isEstimate);
-    final yearly = _money(s.yearlySavings, s.isEstimate);
-    final first = s.subscriptions.first;
-    return switch (s.kind) {
-      SuggestionKind.duplicateService =>
-        'You may have separate accounts on purpose. If one is no longer '
-            'needed, cancelling it would save $monthly a month ($yearly a '
-            'year).',
-      SuggestionKind.overlappingServices =>
-        'You pay for ${_names(s.subscriptions)}. If you don\'t need them '
-            'all, keeping only ${s.keep!.name} would save at least $monthly '
-            'a month ($yearly a year).',
-      SuggestionKind.annualRenewal =>
-        'A yearly charge of ${CurrencyFormatter.format(first.price)} is '
-            'coming up. If you plan to stop, cancelling before it renews '
-            'saves $yearly.',
-      SuggestionKind.largestSubscription =>
-        'It makes up ${s.sharePercent}% of your monthly spending '
-            '($monthly a month, $yearly a year). Worth checking that the '
-            'plan still fits.',
-    };
-  }
-
-  static String _money(Money amount, bool isEstimate) =>
-      '${approx(isEstimate)}${CurrencyFormatter.format(amount)}';
-
-  static String _categoryNoun(SmartSuggestion s) => switch (s.category) {
-    SubscriptionCategory.music => 'music services',
-    SubscriptionCategory.entertainment => 'streaming services',
-    SubscriptionCategory.cloudStorage => 'cloud storage services',
-    _ when s.overlapGroup != null => '${s.overlapGroup!.noun} services',
-    final category? => '${category.label.toLowerCase()} services',
-    null => 'similar services',
-  };
-
-  static String _names(List<Subscription> subs) {
-    final names = [for (final sub in subs) sub.name];
-    if (names.length <= 1) return names.join();
-    return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
-  }
+  static String paymentCount(int count) => Plural.count(count, 'payment');
 }

@@ -67,14 +67,6 @@ final catalogSearchResultsProvider =
           );
     });
 
-/// Popular services for the "browse" grid.
-final popularCatalogItemsProvider =
-    Provider<AsyncValue<List<SubscriptionCatalogItem>>>(
-      (ref) => ref
-          .watch(subscriptionCatalogProvider)
-          .whenData((catalog) => catalog.popular),
-    );
-
 final subscriptionLogoResolverProvider = Provider<SubscriptionLogoResolver>(
   (ref) => const SubscriptionLogoResolver(),
 );

@@ -1,4 +1,5 @@
 import '../../../shared/models/subscription.dart';
+import '../../../shared/widgets/status_message.dart';
 import '../domain/notification_preferences.dart';
 import '../domain/reminder_override.dart';
 import '../domain/reminder_rules.dart';
@@ -26,7 +27,7 @@ class SubscriptionReminderSummary {
 /// All wording of the per-subscription reminder control.
 abstract final class SubscriptionReminderCopy {
   static const String title = 'Reminders';
-  static const String saveFailed = "Couldn't save that change. Try again.";
+  static const String saveFailed = StatusCopy.saveFailed;
   static const String sampleNote =
       "Sample subscriptions never get reminders. Exit sample data to set "
       'reminders for your own subscriptions.';

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,11 +8,15 @@ import '../../../../core/theme/theme.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/currency_selector.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/section_header.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../providers/analytics_providers.dart';
 import '../widgets/analytics_overview.dart';
 import '../widgets/category_breakdown_list.dart';
@@ -38,18 +40,19 @@ class AnalyticsScreen extends ConsumerWidget {
     final hasCurrent = ref.watch(subscriptionsProvider).isNotEmpty;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    void add() => context.push(AppRoutes.addSubscription);
+    void add() {
+      if (canAddSubscription(context, ref)) {
+        context.push(AppRoutes.addSubscription);
+      }
+    }
+
     void openDetails(String id) =>
         context.go(AppRoutes.subscriptionDetails(id));
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           final horizontal = EdgeInsets.symmetric(horizontal: inset);
           Widget padded(Widget child) =>
               Padding(padding: horizontal, child: child);
@@ -95,7 +98,12 @@ class AnalyticsScreen extends ConsumerWidget {
                 SmartSuggestionsSection(
                   onInsightTap: (id) =>
                       context.push(AppRoutes.insightDetails(id)),
-                  onSeeAll: () => context.push(AppRoutes.insights),
+                  onSeeAll: () => openProArea(
+                    context,
+                    ref,
+                    feature: ProFeature.insightsOverview,
+                    open: () => context.push(AppRoutes.insights),
+                  ),
                 ),
               ),
               if (!hasCurrent) ...[

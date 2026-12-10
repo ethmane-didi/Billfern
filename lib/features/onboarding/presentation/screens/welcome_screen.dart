@@ -1,18 +1,21 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/money/currency.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
+import '../../../../shared/widgets/currency_selector.dart';
 import '../../../../shared/widgets/fade_slide_in.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
+import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../account/domain/auth_models.dart';
 import '../../../account/presentation/providers/account_providers.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
@@ -35,9 +38,9 @@ class WelcomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final inset = math.max(
-              AppSpacing.xl,
-              (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
+            final inset = ContentInsetBuilder.insetFor(
+              constraints.maxWidth,
+              minimum: AppSpacing.xl,
             );
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
@@ -80,7 +83,16 @@ class WelcomeScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxl),
-                    const FadeSlideIn(index: 1, child: _Highlights()),
+                    const FadeSlideIn(
+                      index: 1,
+                      child: Column(
+                        children: [
+                          _Highlights(),
+                          SizedBox(height: AppSpacing.xs),
+                          _CurrencyConfirmation(),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.xxl),
                     FadeSlideIn(
                       index: 2,
@@ -175,6 +187,58 @@ class _Highlights extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The suggested display currency, confirmed in place (A1.8): one tap
+/// opens the existing picker; doing nothing keeps the suggestion. No extra
+/// step and no account needed.
+class _CurrencyConfirmation extends ConsumerWidget {
+  const _CurrencyConfirmation();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final code = ref.watch(preferredCurrencyProvider);
+    final currency = Currency.of(code);
+    final text = 'Totals in ${currency.name} (${currency.code})';
+
+    Future<void> change() async {
+      final picked = await showCurrencyPicker(
+        context,
+        selectedCode: code,
+        suggestedCode: ref.read(suggestedCurrencyProvider).code,
+      );
+      if (picked != null && picked != code) {
+        await ref.read(preferredCurrencyProvider.notifier).select(picked);
+      }
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: '$text. Change',
+      excludeSemantics: true,
+      onTap: change,
+      child: PressableScale(
+        onPressed: change,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+          child: Row(
+            children: [
+              const Icon(
+                LucideIcons.coins,
+                size: AppSizes.iconSm,
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(child: Text(text, style: AppTypography.bodySmall)),
+              const SizedBox(width: AppSpacing.xs),
+              Text('Change', style: AppTypography.labelMedium),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

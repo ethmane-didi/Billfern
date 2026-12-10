@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/clock_provider.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
@@ -15,6 +14,7 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
@@ -22,6 +22,7 @@ import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/search_field.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../../domain/subscription_list_query.dart';
 import '../providers/subscription_list_providers.dart';
 import '../widgets/subscription_list_tile.dart';
@@ -33,17 +34,18 @@ class SubscriptionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(subscriptionsProvider);
+    final hasEnded = ref.watch(endedSubscriptionsProvider).isNotEmpty;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    void add() => context.go(AppRoutes.addSubscription);
+    void add() {
+      if (canAddSubscription(context, ref)) {
+        context.go(AppRoutes.addSubscription);
+      }
+    }
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           final horizontal = EdgeInsets.symmetric(horizontal: inset);
           Widget padded(Widget child) =>
               Padding(padding: horizontal, child: child);
@@ -63,7 +65,7 @@ class SubscriptionsScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.sm),
             padded(const SampleDataBanner()),
             const SizedBox(height: AppSpacing.sm),
-            if (all.isEmpty)
+            if (all.isEmpty && !hasEnded)
               padded(
                 EmptyStateCard(
                   icon: LucideIcons.inbox,
@@ -129,6 +131,55 @@ class SubscriptionsScreen extends ConsumerWidget {
     final converter = ref.watch(moneyConverterProvider);
     final today = ref.watch(todayProvider);
 
+    final query = ref.watch(subscriptionListQueryProvider);
+    final unfiltered = query.text.trim().isEmpty && query.category == null;
+    if (results.isEmpty && unfiltered && query.status == StatusFilter.all) {
+      return [
+        Padding(
+          padding: horizontal,
+          child: EmptyStateCard(
+            icon: LucideIcons.inbox,
+            title: 'No current subscriptions',
+            message:
+                'Ended subscriptions are under Ended, where they keep your '
+                'spending history.',
+            actions: [
+              PrimaryButton(
+                label: 'Add subscription',
+                icon: LucideIcons.plus,
+                onPressed: () {
+                  if (canAddSubscription(context, ref)) {
+                    context.go(AppRoutes.addSubscription);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+    if (results.isEmpty && unfiltered && query.status == StatusFilter.ended) {
+      return [
+        Padding(
+          padding: horizontal,
+          child: EmptyStateCard(
+            icon: LucideIcons.history,
+            title: 'No ended subscriptions',
+            message:
+                'A subscription you delete after it counted in earlier '
+                'months moves here, so that spending stays in your history.',
+            actions: [
+              SecondaryButton(
+                label: 'Show all',
+                onPressed: () => ref
+                    .read(subscriptionListQueryProvider.notifier)
+                    .setStatus(StatusFilter.all),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
     if (results.isEmpty) {
       return [
         Padding(
@@ -158,7 +209,8 @@ class SubscriptionsScreen extends ConsumerWidget {
             key: ValueKey(sub.id),
             subscription: sub,
             today: today,
-            convertedMonthly: sub.currencyCode == converter.targetCurrency
+            convertedMonthly:
+                sub.isEnded || sub.currencyCode == converter.targetCurrency
                 ? null
                 : converter.convert(sub.monthlyCost),
             onTap: () => context.go(AppRoutes.subscriptionDetails(sub.id)),
@@ -241,13 +293,17 @@ class _StatusFilters extends ConsumerWidget {
       padding: padding,
       children: [
         for (final filter in StatusFilter.values)
-          ChoicePill(
-            label: '${filter.label} ${counts[filter] ?? 0}',
-            selected: filter == selected,
-            onSelected: () => ref
-                .read(subscriptionListQueryProvider.notifier)
-                .setStatus(filter),
-          ),
+          // Ended appears once there is something to show (or while chosen).
+          if (filter != StatusFilter.ended ||
+              (counts[filter] ?? 0) > 0 ||
+              filter == selected)
+            ChoicePill(
+              label: '${filter.label} ${counts[filter] ?? 0}',
+              selected: filter == selected,
+              onSelected: () => ref
+                  .read(subscriptionListQueryProvider.notifier)
+                  .setStatus(filter),
+            ),
       ],
     );
   }
@@ -290,7 +346,11 @@ class _ResultsHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(filteredSubscriptionsProvider).length;
-    final sort = ref.watch(subscriptionListQueryProvider).sort;
+    final query = ref.watch(subscriptionListQueryProvider);
+    final sort = query.sort;
+    final noun = query.status == StatusFilter.ended
+        ? Plural.noun(count, 'ended subscription')
+        : Plural.noun(count, 'subscription');
 
     Future<void> pickSort() async {
       final chosen = await showModalBottomSheet<SubscriptionSort>(
@@ -336,14 +396,14 @@ class _ResultsHeader extends ConsumerWidget {
       }
     }
 
-    return Row(
+    // Wraps so the sort control moves below the count on narrow screens
+    // with large text instead of overflowing (A1.5).
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.xs,
       children: [
-        Expanded(
-          child: Text(
-            count == 1 ? '1 subscription' : '$count subscriptions',
-            style: AppTypography.bodySmall,
-          ),
-        ),
+        Text('$count $noun', style: AppTypography.bodySmall),
         Semantics(
           container: true,
           button: true,
@@ -351,8 +411,10 @@ class _ResultsHeader extends ConsumerWidget {
           excludeSemantics: true,
           child: PressableScale(
             onPressed: pickSort,
-            child: SizedBox(
-              height: AppSizes.minTapTarget,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.minTapTarget,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -362,7 +424,10 @@ class _ResultsHeader extends ConsumerWidget {
                     color: AppColors.textPrimary,
                   ),
                   const SizedBox(width: AppSpacing.xxs),
-                  Text(sort.label, style: AppTypography.labelMedium),
+                  // Wraps at very large text rather than overflowing.
+                  Flexible(
+                    child: Text(sort.label, style: AppTypography.labelMedium),
+                  ),
                 ],
               ),
             ),

@@ -134,6 +134,8 @@ Future<_Harness> _harness({
     subscriptions: opened.subscriptions,
     insightState: opened.insightState,
     notificationSettings: settings,
+    membership: opened.membership,
+    profile: opened.profile,
     sync: opened.sync,
   );
   final timers = FakeTimers();

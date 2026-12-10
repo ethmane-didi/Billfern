@@ -22,8 +22,8 @@ import UserNotifications
 }
 
 /// The approved device channel (Phase 7, decision D6): the IANA time-zone id
-/// and opening Billfern's notification settings. It takes no arguments and
-/// returns nothing else.
+/// and opening Billfern's notification settings, plus the app version
+/// (Phase 8). It takes no arguments and returns nothing else.
 enum DeviceChannel {
   static let name = "com.billfern.app/device"
 
@@ -41,6 +41,13 @@ enum DeviceChannel {
         result(TimeZone.current.identifier)
       case "openNotificationSettings":
         openNotificationSettings(result)
+      case "appVersion":
+        // The marketing version and build number (Phase 8, Settings).
+        let info = Bundle.main.infoDictionary
+        result([
+          "version": info?["CFBundleShortVersionString"] as? String ?? "",
+          "build": info?["CFBundleVersion"] as? String ?? "",
+        ])
       default:
         result(FlutterMethodNotImplemented)
       }

@@ -13,9 +13,15 @@ import 'core/config/supabase_config.dart';
 import 'core/network/timeout_http_client.dart';
 import 'core/utils/currency_formatter.dart';
 import 'features/account/data/auth_repository.dart';
+import 'features/account/data/email_change_gateway.dart';
+import 'features/account/presentation/providers/email_change_providers.dart';
 import 'features/account/data/supabase_auth_repository.dart';
 import 'features/account/presentation/providers/account_providers.dart';
+import 'features/membership/data/revenuecat/revenuecat_setup.dart';
+import 'features/membership/presentation/providers/membership_providers.dart';
 import 'features/notifications/data/notification_device_state.dart';
+import 'features/profile/data/profile_remote.dart';
+import 'features/profile/presentation/providers/profile_providers.dart';
 import 'features/notifications/presentation/providers/notification_providers.dart';
 import 'features/sync/data/connectivity_plus_signal.dart';
 import 'features/sync/data/supabase_sync_remote.dart';
@@ -24,6 +30,7 @@ import 'features/sync/presentation/providers/sync_providers.dart';
 import 'shared/data/app_preference_store.dart';
 import 'shared/data/currency_preference_store.dart';
 import 'shared/data/local_store.dart';
+import 'shared/data/pending_erasures.dart';
 import 'shared/providers/currency_providers.dart';
 import 'shared/providers/local_store_providers.dart';
 import 'shared/providers/subscription_providers.dart';
@@ -41,6 +48,7 @@ Future<void> main() async {
         ...SharedPreferencesCurrencyPreferenceStore.keys,
         ...PreferenceKeys.all,
         ...NotificationDeviceKeys.all,
+        PendingErasures.key,
       },
     ),
   );
@@ -50,6 +58,8 @@ Future<void> main() async {
   final config = SupabaseConfig.fromEnvironment();
   AuthRepository auth = const LocalOnlyAuthRepository();
   SyncRemote? remote;
+  ProfileRemote? profileRemote;
+  EmailChangeGateway? emailChange;
   if (config.isConfigured) {
     try {
       await Supabase.initialize(
@@ -67,6 +77,8 @@ Future<void> main() async {
       final client = Supabase.instance.client;
       auth = SupabaseAuthRepository(client);
       remote = SupabaseSyncRemote(client);
+      profileRemote = SupabaseProfileRemote(client);
+      emailChange = SupabaseEmailChangeGateway(client);
     } on Object catch (error) {
       // Never log configuration values or tokens.
       debugPrint('Cloud sync unavailable (${error.runtimeType}); local-only.');
@@ -78,9 +90,13 @@ Future<void> main() async {
   final documents = await getApplicationDocumentsDirectory();
   final opener = SembastLocalStoreOpener(databaseFactoryIo, documents.path);
   final userId = auth.currentUser?.id;
-  final initialStore = await opener.open(
-    userId == null ? LocalIdentity.guest : LocalIdentity.account(userId),
-  );
+  final initialIdentity = userId == null
+      ? LocalIdentity.guest
+      : LocalIdentity.account(userId);
+  // Files of deleted accounts that couldn't be erased at the time.
+  await PendingErasures(SharedPreferencesAppStore(preferences))
+      .retry(opener, keep: initialIdentity);
+  final initialStore = await opener.open(initialIdentity);
 
   runApp(
     ProviderScope(
@@ -94,6 +110,15 @@ Future<void> main() async {
         supabaseConfigProvider.overrideWithValue(config),
         authRepositoryProvider.overrideWithValue(auth),
         syncRemoteProvider.overrideWithValue(remote),
+        profileRemoteProvider.overrideWithValue(profileRemote),
+        // Offered only with BILLFERN_EMAIL_CHANGE=true (hosted settings
+        // approval pending).
+        emailChangeGatewayProvider.overrideWithValue(emailChange),
+        // RevenueCat when this build has a valid public key (iOS and
+        // Android only). Nothing is configured or requested here.
+        storePurchaseProviderProvider.overrideWithValue(
+          storePurchaseProvider(),
+        ),
         // Connectivity is only watched when cloud sync is possible (and
         // only while signed in; see SyncController).
         if (remote != null)

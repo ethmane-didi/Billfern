@@ -33,6 +33,9 @@ abstract final class AppSizes {
 
   // Avatars & badges
   static const double avatar = 48;
+
+  /// The profile screen's avatar.
+  static const double avatarLarge = 72;
   static const double badgeDot = 9;
 
   // Dashboard
@@ -43,7 +46,6 @@ abstract final class AppSizes {
   static const double donutSize = 148;
   static const double donutThickness = 26;
   static const double legendBar = 3;
-  static const double legendBarHeight = 34;
   static const double statChipIcon = 30;
   static const double insightTile = 52;
 
@@ -58,7 +60,6 @@ abstract final class AppSizes {
   static const double inputHeight = 56;
   static const double numberFieldWidth = 96;
   static const double priceColumnMaxWidth = 132;
-  static const double detailLogo = 72;
 
   // Analytics
   /// Height of the interactive spending trend chart.

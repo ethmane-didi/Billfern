@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/account/presentation/screens/email_change_screen.dart';
 import '../../features/account/presentation/screens/import_guest_data_screen.dart';
 import '../../features/account/presentation/screens/sign_in_screen.dart';
 import '../../features/account/presentation/screens/verify_email_screen.dart';
@@ -10,12 +11,18 @@ import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/insights/presentation/screens/budget_editor_screen.dart';
 import '../../features/insights/presentation/screens/insight_detail_screen.dart';
 import '../../features/insights/presentation/screens/insights_screen.dart';
+import '../../features/membership/domain/feature_access.dart';
+import '../../features/membership/domain/membership.dart';
+import '../../features/membership/presentation/screens/membership_screen.dart';
+import '../../features/membership/presentation/screens/paywall_screen.dart';
+import '../../features/membership/presentation/widgets/pro_gate.dart';
+import '../../features/notifications/presentation/screens/notification_centre_screen.dart';
+import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
 import '../../features/onboarding/domain/onboarding_step.dart';
 import '../../features/onboarding/presentation/providers/onboarding_providers.dart';
 import '../../features/onboarding/presentation/screens/welcome_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/settings/presentation/screens/currency_preference_screen.dart';
-import '../../features/notifications/presentation/screens/notification_centre_screen.dart';
-import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/subscriptions/presentation/screens/add_subscription_screen.dart';
 import '../../features/subscriptions/presentation/screens/subscription_details_screen.dart';
@@ -61,6 +68,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const WelcomeScreen(),
       ),
       ..._accountRoutes,
+      // The paywall opens full-screen above the shell, from any tab.
+      GoRoute(
+        path: AppRoutes.upgrade,
+        name: AppRoutes.upgradeName,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => PaywallScreen(
+          initialPlan: BillingPeriod.values
+              .asNameMap()[state.uri.queryParameters['plan']],
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
@@ -99,6 +116,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.notificationsSegment,
                 name: AppRoutes.notificationsName,
                 builder: (context, state) => const NotificationSettingsScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.profileSegment,
+                name: AppRoutes.profileName,
+                builder: (context, state) => const ProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.emailChangeSegment,
+                    builder: (context, state) => const EmailChangeScreen(),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: AppRoutes.membershipSegment,
+                name: AppRoutes.membershipName,
+                builder: (context, state) => const MembershipScreen(),
               ),
             ],
           ),
@@ -160,17 +193,29 @@ final List<RouteBase> _subscriptionRoutes = [
 final List<RouteBase> _insightRoutes = [
   GoRoute(
     path: 'insights',
-    builder: (context, state) => const InsightsScreen(),
+    builder: (context, state) => const ProGatedPage(
+      feature: ProFeature.insightsOverview,
+      title: 'Your insights',
+      child: InsightsScreen(),
+    ),
     routes: [
       GoRoute(
         path: 'budget',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const BudgetEditorScreen(),
+        builder: (context, state) => const ProGatedPage(
+          feature: ProFeature.budget,
+          title: 'Monthly budget',
+          fullScreen: true,
+          child: BudgetEditorScreen(),
+        ),
       ),
       GoRoute(
         path: ':id',
-        builder: (context, state) =>
-            InsightDetailScreen(insightId: state.pathParameters['id']!),
+        builder: (context, state) => ProGatedPage(
+          feature: ProFeature.insightDetails,
+          title: 'Insight',
+          child: InsightDetailScreen(insightId: state.pathParameters['id']!),
+        ),
       ),
     ],
   ),
@@ -197,7 +242,9 @@ final List<RouteBase> _accountRoutes = [
   GoRoute(
     path: AppRoutes.importGuestData,
     parentNavigatorKey: _rootNavigatorKey,
-    builder: (context, state) => const ImportGuestDataScreen(),
+    builder: (context, state) => ImportGuestDataScreen(
+      returnTo: _safeReturn(state.uri.queryParameters['return']),
+    ),
   ),
 ];
 
@@ -235,6 +282,39 @@ abstract final class AppRoutes {
 
   /// Renewal-reminder settings, pushed inside the Settings tab.
   static const String notifications = '/settings/$notificationsSegment';
+
+  static const String profileSegment = 'profile';
+  static const String profileName = 'profile';
+
+  /// The personal profile, pushed inside the Settings tab.
+  static const String profile = '/settings/$profileSegment';
+
+  static const String emailChangeSegment = 'email';
+
+  /// The verified email change (only offered when enabled, M3).
+  static const String emailChange = '$profile/$emailChangeSegment';
+
+  static const String membershipSegment = 'membership';
+  static const String membershipName = 'membership';
+
+  /// My membership, pushed inside the Settings tab.
+  static const String membership = '/settings/$membershipSegment';
+
+  static const String upgradeName = 'upgrade';
+
+  /// The Billfern Pro plans (paywall), full screen above the shell.
+  static const String upgrade = '/membership/upgrade';
+
+  /// The plans screen with [plan] selected (kept across a guest's
+  /// sign-in; never starts a purchase by itself).
+  static String upgradeFor(BillingPeriod? plan) =>
+      Uri(path: upgrade, queryParameters: {'plan': ?plan?.name}).toString();
+
+  /// The guest-data consent screen, continuing to [returnTo] afterwards.
+  static String importGuestDataThen(String? returnTo) => Uri(
+    path: importGuestData,
+    queryParameters: {'return': ?returnTo},
+  ).toString();
 
   static const String notificationCentreSegment = 'notifications';
   static const String notificationCentreName = 'notificationCentre';

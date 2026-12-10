@@ -54,6 +54,9 @@ enum AuthFailureKind {
   signupsDisabled('New accounts are not available right now.'),
   offline('You appear to be offline. Check your connection and try again.'),
   notConfigured('Accounts are not available in this version of Billfern.'),
+  emailInUse('Another account already uses that email address.'),
+  sameEmail('That is already your sign-in email address.'),
+  sessionExpired('Your session ended. Sign in again, then try again.'),
   unknown('Something went wrong. Please try again.');
 
   const AuthFailureKind(this.message);

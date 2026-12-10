@@ -4,9 +4,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/theme.dart';
-import '../../../../shared/providers/user_provider.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../../shared/widgets/profile_avatar.dart';
+import '../../../profile/presentation/providers/profile_providers.dart';
 import '../providers/dashboard_providers.dart';
 
 /// Brand mark and wordmark, with add, notifications and avatar on the right.
@@ -22,11 +24,13 @@ class DashboardHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
+    final initials = ref.watch(
+      currentProfileProvider.select((profile) => profile.initials),
+    );
     final dueSoon = ref.watch(dueSoonRenewalsProvider).length;
     final notificationsLabel = dueSoon > 0
         ? 'Notifications, $dueSoon '
-              '${dueSoon == 1 ? 'renewal' : 'renewals'} due soon'
+              '${Plural.noun(dueSoon, 'renewal')} due soon'
         : 'Notifications';
 
     return Row(
@@ -46,7 +50,7 @@ class DashboardHeader extends ConsumerWidget {
           onPressed: onNotifications,
         ),
         const SizedBox(width: AppSpacing.xxs),
-        _Avatar(initials: user.initials),
+        ProfileAvatar(initials: initials),
       ],
     );
   }
@@ -153,37 +157,6 @@ class _HeaderButton extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.initials});
-
-  final String initials;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Container(
-        width: AppSizes.avatar,
-        height: AppSizes.avatar,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: AppGradients.midnight,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: AppColors.surface,
-            width: AppSizes.hairline * 2,
-          ),
-          boxShadow: AppShadows.card,
-        ),
-        child: Text(
-          initials,
-          textScaler: TextScaler.noScaling,
-          style: AppTypography.monogram.copyWith(color: AppColors.textOnDark),
         ),
       ),
     );

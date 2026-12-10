@@ -1,24 +1,24 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/money/currency.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/money/money_parser.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/currency_selector.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../data/insight_state_repository.dart';
 import '../../domain/insight_state.dart';
 import '../insight_presentation.dart';
@@ -51,7 +51,6 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
   late final TextEditingController _amount = TextEditingController(
     text: _initial == null ? '' : _plainAmount(_initial.amount),
   );
-  static const String _saveFailed = 'Couldn\'t save that change. Try again.';
 
   String? _error;
   bool _saving = false;
@@ -90,8 +89,7 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
       _stale ||
       !identical(_openedFor, ref.read(insightStateRepositoryProvider));
 
-  void _close() =>
-      context.canPop() ? context.pop() : context.go(AppRoutes.insights);
+  void _close() => context.popOrGo(AppRoutes.insights);
 
   Future<void> _save() async {
     if (_identityChanged) return;
@@ -119,7 +117,7 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
           if (!mounted) return;
           setState(() {
             _saving = false;
-            _error = _saveFailed;
+            _error = StatusCopy.saveFailed;
           });
           return;
         }
@@ -147,7 +145,7 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
     try {
       await ref.read(insightStateControllerProvider.notifier).removeBudget();
     } on Object {
-      if (mounted) setState(() => _error = _saveFailed);
+      if (mounted) setState(() => _error = StatusCopy.saveFailed);
       return;
     }
     if (mounted) _close();
@@ -174,12 +172,8 @@ class _BudgetEditorScreenState extends ConsumerState<BudgetEditorScreen> {
     return GradientScaffold(
       body: SafeArea(
         bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final inset = math.max(
-              AppSpacing.screenHorizontal,
-              (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-            );
+        child: ContentInsetBuilder(
+          builder: (context, inset) {
             return ListView(
               padding: EdgeInsets.fromLTRB(
                 inset,

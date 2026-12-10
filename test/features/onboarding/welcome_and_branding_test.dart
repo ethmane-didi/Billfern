@@ -7,6 +7,7 @@ import 'package:billfern/features/dashboard/presentation/widgets/dashboard_heade
 import 'package:billfern/features/onboarding/presentation/providers/onboarding_providers.dart';
 import 'package:billfern/features/onboarding/presentation/screens/welcome_screen.dart';
 import 'package:billfern/shared/data/app_preference_store.dart';
+import 'package:billfern/shared/providers/currency_providers.dart';
 import 'package:billfern/shared/providers/subscription_providers.dart';
 import 'package:billfern/shared/widgets/billfern_logo.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,29 @@ void main() {
             .read(PreferenceKeys.onboardingCompleted),
         'true',
       );
+      expect(container.read(dataModeProvider), DataMode.personal);
+    });
+
+    testWidgets('confirms the display currency without an extra step', (
+      tester,
+    ) async {
+      await pumpBillfern(tester, onboarded: false);
+      final container = _container(tester);
+      expect(container.read(preferredCurrencyProvider), 'USD');
+
+      await tapVisible(
+        tester,
+        find.bySemanticsLabel('Totals in US Dollar (USD). Change'),
+      );
+      await tester.tap(find.bySemanticsLabel('Euro, EUR'));
+      await tester.pumpAndSettle();
+      expect(container.read(preferredCurrencyProvider), 'EUR');
+      expect(find.text('Totals in Euro (EUR)'), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+
+      await tapVisible(tester, find.text('Get started'));
+      expect(container.read(onboardingCompletedProvider), isTrue);
+      expect(container.read(preferredCurrencyProvider), 'EUR');
       expect(container.read(dataModeProvider), DataMode.personal);
     });
 

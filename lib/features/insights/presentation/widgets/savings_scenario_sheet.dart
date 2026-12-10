@@ -14,6 +14,8 @@ import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/choice_pill.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/savings_scenario.dart';
 import '../insight_presentation.dart';
 import '../providers/insight_ui_providers.dart';
@@ -36,13 +38,16 @@ Future<void> showSavingsScenarioSheet(
       initialChildSize: 0.92,
       minChildSize: 0.5,
       maxChildSize: 0.95,
-      builder: (context, controller) => SavingsScenarioSheet(
-        initial: initial,
-        scrollController: controller,
-        onOpenDetails: (id) {
-          Navigator.of(context).pop();
-          onOpenDetails(id);
-        },
+      builder: (context, controller) => ProGate(
+        feature: ProFeature.savingsScenarios,
+        child: SavingsScenarioSheet(
+          initial: initial,
+          scrollController: controller,
+          onOpenDetails: (id) {
+            Navigator.of(context).pop();
+            onOpenDetails(id);
+          },
+        ),
       ),
     ),
   );

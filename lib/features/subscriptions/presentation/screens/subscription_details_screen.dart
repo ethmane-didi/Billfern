@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
@@ -19,18 +18,22 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/base_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
-import '../../../../shared/widgets/coming_soon.dart';
 import '../../../../shared/widgets/confirmation_sheet.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/conversion_note.dart';
 import '../../../../shared/widgets/empty_state.dart';
-import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../../../notifications/data/notification_gateway.dart';
 import '../../../notifications/presentation/providers/notification_settings_providers.dart';
 import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
 import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
+import '../widgets/detail_fact_row.dart';
+import '../widgets/ended_subscription_sections.dart';
 
 /// Everything about one subscription, with edit, pause/resume and delete.
 class SubscriptionDetailsScreen extends ConsumerWidget {
@@ -38,23 +41,21 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
 
   final String subscriptionId;
 
-  void _back(BuildContext context) => context.canPop()
-      ? context.pop()
-      : context.go(AppDestination.subscriptions.path);
+  void _back(BuildContext context) =>
+      context.popOrGo(AppDestination.subscriptions.path);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sub = ref.watch(subscriptionByIdProvider(subscriptionId));
+    final current = ref.watch(subscriptionByIdProvider(subscriptionId));
+    final sub =
+        current ?? ref.watch(endedSubscriptionByIdProvider(subscriptionId));
+    final ended = sub != null && sub.isEnded;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return SafeArea(
       bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = math.max(
-            AppSpacing.screenHorizontal,
-            (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-          );
+      child: ContentInsetBuilder(
+        builder: (context, inset) {
           return ListView(
             padding: EdgeInsets.fromLTRB(
               inset,
@@ -66,7 +67,7 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
               ScreenHeader(
                 title: sub?.name ?? 'Subscription',
                 onBack: () => _back(context),
-                trailing: sub == null
+                trailing: sub == null || ended
                     ? null
                     : CircleIconButton(
                         icon: LucideIcons.pencil,
@@ -77,12 +78,28 @@ class SubscriptionDetailsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               if (sub == null)
-                const EmptyStateCard(
+                EmptyStateCard(
                   icon: LucideIcons.searchX,
                   title: 'Subscription not found',
-                  message: 'It may have been deleted.',
+                  message: 'It may have been deleted or removed from history.',
+                  actions: [
+                    SecondaryButton(
+                      label: 'Back to subscriptions',
+                      onPressed: () =>
+                          context.go(AppDestination.subscriptions.path),
+                    ),
+                  ],
                 )
-              else ...[
+              else if (ended) ...[
+                _Hero(subscription: sub),
+                const SizedBox(height: AppSpacing.md),
+                EndedSubscriptionFacts(subscription: sub),
+                const SizedBox(height: AppSpacing.xl),
+                EndedSubscriptionActions(
+                  subscription: sub,
+                  onRemoved: () => _back(context),
+                ),
+              ] else ...[
                 _Hero(subscription: sub),
                 const SizedBox(height: AppSpacing.md),
                 _Facts(subscription: sub),
@@ -106,7 +123,10 @@ class _Hero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sub = subscription;
     final converter = ref.watch(moneyConverterProvider);
-    final foreign = sub.currencyCode != converter.targetCurrency;
+    // An ended subscription no longer costs anything: no monthly or yearly
+    // estimates, only the last price it had.
+    final foreign =
+        !sub.isEnded && sub.currencyCode != converter.targetCurrency;
     final monthly = foreign
         ? converter.convert(sub.monthlyCost)
         : sub.monthlyCost;
@@ -115,7 +135,9 @@ class _Hero extends ConsumerWidget {
     final price = CurrencyFormatter.format(sub.price);
 
     String? estimates;
-    if (monthly != null && annual != null) {
+    if (sub.isEnded) {
+      estimates = 'Last price before it ended';
+    } else if (monthly != null && annual != null) {
       final showMonthly =
           foreign || sub.billingCycle.kind != BillingCycleKind.monthly;
       estimates = [
@@ -142,7 +164,7 @@ class _Hero extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          _StatusPill(isActive: sub.isActive),
+          _StatusPill(subscription: sub),
           const SizedBox(height: AppSpacing.md),
           Semantics(
             container: true,
@@ -194,23 +216,28 @@ class _Hero extends ConsumerWidget {
 }
 
 class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.isActive});
+  const _StatusPill({required this.subscription});
 
-  final bool isActive;
+  final Subscription subscription;
 
   @override
   Widget build(BuildContext context) {
+    final sub = subscription;
+    final (label, background, foreground) = sub.isEnded
+        ? ('Ended', AppColors.cream, AppColors.textPrimary)
+        : sub.isActive
+        ? ('Active', AppColors.mintSoft, AppColors.successStrong)
+        : ('Paused', AppColors.lavender, AppColors.textPrimary);
     return Container(
       padding: AppSpacing.badgePadding,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.mintSoft : AppColors.lavender,
+        color: background,
         borderRadius: AppRadius.pillAll,
+        border: sub.isEnded ? Border.all(color: AppColors.borderStrong) : null,
       ),
       child: Text(
-        isActive ? 'Active' : 'Paused',
-        style: AppTypography.labelMedium.copyWith(
-          color: isActive ? AppColors.successStrong : AppColors.textPrimary,
-        ),
+        label,
+        style: AppTypography.labelMedium.copyWith(color: foreground),
       ),
     );
   }
@@ -253,6 +280,11 @@ class _Facts extends ConsumerWidget {
     final after = <(IconData, String, String)>[
       if (sub.websiteDomain != null)
         (LucideIcons.globe, 'Website', sub.websiteDomain!),
+      (
+        LucideIcons.calendarClock,
+        'Paying since',
+        DateLabels.date(sub.startedOn),
+      ),
       (LucideIcons.calendarPlus, 'Added', DateLabels.shortDate(sub.addedOn)),
     ];
 
@@ -265,7 +297,7 @@ class _Facts extends ConsumerWidget {
         children: [
           for (var i = 0; i < before.length; i++) ...[
             if (i > 0) const Divider(),
-            _FactRow(
+            DetailFactRow(
               icon: before[i].$1,
               label: before[i].$2,
               value: before[i].$3,
@@ -275,11 +307,11 @@ class _Facts extends ConsumerWidget {
           _ReminderFactRow(subscription: sub),
           for (final fact in after) ...[
             const Divider(),
-            _FactRow(icon: fact.$1, label: fact.$2, value: fact.$3),
+            DetailFactRow(icon: fact.$1, label: fact.$2, value: fact.$3),
           ],
           if (notes != null) ...[
             const Divider(),
-            _FactRow(
+            DetailFactRow(
               icon: LucideIcons.stickyNote,
               label: 'Notes',
               value: notes,
@@ -384,43 +416,6 @@ class _ReminderFactRow extends ConsumerWidget {
   }
 }
 
-class _FactRow extends StatelessWidget {
-  const _FactRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: AppSizes.iconMd, color: AppColors.textMuted),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: AppTypography.caption),
-                  Text(value, style: AppTypography.bodyMedium),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Actions extends ConsumerWidget {
   const _Actions({required this.subscription, required this.onDeleted});
 
@@ -438,16 +433,30 @@ class _Actions extends ConsumerWidget {
         title: 'Delete ${sub.name}?',
         message:
             'This removes the subscription from your list, renewals and '
-            'projections. Spending in earlier months stays in your history. '
-            'It does not cancel the service with the provider.',
+            'projections. If it counted in earlier months, it moves to '
+            'Ended so that spending stays in your history. It does not '
+            'cancel the service with the provider.',
         confirmLabel: 'Delete subscription',
         destructive: true,
       );
       if (!confirmed) return;
-      await notifier.delete(sub.id);
+      final DeleteOutcome outcome;
+      try {
+        outcome = await notifier.delete(sub.id);
+      } on Object {
+        if (context.mounted) {
+          showStatusMessage(context, DetailsCopy.changeFailed);
+        }
+        return;
+      }
       if (!context.mounted) return;
       onDeleted();
-      showComingSoon(context, '${sub.name} deleted.');
+      showStatusMessage(
+        context,
+        outcome == DeleteOutcome.ended
+            ? '${sub.name} moved to Ended.'
+            : '${sub.name} deleted.',
+      );
     }
 
     return Column(
@@ -457,10 +466,19 @@ class _Actions extends ConsumerWidget {
           label: sub.isActive ? 'Pause subscription' : 'Resume subscription',
           icon: sub.isActive ? LucideIcons.pause : LucideIcons.play,
           onPressed: () async {
-            if (sub.isActive) {
-              await notifier.pause(sub.id);
-            } else {
-              await notifier.resume(sub.id);
+            try {
+              if (sub.isActive) {
+                await notifier.pause(sub.id);
+              } else {
+                final limit = await notifier.resume(sub.id);
+                if (!limit.isAllowed && context.mounted) {
+                  await showSubscriptionLimitSheet(context, ref, limit);
+                }
+              }
+            } on Object {
+              if (context.mounted) {
+                showStatusMessage(context, DetailsCopy.changeFailed);
+              }
             }
           },
         ),
@@ -484,4 +502,9 @@ class _Actions extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Wording for the details screen.
+abstract final class DetailsCopy {
+  static const changeFailed = StatusCopy.saveFailed;
 }

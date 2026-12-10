@@ -1,19 +1,17 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/money/currency.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/money/money_parser.dart';
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
-import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/utils/date_math.dart';
 import '../../../../shared/models/billing_cycle.dart';
 import '../../../../shared/models/subscription.dart';
 import '../../../../shared/models/subscription_catalog_item.dart';
@@ -25,20 +23,20 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
-import '../../../../shared/widgets/coming_soon.dart';
-import '../../../../shared/widgets/currency_selector.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
-import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
-import '../../../notifications/domain/notification_preferences.dart';
+import '../../../membership/presentation/widgets/subscription_limit_sheet.dart';
 import '../../../notifications/domain/reminder_override.dart';
 import '../../../notifications/presentation/providers/notification_settings_providers.dart';
 import '../../../notifications/presentation/providers/subscription_reminder_providers.dart';
 import '../../../notifications/presentation/subscription_reminder_copy.dart';
 import '../../../notifications/presentation/widgets/subscription_reminder_sheet.dart';
 import '../../domain/subscription_draft.dart';
+import '../widgets/subscription_form_fields.dart';
 
 enum _FormMode { custom, catalog, edit }
 
@@ -141,9 +139,8 @@ class _Missing extends StatelessWidget {
   }
 }
 
-void _leave(BuildContext context) => context.canPop()
-    ? context.pop()
-    : context.go(AppDestination.subscriptions.path);
+void _leave(BuildContext context) =>
+    context.popOrGo(AppDestination.subscriptions.path);
 
 class _SubscriptionForm extends ConsumerStatefulWidget {
   const _SubscriptionForm({
@@ -286,6 +283,29 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
     if (picked != null) _update(_draft.copyWith(nextRenewal: picked));
   }
 
+  Future<void> _pickPayingSince() async {
+    final today = DateMath.dateOnly(ref.read(todayProvider));
+    final stored = _draft.storedPayingSince;
+    // A stored start after today (another device's time zone) stays
+    // selectable; new choices are today or earlier.
+    final last = stored != null && stored.isAfter(today) ? stored : today;
+    final current = _draft.payingSince ?? today;
+    final first = SubscriptionDraft.earliestPayingSince;
+    final initial = current.isAfter(last)
+        ? last
+        : current.isBefore(first)
+        ? first
+        : current;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+      helpText: 'Paying since',
+    );
+    if (picked != null) _update(_draft.copyWith(payingSince: picked));
+  }
+
   Future<void> _save() async {
     final today = ref.read(todayProvider);
     final errors = _draft.validate(today: today);
@@ -303,10 +323,26 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
     );
     final notifier = ref.read(subscriptionsProvider.notifier);
     final reminders = ref.read(subscriptionRemindersProvider.notifier);
-    if (_isEdit) {
-      await notifier.update(subscription);
-    } else {
-      await notifier.add(subscription);
+    try {
+      if (_isEdit) {
+        await notifier.update(subscription);
+      } else {
+        final limit = await notifier.add(subscription);
+        if (!limit.isAllowed) {
+          // The free limit applies (Pro enforcement only): nothing was
+          // saved. Keep the form and explain.
+          if (!mounted) return;
+          setState(() => _saving = false);
+          await showSubscriptionLimitSheet(context, ref, limit);
+          return;
+        }
+      }
+    } on Object {
+      // Storage failed: nothing was saved. Keep the form and its input.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showStatusMessage(context, SubscriptionDraftCopy.saveFailed);
+      return;
     }
     // Only an actual change is stored, so an imported choice kept as is
     // stays imported.
@@ -323,7 +359,7 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
       context.go(AppRoutes.subscriptionDetails(subscription.id));
     }
     final saved = _isEdit ? 'Changes saved.' : '${subscription.name} added.';
-    showComingSoon(
+    showStatusMessage(
       context,
       reminderFailed
           ? "$saved Its reminder choice couldn't be saved. Try again from "
@@ -348,12 +384,8 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
           customGlyph: _draft.customGlyph,
         );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final inset = math.max(
-          AppSpacing.screenHorizontal,
-          (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-        );
+    return ContentInsetBuilder(
+      builder: (context, inset) {
         return ListView(
           padding: EdgeInsets.fromLTRB(
             inset,
@@ -377,7 +409,7 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: _TextInput(
+                    child: FormTextInput(
                       label: 'Name',
                       controller: _name,
                       hint: 'e.g. Local gym',
@@ -399,13 +431,13 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
               ),
             ],
             const SizedBox(height: AppSpacing.lg),
-            _Section(
+            FormSection(
               label: 'Price',
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _TextInput(
+                    child: FormTextInput(
                       label: 'Amount',
                       controller: _amount,
                       hint: '0.00',
@@ -420,16 +452,16 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  _CurrencyField(
+                  FormCurrencyField(
                     code: _draft.currencyCode,
                     onChanged: _onCurrencyChanged,
                   ),
                 ],
               ),
             ),
-            _ConvertedHint(draft: _draft),
+            FormPricePreview(draft: _draft),
             const SizedBox(height: AppSpacing.lg),
-            _Section(
+            FormSection(
               label: 'Billing cycle',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,7 +496,7 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
                       children: [
                         SizedBox(
                           width: AppSizes.numberFieldWidth,
-                          child: _TextInput(
+                          child: FormTextInput(
                             label: 'Every',
                             controller: _interval,
                             error: _intervalError,
@@ -499,16 +531,41 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _Section(
+            FormSection(
               label: 'Next renewal',
-              child: _DateField(
+              child: FormDateField(
                 date: _draft.nextRenewal,
                 error: errors[DraftField.nextRenewal],
                 onTap: _pickDate,
+                semanticsName: 'Next renewal date',
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _Section(
+            FormSection(
+              label: 'Paying since',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FormDateField(
+                    date: _draft.payingSince ?? ref.watch(todayProvider),
+                    error: errors[DraftField.payingSince],
+                    onTap: _pickPayingSince,
+                    semanticsName: 'Paying since',
+                    dateLabel: DateLabels.date,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpacing.md),
+                    child: Text(
+                      SubscriptionDraftCopy.payingSinceNote,
+                      style: AppTypography.caption,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FormSection(
               label: 'Category',
               child: Wrap(
                 spacing: AppSpacing.xs,
@@ -525,23 +582,23 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _Section(
+            FormSection(
               label: SubscriptionReminderCopy.title,
-              child: _ReminderField(choice: _reminder, onTap: _pickReminder),
+              child: FormReminderField(choice: _reminder, onTap: _pickReminder),
             ),
             const SizedBox(height: AppSpacing.lg),
-            _Section(
+            FormSection(
               label: 'Details (optional)',
               child: Column(
                 children: [
-                  _TextInput(
+                  FormTextInput(
                     label: 'Plan',
                     controller: _plan,
                     hint: 'e.g. Premium',
                     onChanged: (value) => _update(_draft.copyWith(plan: value)),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  _TextInput(
+                  FormTextInput(
                     label: 'Website',
                     controller: _website,
                     hint: 'example.com',
@@ -551,7 +608,7 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
                         _update(_draft.copyWith(website: value)),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  _TextInput(
+                  FormTextInput(
                     label: 'Notes',
                     controller: _notes,
                     hint: 'Shared with family, cancel before trial ends…',
@@ -595,314 +652,12 @@ class _SubscriptionFormState extends ConsumerState<_SubscriptionForm> {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.label, required this.child});
+/// Wording for the subscription form.
+abstract final class SubscriptionDraftCopy {
+  static const saveFailed =
+      "Couldn't save it. Your changes are still here. Try again.";
 
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          container: true,
-          header: true,
-          child: Text(label, style: AppTypography.titleSmall),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        child,
-      ],
-    );
-  }
-}
-
-class _TextInput extends StatelessWidget {
-  const _TextInput({
-    required this.label,
-    required this.controller,
-    required this.onChanged,
-    this.hint,
-    this.error,
-    this.keyboardType,
-    this.inputFormatters,
-    this.maxLines = 1,
-    this.maxLength,
-  });
-
-  final String label;
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final String? hint;
-  final String? error;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
-  final int maxLines;
-  final int? maxLength;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      maxLines: maxLines,
-      maxLength: maxLength,
-      maxLengthEnforcement: MaxLengthEnforcement.enforced,
-      style: AppTypography.bodyMedium,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: AppTypography.bodyMedium.copyWith(
-          color: AppColors.textMuted,
-        ),
-        floatingLabelStyle: AppTypography.labelMedium.copyWith(
-          color: AppColors.textPrimary,
-        ),
-        hintText: hint,
-        errorText: error,
-        counterText: '',
-      ),
-    );
-  }
-}
-
-class _CurrencyField extends ConsumerWidget {
-  const _CurrencyField({required this.code, required this.onChanged});
-
-  final String code;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currency = Currency.of(code);
-    return Semantics(
-      container: true,
-      button: true,
-      label: 'Currency, ${currency.name}. Change',
-      excludeSemantics: true,
-      child: PressableScale(
-        onPressed: () async {
-          final picked = await showCurrencyPicker(
-            context,
-            selectedCode: code,
-            suggestedCode: ref.read(suggestedCurrencyProvider).code,
-            title: 'Subscription currency',
-            description:
-                'The currency you are charged in. Totals are converted to '
-                'your display currency.',
-          );
-          if (picked != null) onChanged(picked);
-        },
-        child: Container(
-          height: AppSizes.inputHeight,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadius.mdAll,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(currency.code, style: AppTypography.labelLarge),
-              const SizedBox(width: AppSpacing.xxs),
-              const Icon(
-                LucideIcons.chevronDown,
-                size: AppSizes.iconSm,
-                color: AppColors.textPrimary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Live preview of the parsed price ("kr 199.00 per month"), plus the
-/// converted monthly estimate when the form currency differs from the
-/// display currency. Makes typos such as a misplaced separator obvious.
-class _ConvertedHint extends ConsumerWidget {
-  const _ConvertedHint({required this.draft});
-
-  final SubscriptionDraft draft;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final amount = draft.amountMinor;
-    if (amount == null) return const SizedBox.shrink();
-    final converter = ref.watch(moneyConverterProvider);
-    final price = Money(amount, draft.currencyCode);
-    final parts = <String>[
-      '${CurrencyFormatter.format(price)} '
-          '${draft.billingCycle.label.toLowerCase()}',
-    ];
-    if (draft.currencyCode != converter.targetCurrency) {
-      final converted = converter.convert(
-        draft.billingCycle.monthlyCost(price),
-      );
-      parts.add(
-        converted == null
-            ? 'no ${draft.currencyCode} rate, excluded from '
-                  '${converter.targetCurrency} totals'
-            : '≈ ${CurrencyFormatter.format(converted)}/mo in '
-                  '${converter.targetCurrency}'
-                  '${converter.usesMockRates ? ' (mock rates)' : ''}',
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs, left: AppSpacing.md),
-      child: Text(parts.join(' · '), style: AppTypography.caption),
-    );
-  }
-}
-
-/// The reminder choice as a row that opens the Default / Off / Custom
-/// control (section 14.3).
-class _ReminderField extends ConsumerWidget {
-  const _ReminderField({required this.choice, required this.onTap});
-
-  final ReminderChoice choice;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final preferences = ref.watch(notificationSettingsProvider);
-    final days = SubscriptionReminderCopy.phrase([
-      ...choice.offsetsDays,
-      if (choice.renewalDay) ReminderOffsets.renewalDay,
-    ]);
-    final value = switch (choice.mode) {
-      ReminderOverrideMode.inherit => SubscriptionReminderCopy.defaultSummary(
-        preferences,
-      ),
-      ReminderOverrideMode.off => 'Off',
-      ReminderOverrideMode.custom => 'Custom: ${days ?? 'no days selected'}',
-    };
-    final caption = choice.origin == ReminderOverrideOrigin.legacy
-        ? 'Kept from your earlier reminder choice'
-        : null;
-    return Semantics(
-      container: true,
-      button: true,
-      label: ['${SubscriptionReminderCopy.title}, $value', ?caption].join('. '),
-      excludeSemantics: true,
-      child: PressableScale(
-        onPressed: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: AppSizes.inputHeight),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadius.mdAll,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                LucideIcons.bell,
-                size: AppSizes.iconMd,
-                color: AppColors.textPrimary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(value, style: AppTypography.bodyMedium),
-                    if (caption != null)
-                      Text(caption, style: AppTypography.caption),
-                  ],
-                ),
-              ),
-              const Icon(
-                LucideIcons.chevronRight,
-                size: AppSizes.iconMd,
-                color: AppColors.textMuted,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DateField extends StatelessWidget {
-  const _DateField({required this.date, required this.onTap, this.error});
-
-  final DateTime? date;
-  final VoidCallback onTap;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) {
-    final date = this.date;
-    final text = date == null ? 'Choose a date' : DateLabels.weekdayDate(date);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          container: true,
-          button: true,
-          label: 'Next renewal date, $text',
-          excludeSemantics: true,
-          child: PressableScale(
-            onPressed: onTap,
-            child: Container(
-              height: AppSizes.inputHeight,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: AppRadius.mdAll,
-                border: Border.all(
-                  color: error == null
-                      ? AppColors.border
-                      : AppColors.dangerStrong,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    LucideIcons.calendarDays,
-                    size: AppSizes.iconMd,
-                    color: AppColors.textPrimary,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: AppTypography.bodyMedium.copyWith(
-                        color: date == null
-                            ? AppColors.textMuted
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.md,
-              top: AppSpacing.xxs,
-            ),
-            child: Text(
-              error!,
-              style: AppTypography.caption.copyWith(
-                color: AppColors.dangerStrong,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+  static const payingSinceNote =
+      'Earlier months count as estimated spending from the billing terms, '
+      'not as recorded payments.';
 }

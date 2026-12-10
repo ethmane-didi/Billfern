@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../shared/widgets/content_inset_builder.dart';
 import '../../../../shared/widgets/gradient_scaffold.dart';
 import '../../../../shared/widgets/screen_header.dart';
 
@@ -33,12 +32,8 @@ class AccountScaffold extends StatelessWidget {
     return GradientScaffold(
       body: SafeArea(
         bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final inset = math.max(
-              AppSpacing.screenHorizontal,
-              (constraints.maxWidth - AppSizes.contentMaxWidth) / 2,
-            );
+        child: ContentInsetBuilder(
+          builder: (context, inset) {
             return ListView(
               padding: EdgeInsets.fromLTRB(
                 inset,

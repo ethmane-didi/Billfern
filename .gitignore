@@ -51,6 +51,8 @@ app.*.map.json
 # Contains only the public URL and publishable key, but stays out of Git so
 # each developer points at their own development project.
 /config/supabase.json
+# RevenueCat public SDK keys (copy config/revenuecat.example.json).
+/config/revenuecat.json
 /config/*.local.json
 # Supabase CLI state
 /supabase/.temp/

@@ -56,10 +56,66 @@ centre behind the dashboard bell) is implemented and passes CI. N6's
 automated work (audit, two fixes, spec 14.9) is done; the runtime
 checklist (spec 18.3) has not been performed. Phase 7 was merged into
 `main` on 2026-12-05 under a development-only exception (spec 1.2): not
-approved for production; every runtime check stays mandatory. Phase 8 (monetization, membership,
-profile and Settings) has an M0 revision 2 specification awaiting
-approval: no payments code, RevenueCat, membership or profile screens,
-or premium restrictions.
+approved for production; every runtime check stays mandatory; `main` is
+tagged `phase-7-baseline` (a development baseline, not a release).
+
+**Phase 8** (monetization, membership, profile and Settings) is on
+`feat/monetization` (from `main` at `d12a0a4`), following
+`docs/specifications/phase-08-monetization.md` (revision 6). M0 is
+approved. M1 (entitlement and membership foundation), M2 (personal
+profile, Settings redesign, My membership, paywall UI) and the M3
+development integration (RevenueCat provider, account-bound purchases,
+display-name sync, verified email change) are implemented; see
+Membership and Profile, Settings and support below. M4 (development
+validation, approved 2026-12-07) was **closed on 2026-12-09 as development
+implementation complete with runtime validation deferred** (spec 17, "M4
+checkpoint"); it is not fully validated or production-ready. Verified:
+the RevenueCat development project (Test Store, `pro`, `default` offering
+at $9.99 / $79.99 test prices, sandbox-only "Keep with original App User
+ID", configured by the user), genuine SDK connectivity, a genuine yearly
+Test Store purchase with Pro activation, guest membership isolation and
+the usage meter fix at runtime (sessions 1 and 2: U1–U5, R1–R3), and the
+freshness fix (`2b0c40e`, regression tests only). Deferred: T1–T16 (none
+passed), test accounts A and B (Resend delivers only to the owner's exact
+address without a verified sending domain; the domain plan is in spec 17
+for release preparation, nothing bought or changed), freshness and expiry
+at runtime, restore and ownership, Apple and Google sandboxes, hosted
+profile and email-change checks, and the production restore, privacy and
+recovery policies. **A1** (application experience, approved
+2026-12-09) is implemented: A1.1 ended subscriptions and Remove from
+history, A1.2 Paying since, A1.3 application states and storage
+failures, A1.4 one sync vocabulary, A1.5 the accessibility sweep and
+contrast fixes, A1.6 no placeholders, A1.7 store-formatted derived
+prices, A1.8 onboarding currency (spec, "A1 progress"). The **launcher
+icons** (approved 2026-12-10) are implemented from the supplied symbol;
+see Branding and onboarding. **M5a**
+(approved 2026-12-09) is **built, disabled**: the gates and the free
+limit exist behind `BILLFERN_ENFORCE_PRO`, which is off in every build
+(see Membership). Activation is M5b and needs its own approval. **A2**
+(codebase maintainability and final polish, approved 2026-12-10) is
+implemented: shared `ContentInsetBuilder`, `popOrGo`, `SectionLabel`,
+`StatusCopy`, `Plural`; the paywall split into `PaywallPlans` and
+`PlanComparison`; dead code and `cupertino_icons` removed; the summaries
+average follows the 12-month gate (spec, "A2"). The **final correctness
+task** (approved 2026-12-10) fixed local erasure and account deletion
+failures (confirmed, failed and partial outcomes; leftover files of
+deleted accounts retried at launch), removed the superseded
+`AnalyticsCopy` suggestion wording and added the consolidated final
+review checklist (spec, "Final application review checklist"). CI on
+`0d9fa74` (A2): Flutter CI 48499723245, 1,430 passed, 0 failed, 0
+skipped; Android 48499723221 and iOS 48499723335 green; the final
+correctness task raised `MIN_TESTS` to 1,440, the launcher icons to
+1,442 and the sync retry disposal regression test (`954c863`) to 1,443.
+The final visual review is planned and deferred until resources allow
+(spec, "Final visual review plan"). Not done and not
+allowed without approval: any production RevenueCat, store product or
+transfer setting,
+real purchases, hosted Supabase settings (secure email change, the
+email-change template), backend changes (RevenueCat customer deletion),
+and turning premium enforcement on in any build. M3 added `purchases_flutter`
+12.1.0; no migration or Supabase dashboard change has been made. The M2
+and M3 screens have not been reviewed on a simulator or device.
+CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the first M3 run, 47681704648 on `8117522`, had 3 failing new tests, fixed in `30f657c`); Android APK 47681704637 and iOS Simulator 47681704694 green on `8117522`. All purchase, profile-sync and email-change results are mocked: nothing ran against RevenueCat, the Test Store, Apple sandbox, Google license testing or hosted Supabase.
 
 - The N3 scheduler runs at start-up (it initializes the plugin, never asks
   for permission) and reconciles on triggers. Reminders are off until the
@@ -83,8 +139,10 @@ or premium restrictions.
   debounced). Never switch or destroy a local store around it.
 - Renewal dates come only from `Subscription.billingDatesBetween`. Never add a
   second renewal engine.
-- **Do not integrate** OpenAI or any AI service (Phase 6B), RevenueCat,
-  payments, banking or exchange-rate APIs until asked.
+- **Do not integrate** OpenAI or any AI service (Phase 6B), banking or
+  exchange-rate APIs until asked. RevenueCat is integrated only through
+  `RevenueCatPurchaseProvider` (Phase 8 M3); never add another payment
+  path.
 - No Supabase changes or migrations; never change `Subscription`,
   `SubscriptionCodec` or the synced `reminder` field.
 - Preserve every Phase 5 and 6A rule (offline-first, identity isolation, sync,
@@ -102,7 +160,7 @@ or premium restrictions.
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 📝 M0 revision 2 awaiting approval; nothing implemented |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) implemented, not reviewed on a device; M5a (enforcement) built, disabled by `BILLFERN_ENFORCE_PRO`; A2 (maintainability and polish) implemented; M5b (activation) needs approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -127,6 +185,8 @@ weights and chart styling, using Billfern's tokens and brand.
 | Formatting | `intl` |
 | Local storage | `sembast` (pure-Dart document DB: subscriptions) and `shared_preferences` (small settings), plus `path_provider` |
 | Backend | `supabase_flutter` (auth, RPC, Edge Functions), `flutter_secure_storage` (session in Keychain / Keystore), `http` (request-timeout client), `connectivity_plus` (reconnect signal) |
+| Links and sharing | `url_launcher` (configured help, legal, review, `mailto:` feedback and store-management links) and `share_plus` (data export share sheet), Phase 8 M2 |
+| Payments | `purchases_flutter` 12.1.0 (RevenueCat; Phase 8 M3, behind `RevenueCatPurchaseProvider`; public SDK keys only, from `config/revenuecat.json`) |
 | Notifications | `flutter_local_notifications` 23.0.4 (scheduled by the N3 reconciler) and `timezone` 0.11.2 (direct; bundled `latest_all` IANA database) |
 
 Identifiers: Dart package `billfern` (`package:billfern/…` imports), bundle ID / application ID
@@ -149,7 +209,7 @@ lib/
 │   ├── money/                 # Currency, Money, CurrencyConverter/MoneyConverter, ExchangeRates(+state), ExchangeRateRepository, LocaleCurrency
 │   ├── router/                # app_router.dart (Riverpod provider), app_shell.dart, app_destination.dart
 │   ├── theme/                 # design tokens + AppTheme; import via theme.dart barrel
-│   ├── utils/                 # CurrencyFormatter, DateMath, DateLabels
+│   ├── utils/                 # CurrencyFormatter, DateMath, DateLabels, Plural
 │   └── services/              # (future) notifications, API clients
 ├── features/<feature>/
 │   ├── data/                  # repositories, DTOs, mock sources (when needed)
@@ -160,9 +220,9 @@ lib/
 │       └── providers/         # feature-scoped Riverpod providers
 └── shared/
     ├── widgets/               # reusable design-system components
-    ├── models/                # Subscription, SubscriptionCatalogItem, SubscriptionBranding, BillingCycle, SubscriptionCategory, SubscriptionGlyph, UserProfile
+    ├── models/                # Subscription, SubscriptionCatalogItem, SubscriptionBranding, BillingCycle, SubscriptionCategory, SubscriptionGlyph
     ├── data/                  # SubscriptionRepository + mocks, SubscriptionCatalogRepository, SubscriptionCatalog (search), SubscriptionLogoResolver
-    └── providers/             # clock, subscriptions, catalog + search + branding, current user
+    └── providers/             # clock, subscriptions, catalog + search + branding
 
 assets/
 ├── data/subscription_catalog.json   # generated service catalog (no prices)
@@ -186,6 +246,9 @@ tool/ci/                             # CI helpers: synthetic users, function pro
 - `appRouterProvider` exposes the `GoRouter`. Add auth and onboarding redirects there later.
 - Tabs use `NoTransitionPage`. Pushed routes use the theme's Cupertino transition.
 - Tapping the active tab again resets it to its root (`goBranch(initialLocation: true)`).
+- Back buttons use `context.popOrGo(fallback)` (`core/router/back_navigation.dart`):
+  back when there is a previous screen, else the fallback (a screen opened from a
+  notification, a deep link or a restored route).
 
 ### State
 
@@ -238,8 +301,10 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
 - **`Subscription` equality is by value** (all fields). Riverpod only notifies when
   `==` changes, so id-only equality would hide edits. Use `id` for identity.
 - **History-safe dates:**
-  - `startedOn` is when spending starts counting. For new subscriptions it's the day
-    they were added, so the history chart isn't invented.
+  - `startedOn` is when spending starts counting. The form's "Paying since"
+    (A1.2) sets it: today by default, any date from 2000 to today, never a future
+    date (a stored later date is accepted unchanged on edit). Earlier months are
+    **estimated** from the billing terms, never recorded as payments.
   - `billingAnchor` is a known billing date that renewals are computed from. Edits
     move only this.
   - `pausedOn` and `pauseHistory` (`PausePeriod`s): `isBilledInMonth` counts a month
@@ -258,6 +323,12 @@ preferredCurrencyProvider + exchangeRatesProvider → moneyConverterProvider ─
     lists, renewals, projections, categories and current totals, but still count in
     the months before `endedOn`. `isActive` is false for them. Use `isPaused` and
     `isEnded` rather than reading `status` directly.
+  - **Ended subscriptions in the UI (A1.1):** the list's Ended filter
+    (`StatusFilter.ended`; All is current only), a read-only details view
+    (`endedSubscriptionByIdProvider`, `SubscriptionHistorySummary`,
+    `EndedCopy`) and `SubscriptionsNotifier.removeFromHistory` (ended
+    records only, through the repository's normal delete). `delete`
+    returns a `DeleteOutcome` (`ended` or `removed`).
   - `subscriptionHistoryProvider` = current plus ended subscriptions. **History
     calculations** (the hero's previous month, the trend chart, year to date) use it.
     Everything else uses `subscriptionsProvider`.
@@ -324,8 +395,8 @@ source, and no local operation waits for the network.
   `SupabaseSyncRemote` also caps each call at 20 s. Regression tests:
   `test/features/sync/sync_reconnect_test.dart`.
 - **Identity-scoped storage** (`shared/data/local_store.dart`): one sembast file per
-  identity, holding subscriptions, sync state (accounts) and Phase 6A insight
-  state. The guest uses `billfern.db` (unchanged, so existing installs keep their
+  identity, holding subscriptions, sync state (accounts), Phase 6A insight
+  state, Phase 7 reminder settings and the Phase 8 membership cache. The guest uses `billfern.db` (unchanged, so existing installs keep their
   data). Each account uses `billfern_account_<userId>.db`.
   - `activeLocalStoreProvider` (`LocalStoreController`) opens the new file before
     swapping, serializes switches, and closes the old file.
@@ -421,8 +492,16 @@ source, and no local operation waits for the network.
     the service-role key server-side, validates the JWT, needs a confirmation phrase,
     and cascades through foreign keys to `auth.users`. It then destroys the account's
     local file.
-  - `eraseThisDevice` erases the current identity's file. For an account, data is
-    downloaded again from the cloud.
+  - `eraseThisDevice` erases the current identity's file and returns whether
+    that is confirmed. For an account, data is downloaded again from the cloud.
+  - **Failures** (final correctness task): `LocalStoreController.destroy` never
+    throws, returns whether the file is gone, and always leaves a fresh guest
+    store (or none) active, never the closed one. A refused erase reopens the
+    same identity. `deleteAccount` throws only when the server didn't delete;
+    otherwise it signs out and returns `AccountDeletion.complete` or
+    `localDataPending`, recording the file in `PendingErasures`, which `main`
+    retries before opening the initial store. Messages are in `ErasureCopy`;
+    never report an erasure that wasn't confirmed.
   - `DataExportService` builds a portable JSON export (architecture only).
 - **Database rules** (SQL):
   - Supabase's **default privileges grant ALL**, including `TRUNCATE` (which RLS
@@ -522,9 +601,9 @@ source, and no local operation waits for the network.
 
   When there is no data at all, it shows `EmptyStateCard` with "Add subscription" and
   "Explore sample data".
-- **Known limitations:** history starts when a subscription is added (there's no
-  backfill), ended records can't be erased from the UI yet, and paused subscriptions
-  are never projected.
+- **Known limitations:** history before "Paying since" doesn't exist, past months
+  are estimates at the recorded terms, and paused subscriptions are never projected. Ended records can be
+  removed from history (A1.1).
 
 ### Insights (Phase 6A, `features/insights/`)
 
@@ -793,8 +872,8 @@ action.
     read without prompting).
     CI on `370f21a`: Flutter CI 47560962844 (push) and 47560966881 (pull request), 976 passed, 0 failed, 0 skipped; Android APK 47560962815 and iOS Simulator 47560962995 green.
   - Small copy drawn directly on the gradient uses
-    `AppColors.textMutedOnGradient` (textMuted is below 4.5:1 on the
-    darker gradient stops).
+    `AppColors.textMutedOnGradient` (written when textMuted was below
+    4.5:1 there; since A1.5 textMuted itself is at least 4.6:1).
   - CI on `5e48e6a`: Flutter CI 47403945742 (push) and 47403959387 (pull request): 972 passed, 0 failed, 0 skipped; iOS Simulator build 47403959420 and Android APK 47403959407 green (the Android run was re-run after a Maven Central 429).
     Not reviewed on a simulator or device; runtime checks are the N6 plan.
 
@@ -1040,6 +1119,235 @@ action.
   remote-notification mode, and that the plugin and device channel are
   linked. A build is not proof of delivery.
 
+### Membership (Phase 8 M1 and M2, `features/membership/`)
+
+**Enforcement is built, disabled (M5a).** Every build behaves as before:
+nothing is restricted unless built with `BILLFERN_ENFORCE_PRO=true`, and
+no build configuration sets it (a test checks). Spec sections 4, 5, 9,
+9.6, 14 and 17 ("M2 implementation", "M5a implementation").
+
+- **M5a gates** (`presentation/providers/pro_access_providers.dart`,
+  `presentation/widgets/pro_gate.dart`, `subscription_limit_sheet.dart`,
+  `pro_gate_copy.dart`):
+  - One decision point: `proGateProvider(feature)` (allowed whenever
+    `proEnforcementProvider` is false, else `proFeatureAccessProvider`)
+    and `subscriptionLimitGuardProvider` (the limit check for an action
+    against the latest list). **Never read the flag anywhere else.**
+    `proFeatureAccessProvider` and `subscriptionLimitProvider` stay for
+    display (My membership, the usage meter).
+  - `ProGate(feature:, child:, embedded:)` shows the child or the
+    `ProGateCard` ("Included with Billfern Pro", one-sentence reason,
+    "See Billfern Pro"; unverified: "Couldn't confirm your membership"
+    with "Try again", never hiding data). A `null` feature means a free
+    option (`FeatureAccess.forTrendPeriod` / `forUpcomingWindow`).
+    `ProGatedPage` gates whole routes (Insights, insight details, budget
+    editor) in `app_router.dart`; `openProArea` sends "See all insights"
+    to the plans for Free members only. Placed at: the 12-month trend
+    figures, the Yearly summaries group, category drill-down, the 90-day
+    window, suggestions beyond the first, the Insights routes and the
+    scenario sheet; the summaries card's period average shows "—" with
+    `ProGateCopy.shortTitle` when its period is gated (A2). Add new gates
+    only through these widgets and `proGateProvider`.
+  - Free limit: `SubscriptionsNotifier.add` and `resume` run one at a
+    time, check `subscriptionLimitGuardProvider` against the
+    repository's latest list and return the `LimitDecision` (refused →
+    nothing saved). The UI calls `canAddSubscription` before opening the
+    add flow and `showSubscriptionLimitSheet` on a refusal. Sync pulls,
+    guest import, conflict resolution, edits, pauses and deletes never go
+    through the check. Adding from sample mode counts personal data.
+  - Never gated: reminders and the notification centre, sync, export,
+    erase, sign out, account deletion, existing records, the dashboard's
+    top-insight preview, sample mode.
+
+- **M2 screens:** `MembershipScreen` (`/settings/membership`,
+  `AppRoutes.membership`) and `PaywallScreen` (`/membership/upgrade`,
+  `AppRoutes.upgrade`, root navigator). All wording in `MembershipCopy`
+  (generated from `FeatureAccess` and `SubscriptionLimit`; tests ban
+  trials, urgency, reviews, guarantees and AI claims). Widgets in
+  `membership_widgets.dart` (`MembershipStatusCard`, `UsageMeter`,
+  `PlanFeatureList`, `OwnershipNote`, `DevelopmentPreviewBadge`).
+  - Show only what the provider verified: a missing period, date or
+    store is omitted. A pending purchase is never Pro. Cancelled Pro
+    keeps access until its end date.
+  - Prices come only from `MembershipOffer`s (`loadOffers` →
+    `OffersLoaded` / `OffersUnavailable` / `OffersFailed`); the
+    per-month equivalent uses `MembershipPricing` (micros → `Money`, one
+    rounding), formatted like the store's string with
+    `CurrencyFormatter.formatLike` (omitted if it can't be matched; A1.7),
+    and the saving `MembershipSavings` (same currency only).
+    Never parse price labels, never hard-code production prices.
+  - Without a provider (production today): no price, purchase disabled
+    with an explanation, no Restore or Manage.
+  - `managementUrl()` → `openMembershipManagement` (provider link via
+    `linkOpenerProvider`, else store guidance).
+  - The account deletion sheet adds `MembershipCopy.deletionNotice`
+    while Pro is active (spec 12.2).
+- **M3 RevenueCat** (`data/revenuecat/`, spec 17 "M3 implementation"):
+  - `RevenueCatPurchaseProvider` over the `RevenueCatSdk` wrapper
+    (`PluginRevenueCatSdk`; tests use `FakeRevenueCatSdk`). App User ID =
+    Supabase user UUID; guests are never identified; configured lazily
+    (account id, or anonymous only for a guest's plans screen); `logIn`
+    on account changes, **never `logOut`**. Every purchase, restore,
+    read and listener update checks the SDK's App User ID and an epoch;
+    a mismatch is `accountRequired`.
+  - `RevenueCatMapping`: entitlement `pro`; active past expiry →
+    `storeUnavailable` (offline policy decides); failed signature →
+    `verificationFailed`; refunds look like expiry; `requestDate` is
+    never a server clock. Offers: current offering's monthly and annual
+    packages, store prices only.
+  - `RevenueCatConfig` (`BILLFERN_BILLING` = `store` | `testStore`,
+    `REVENUECAT_APPLE_API_KEY`, `REVENUECAT_GOOGLE_API_KEY`,
+    `REVENUECAT_TEST_STORE_API_KEY`): refuses `sk_` keys, wrong
+    prefixes, placeholders and Test Store outside debug builds. No key
+    → `null` → `UnavailablePurchaseProvider`.
+    `purchaseProviderProvider` = preview ?? `storePurchaseProviderProvider`
+    (set in `main`) ?? unavailable.
+  - `BillingEnvironment` (`unavailable`, `developmentPreview`,
+    `testStore`, `store`) and `EntitlementSnapshot.isSandbox` drive the
+    labels (`MembershipCopy.environmentLabel`).
+  - **Account required** (`PurchaseProvider.requiresAccount`): a guest is
+    `FreeMembership(accountRequired)` with `MembershipView.requiresSignIn`
+    and no provider call; purchase and restore return
+    `failed(accountRequired)`. The UI calls `startPurchaseSignIn`
+    (explanation sheet → `AppRoutes.signIn(returnTo:
+    AppRoutes.upgradeFor(plan))` → guest-data consent via
+    `importGuestDataThen` → plans with the plan kept). Never start a
+    payment automatically.
+  - Recommended RevenueCat restore behaviour: "Keep with original App
+    User ID" (not applied; needs approval). Never change external
+    RevenueCat or store settings without approval.
+- **Development preview:** `PreviewPurchaseProvider`
+  (`--dart-define=BILLFERN_PURCHASE_PREVIEW=success|pending|cancel|error`,
+  `null` in release builds) with fixture offers €2.99 / €19.99; every
+  simulated state (also `BILLFERN_PRO_OVERRIDE`) is labelled
+  "Development preview" (`PurchaseProvider.isDevelopmentPreview`,
+  `MembershipView.isDevelopmentPreview`).
+
+- **Domain** (pure): `EntitlementSnapshot` (what the provider verified),
+  `MembershipState` (sealed: `ProMembership(source: confirmed | cached |
+  offlineGrace)`, `FreeMembership(reason)`, `UnknownMembership(reason)`;
+  only Pro unlocks), `PurchaseActivity` kept **separate** (pending never
+  unlocks Pro; a cancelled store sheet never changes the membership).
+- **`MembershipPolicy`**: the approved 7-day offline grace after the
+  stored `expiresAt`, only for a previously verified active Pro, never
+  over a known expired or revoked state, never restarted, guarded by a
+  per-identity clock high-water mark (server time resets it). It is not
+  tamper-proof; never claim otherwise. Not the provider's cache and not
+  the stores' billing grace (`BillingIssue`).
+- **`FeatureAccess`** is the single place for Free/Pro decisions
+  (`ProFeature`, `AccessDecision` with `requiresPro` or
+  `membershipUnverified`; sample mode demonstrates everything).
+  **`SubscriptionLimit`**: five **active** (not paused or ended);
+  only add, resume and reactivate are counted; incoming synced records,
+  guest import and conflict resolution are never rejected; never
+  delete, hide or lock. When enforced, evaluate inside the serialized
+  write against the latest list.
+- **`PurchaseProvider`** interface; the default
+  `UnavailablePurchaseProvider` is never Pro (Free with
+  `purchasesUnavailable`, no listeners). Tests use
+  `FakePurchaseProvider` (`test/features/membership/`). Accounts use the
+  Supabase user id (`PurchaseIdentity`, never printed), guests the
+  anonymous identity; never an email or a name. RevenueCat comes in M3,
+  after the restore/transfer cases in spec 9.5 are approved.
+- **Cache**: `LocalStore.membership` (`membership_state` store in the
+  identity's own file, strict `MembershipCacheCodec`), device-local,
+  never synced, erased with the file.
+- **`MembershipController`** (`membershipProvider`): follows
+  `activeLocalStoreProvider`; each identity starts from **its own**
+  cache (loading if none), then identify → refresh through the
+  `MembershipOperationQueue`; a generation **and** active-store check
+  (`_isCurrent`) drops answers, purchases and restores that outlive an
+  identity change (Riverpod rebuilds lazily, so the generation alone
+  leaves a window right after a store switch). Refreshes on start-up,
+  identity change, resume (`MembershipLifecycleObserver` in `app.dart`),
+  an offline → online transition, and provider updates. Never touches
+  subscriptions.
+- **Time passing (M4):** one timer per generation
+  (`membershipTimerFactoryProvider`, overridden in tests) waits for the
+  stored verification's next boundary (`MembershipPolicy.nextChange`):
+  confirmed → cached after 15 minutes (no request), one request when the
+  paid period ends (offline grace if it fails), "verification needed" when
+  grace ends; local checks at most every 12 hours. Failed purchases and
+  restores re-evaluate with `MembershipPolicy.current`. Cancelled on every
+  rebuild and on disposal. Never show "confirmed" beyond the answer it came
+  from.
+- Debug override: `--dart-define=BILLFERN_PRO_OVERRIDE=pro|free|expired|unknown`,
+  ignored in release builds.
+
+### Profile, Settings and support (Phase 8 M2)
+
+Spec section 17 ("M2 implementation"). Not reviewed on a simulator or
+device.
+
+- **Profile** (`features/profile/`): an optional display name per
+  identity in `LocalStore.profile` (store `profile` in the identity's own
+  file), synced for accounts (M3) to Supabase user metadata
+  `display_name` through `ProfileRemote` (`SupabaseProfileRemote`;
+  `profileRemoteProvider`, `null` in tests and local-only builds).
+  Saves are local first and marked `pendingSync`; `ProfileController.sync`
+  runs on activation, after saves, on resume and on reconnect, outside
+  the save queue, applying a result only if the record and identity are
+  unchanged. Conflict rule: pending local edit wins, else the account's
+  value; an unsynced M2 name is uploaded when the account has none.
+  `profileSyncStatusProvider` (`localOnly`, `pending`, `syncing`,
+  `synced`, `failed`) drives `ProfileCopy.storageNote`, worded with the
+  shared `SyncWording` vocabulary (A1.4; also `syncPhaseLabel`). Metadata is never
+  used for authorization or sent to RevenueCat. `DisplayName.check` trims, collapses whitespace,
+  allows any script and emoji, at most 50 grapheme clusters, refuses
+  control and bidirectional-override characters; empty removes the name.
+  `ProfileController` (`profileProvider`) serializes saves and returns
+  `saved`, `unchanged`, `invalid`, `stale` or `failed`, checking the
+  generation **and** the active store like `MembershipController`.
+- **`currentProfileProvider`** is the single source for the dashboard
+  greeting and avatar, the Settings profile card and the profile screen.
+  Never use the email as a name. It hides the name while the auth state
+  and the active store disagree (mid sign-in or sign-out). The old
+  `currentUserProvider` and the "Alex Morgan" mock are gone.
+- **`ProfileScreen`** (`/settings/profile`, `AppRoutes.profile`): Save,
+  Cancel, Remove name (confirmed), unsaved-change guard (`PopScope` and
+  the back button), read-only sign-in email, guest sign-in link; an
+  identity change while open replaces the field and shows a notice. No
+  password or photo upload. Wording in `ProfileCopy`.
+- **Email change** (M3, `features/account/`): `EmailChangeScreen`
+  (`/settings/profile/email`, `AppRoutes.emailChange`),
+  `EmailChangeController` (`emailChangeProvider`) over
+  `EmailChangeGateway` (`SupabaseEmailChangeGateway`: `updateUser`,
+  `verifyOTP(type: emailChange)` per address, `resend`). Both addresses
+  confirm; the email in the app changes only through
+  `AuthController.accountUpdated` after Supabase returns the new user.
+  Hidden unless `BILLFERN_EMAIL_CHANGE=true` and a gateway exists
+  (`emailChangeEnabledProvider`); keep it off until the two hosted
+  settings (spec 17, M3) are approved.
+- **Settings** (`SettingsScreen`, non-lazy `SingleChildScrollView` so
+  every row exists for tests and screen readers): ACCOUNT (profile card,
+  My membership row, `AccountSyncSection`), PREFERENCES, SUPPORT (only
+  configured rows), ABOUT (version row when the platform reports it,
+  About card), DATA & SECURITY (Export my data, `LocalDataSection`,
+  `AccountSecurityActions`: Sign out and Delete account with their
+  existing confirmations). Rows use `SettingsRow` / `SettingsGroup`
+  (`features/settings/presentation/widgets/`) under shared `SectionLabel`s;
+  external rows announce "opens outside Billfern". Never add "Coming
+  soon" rows.
+- **Support** (`features/support/`): `SupportLinks` from build defines
+  `BILLFERN_SUPPORT_EMAIL`, `BILLFERN_HELP_URL`, `BILLFERN_PRIVACY_URL`,
+  `BILLFERN_TERMS_URL`, `BILLFERN_APP_STORE_ID`,
+  `BILLFERN_PLAY_STORE_LISTED` (https only, no credentials; nothing
+  configured by default, so the rows are hidden). Never invent a
+  destination. `LinkOpener` (`linkOpenerProvider`, `url_launcher`,
+  external application). The feedback sheet (`showFeedbackSheet`) opens
+  the user's mail app with the kind, the typed message and, unless
+  switched off, the visible app-version line; nothing else is attached.
+  Rate Billfern opens the store's review page only when tapped (no
+  automatic prompt, no `in_app_review`).
+- **Export**: `dataExportActionProvider` shares the identity's personal
+  subscriptions (never sample data) as the `DataExportService` JSON via
+  `DataExportSharer` (`share_plus`, temporary file); tests override
+  `dataExportSharerProvider`.
+- **App version**: `AppInfoGateway` (`core/platform/app_info.dart`),
+  method `appVersion` on the existing `com.billfern.app/device` channel
+  (iOS `CFBundleShortVersionString` / `CFBundleVersion`, Android package
+  info). `null` hides the row (tests, desktop).
+
 ### Multi-currency
 
 - **Each subscription has its own currency** (`Subscription.currencyCode`, required) and
@@ -1099,8 +1407,20 @@ action.
     missing.
   - **Never crop, recolour or edit it in code**, and never put it in
     `assets/logos/`. That folder is for third-party service logos only.
-  - The launcher icon will use a separate symbol-only asset, not yet supplied.
-    Don't generate one from this logo.
+  - **Launcher icons** come from the approved symbol
+    `assets/branding/billfern_icon_foreground.png` on `#08061A`, generated by
+    `tool/branding/build_launcher_icons.py` (Pillow only; rerun it after the
+    artwork changes, never edit the outputs by hand). iOS: every
+    `AppIcon.appiconset` size, opaque and full-bleed (iOS masks the corners).
+    Android: legacy `ic_launcher` and `ic_launcher_round`, an adaptive icon
+    in `mipmap-anydpi-v26` (foreground inside the 66 dp safe circle,
+    background `@color/ic_launcher_background`) and a monochrome themed
+    layer. `billfern_app_icon.png` is the visual reference only: its tile
+    has pre-rounded corners on a black border, so it isn't used directly.
+    Only `billfern_logo.png` is bundled in the app (`pubspec.yaml`); the
+    icon sources are not. `test/platform/launcher_icons_test.dart` checks
+    the sizes, opacity and wiring; the native CI jobs check packaging.
+    Never derive an icon from the logo.
   - Used in: the welcome screen (168 px), the dashboard header
     (`AppSizes.brandMarkHeader`) and the Settings About card
     (`AppSizes.brandMarkAbout`).
@@ -1110,8 +1430,9 @@ action.
   - The router redirects to `/welcome` until onboarding is complete, and away
     from it afterwards (`refreshListenable`).
   - `WelcomeScreen` offers "Get started" (personal mode) or "Explore with sample
-    data". Add future steps such as currency, reminders and account to
-    `OnboardingStep`.
+    data", and confirms the display currency in place (A1.8: "Totals in … ·
+    Change" opens `showCurrencyPicker`; no extra step). Add future steps such as
+    reminders and account to `OnboardingStep`.
 - **Tests:** `baseTestOverrides` plus `preferenceOverrides(mode:, onboarded:)`, or
   `pumpBillfern(onboarded: false)` to test the welcome flow.
 
@@ -1131,7 +1452,7 @@ action.
   domains, ignoring case, accents and punctuation ("+" matches "plus"). Ranking is
   exact, then prefix, word prefix, alias and substring. Empty queries return popular
   services. Providers: `catalogQueryProvider` (Notifier: text and category),
-  `catalogSearchResultsProvider`, `popularCatalogItemsProvider`.
+  `catalogSearchResultsProvider` (an empty query returns the popular services).
 - **Add and edit flow** (`features/subscriptions/`):
   - **Screens:** `AddSubscriptionScreen` (search, popular grid, category pills,
     "Create custom subscription") leads to `SubscriptionFormScreen` (`.catalog`,
@@ -1208,8 +1529,8 @@ Add a token if one is missing. Brand colours inside mock data are the only excep
 | `cream` | #F5EFEB | Gradient, soft containers |
 | `surface` | #FFFFFF | Cards and sheets |
 | `secondaryText` / `textSecondary` | #85858D | **Large text (≥18px, or ≥14px bold), icons and hints only** (3.7:1) |
-| `textMuted` | #6B6B73 | AA-compliant small secondary copy |
-| `successStrong` / `dangerStrong` | #17725F / #C2363B | Status text on light surfaces |
+| `textMuted` | #66666E | AA-compliant small secondary copy, also directly on the gradient (≥ 4.6:1; A1.5) |
+| `successStrong` / `dangerStrong` | #17725F / #B93338 | Status text on light surfaces and the gradient |
 
 ### Accessibility rules
 
@@ -1246,7 +1567,6 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `ConversionNote` | Caption labelling converted totals as estimates, or warning about stale or missing rates |
 | `TrendBadge` | Spending-change pill (decrease is mint/good, increase is coral/bad), with an `onDark` mode |
 | `PressableScale` | Shared tap affordance: press-scale and selection haptic, used instead of ink ripples |
-| `PlaceholderView` | "Coming soon" state for unfinished destinations |
 | `EmptyStateCard` | Empty or no-results card: icon tile, title, message, action buttons |
 | `ScreenHeader` / `CircleIconButton` | Title row with a circular back button and trailing action |
 | `SearchField` | Pill search input with clear button |
@@ -1256,7 +1576,10 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `showConfirmationSheet()` | Bottom-sheet confirmation (destructive variant for delete) |
 | `SampleDataBanner` | Visible whenever sample data is shown, with "Exit" |
 | `FadeSlideIn` | Subtle staggered entrance (fade and 16 px rise). Respects reduced motion |
-| `showComingSoon()` | Snackbar for actions whose flow isn't built yet |
+| `showStatusMessage()` / `StatusCopy` | Snackbar about the outcome of something the user did ("Netflix added.", `StatusCopy.saveFailed`). Use it instead of calling `ScaffoldMessenger` directly. Never for unbuilt features: hide those instead (A1.6 removed `showComingSoon` and `PlaceholderView`) |
+| `ContentInsetBuilder` | The screen's horizontal inset: `screenHorizontal` on phones, centring content at `AppSizes.contentMaxWidth` on wide screens (`insetFor(width)` when a `LayoutBuilder` is needed anyway) |
+| `SectionLabel` | Capitalised section label on the background, announced as a header (Settings, notification screens) |
+| `ProfileAvatar` | The person's initials on the midnight gradient, or a neutral person icon (`neutral-avatar` key) without a name; decorative |
 
 ### Dashboard widgets (`lib/features/dashboard/presentation/widgets/`)
 
@@ -1280,7 +1603,9 @@ Layout notes:
 - The shell's `GradientScaffold` uses `extendBody: true`. Inside tab screens, read
   `MediaQuery.paddingOf(context).bottom` to clear the floating nav.
 - Wrap tab content in `SafeArea(bottom: false)`, and apply the bottom inset as list padding.
-- Use `AppSpacing.screenHorizontal` (20) for the horizontal screen inset.
+- Use `ContentInsetBuilder` for the horizontal screen inset (`AppSpacing.screenHorizontal`,
+  20, on phones). Never repeat the `max(…, (width - contentMaxWidth) / 2)` sum.
+- Plural wording goes through `Plural.noun` / `Plural.count` (`core/utils/plural.dart`).
 
 ## Coding conventions
 
@@ -1296,6 +1621,52 @@ Layout notes:
   and format only through `CurrencyFormatter`. Never hardcode currency symbols.
 - Never commit secrets or API keys. Future keys belong in `--dart-define` or env config, never in source.
 - Don't modify platform folders (`ios/`, `android/`, …) unless the task requires it.
+
+## Code quality standards (permanent, 2026-12-09)
+
+Billfern should stay a clean, consistent, minimalist codebase that its owner
+can open, understand and confidently change. These rules apply to all code,
+existing and future.
+
+**Clean architecture**
+- Follow the feature-first layout above. Each file has one clear
+  responsibility.
+- Keep screens, reusable widgets, business logic, state (Riverpod) and data
+  access separate. Screens compose components; they don't hold business
+  logic or calculations.
+- Avoid monolithic files. Review any file over **300 lines** for a simpler
+  shape, but don't split cohesive code into tiny files for the sake of it.
+
+**Simplicity and readability**
+- Prefer simple functions and straightforward code over abstractions.
+  Add a layer only when it removes real duplication or risk.
+- Avoid deep nesting and clever expressions; return early.
+- Use descriptive names for variables, functions and classes.
+- Keep async flows and error handling linear and easy to follow.
+- Comment the *why* of important decisions, never the obvious *what*.
+- No new dependency without a clear need (see Tech stack).
+
+**Reusable components**
+- Check `lib/shared/widgets/` and the feature's `widgets/` before creating
+  a component. Reuse buttons, cards, forms, status messages, sheets,
+  loading and error states.
+- Extract a widget into its own file only when it is genuinely reused.
+  Feature-specific components stay in their feature.
+- Centralize repeated business logic and calculations (one source per
+  rule: money in `SpendingCalculator`, access in `FeatureAccess` and the
+  gate providers).
+- Use design tokens only (see Design system).
+
+**Maintainability**
+- Consistent naming and file organization; follow the existing Riverpod
+  and GoRouter patterns.
+- Remove unused code, imports and outdated comments in the files you
+  touch.
+- Readable over clever. One operation per function.
+- Business logic must be testable without widgets.
+- Large refactors are their own approved task. When a change touches a
+  file, make focused improvements there and record unrelated refactoring
+  opportunities in the phase specification instead of rewriting.
 
 ## Testing and validation
 
@@ -1326,6 +1697,13 @@ flutter test
 - `test/features/dashboard/dashboard_screen_test.dart` includes a **layout overflow
   sweep** (iPhone SE, 13 mini, 16 and 16 Pro Max, at 1.0× and 1.35× text). Extend it
   when adding sections.
+- `test/features/a1_layout_accessibility_test.dart` (A1.5) sweeps Home,
+  Subscriptions, details (current and ended), the form, Settings, Profile, My
+  membership, Plans and Sign in on iPhone SE and 16 Pro Max at 1.0×, 1.35× and
+  2.0× text with a long name and large amounts, failing with the full layout
+  error, and checks tap targets, labels and text contrast. Add new screens to
+  it. Header rows that pair a label with a control use `Wrap`, so the control
+  moves to the next line at large text.
 - Provider/domain tests assert cross-component consistency (hero = chart's last bar =
   sum of categories). Keep them green when changing calculations.
 - Analytics tests (`test/features/analytics/`):

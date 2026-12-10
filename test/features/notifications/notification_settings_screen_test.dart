@@ -185,7 +185,7 @@ void main() {
     ) async {
       await _pump(tester, open: false);
       await openTab(tester, AppDestination.settings);
-      expect(find.text('Premium plans are coming soon.'), findsOneWidget);
+      expect(find.text('PREFERENCES'), findsOneWidget);
       await tapVisible(tester, find.bySemanticsLabel('Renewal reminders, Off'));
       expect(find.byType(NotificationSettingsScreen), findsOneWidget);
       expect(find.text("Get a heads-up before you're charged"), findsOneWidget);

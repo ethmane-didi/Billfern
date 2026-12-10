@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:intl/intl.dart';
+import 'package:intl/number_symbols_data.dart';
 
 import '../money/money.dart';
 
@@ -49,6 +50,75 @@ abstract final class CurrencyFormatter {
       decimalDigits: digits,
     ).format(money.majorUnits);
     return _spaceAlphabeticSymbol(formatted, currency.symbol);
+  }
+
+  /// Formats [amount] the way [template] shows [reference]: same symbol,
+  /// spacing, separators and position (store price strings follow the
+  /// storefront, not the device). For example, with the template
+  /// `US$ 79,99` for 79.99 USD, 6.67 USD becomes `US$ 6,67`.
+  ///
+  /// The amount always comes from [amount]; the template is never read as
+  /// a number. It only has to contain [reference]'s digits in some locale's
+  /// format (the device's [locale] first). `null` when the currencies
+  /// differ or no locale's digits appear exactly once as a whole number in
+  /// the template; callers then show no derived figure rather than mixing
+  /// formats.
+  static String? formatLike(
+    Money amount, {
+    required String template,
+    required Money reference,
+  }) {
+    if (amount.currencyCode != reference.currencyCode) return null;
+    final normalized = _normalizeSpaces(template);
+    final digits = reference.currency.decimalDigits;
+    String number(String locale, Money money) => _normalizeSpaces(
+      NumberFormat.decimalPatternDigits(
+        locale: locale,
+        decimalDigits: digits,
+      ).format(money.majorUnits),
+    );
+
+    final tried = <String>{};
+    for (final locale in [_locale, ...numberFormatSymbols.keys]) {
+      final key = Intl.canonicalizedLocale(locale);
+      if (!tried.add(key)) continue;
+      final target = number(locale, reference);
+      final index = _wholeOccurrence(normalized, target);
+      if (index == null) continue;
+      return normalized.replaceRange(
+        index,
+        index + target.length,
+        number(locale, amount),
+      );
+    }
+    return null;
+  }
+
+  static String _normalizeSpaces(String text) =>
+      text.replaceAll(RegExp('[\u00A0\u202F\u2009]'), ' ').trim();
+
+  /// The only index of [target] in [text] that isn't part of a longer
+  /// number, or `null`.
+  static int? _wholeOccurrence(String text, String target) {
+    bool isDigit(int i) =>
+        i >= 0 && i < text.length && '0123456789'.contains(text[i]);
+    bool isSeparator(int i) =>
+        i >= 0 && i < text.length && ".,'’ ".contains(text[i]);
+    int? found;
+    var start = text.indexOf(target);
+    while (start != -1) {
+      final end = start + target.length;
+      final joinedBefore =
+          isDigit(start - 1) || (isSeparator(start - 1) && isDigit(start - 2));
+      final joinedAfter =
+          isDigit(end) || (isSeparator(end) && isDigit(end + 1));
+      if (!joinedBefore && !joinedAfter) {
+        if (found != null) return null;
+        found = start;
+      }
+      start = text.indexOf(target, start + 1);
+    }
+    return found;
   }
 
   /// Splits a formatted amount at its decimal separator so the parts can be

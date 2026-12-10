@@ -5,7 +5,6 @@ import 'package:billfern/core/money/money.dart';
 import 'package:billfern/core/utils/currency_formatter.dart';
 import 'package:billfern/features/analytics/domain/analytics_models.dart';
 import 'package:billfern/features/analytics/domain/smart_suggestion_engine.dart';
-import 'package:billfern/features/analytics/presentation/analytics_copy.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:billfern/shared/models/overlap_group.dart';
 import 'package:billfern/shared/models/subscription.dart';
@@ -65,7 +64,7 @@ void main() {
     expect([for (final s in overlap.cancel) s.name], ['Apple Music']);
     expect(overlap.monthlySavings, const Money(1099, 'USD'));
     expect(overlap.yearlySavings, const Money(13188, 'USD'));
-    expect(AnalyticsCopy.suggestionTitle(overlap), '2 music services');
+    expect(overlap.overlapGroup, OverlapGroup.musicStreaming);
   });
 
   test('multiple streaming services compare across currencies', () {
@@ -82,7 +81,7 @@ void main() {
     expect(overlap.keep!.name, 'Viaplay'); // NOK 199 ≈ $18.43
     expect(overlap.monthlySavings, const Money(1549, 'USD'));
     expect(overlap.isEstimate, isFalse);
-    expect(AnalyticsCopy.suggestionTitle(overlap), '2 streaming services');
+    expect(overlap.category, SubscriptionCategory.entertainment);
   });
 
   test('the same service twice is a potential duplicate', () {
@@ -93,10 +92,6 @@ void main() {
     final duplicate = _ofKind(result, SuggestionKind.duplicateService).single;
     expect(duplicate.keep!.id, 'n2');
     expect(duplicate.monthlySavings, const Money(1000, 'USD'));
-    expect(
-      AnalyticsCopy.suggestionMessage(duplicate),
-      contains('separate accounts on purpose'),
-    );
   });
 
   test('annual renewals within 60 days are flagged with the date', () {
@@ -198,10 +193,9 @@ void main() {
         SuggestionKind.overlappingServices,
       ).single;
       expect(overlap.overlapGroup, OverlapGroup.videoStreaming);
-      expect(AnalyticsCopy.suggestionTitle(overlap), '2 streaming services');
     });
 
-    test('new groups beyond the Phase 4 categories use the group noun', () {
+    test('new groups beyond the Phase 4 categories are recognised', () {
       final overlap = _ofKind(
         _suggest([
           _sub(
@@ -220,7 +214,6 @@ void main() {
         SuggestionKind.overlappingServices,
       ).single;
       expect(overlap.overlapGroup, OverlapGroup.aiAssistant);
-      expect(AnalyticsCopy.suggestionTitle(overlap), '2 AI assistant services');
     });
   });
 
@@ -247,37 +240,5 @@ void main() {
     expect(_ofKind(result, SuggestionKind.overlappingServices), hasLength(1));
     // Overlap cancels Tidal and s2; largest (Spotify s1, 36%) cancels s1.
     expect(result.monthlyPotential, const Money(1199 + 999 + 1099, 'USD'));
-  });
-
-  test('wording never claims usage or that something is unnecessary', () {
-    final result = _suggest([
-      _sub('Spotify', 1199, category: SubscriptionCategory.music),
-      _sub('Apple Music', 1099, category: SubscriptionCategory.music),
-      _sub('Notion', 1000, catalogId: 'notion', id: 'n1'),
-      _sub('Notion', 1000, catalogId: 'notion', id: 'n2'),
-      _sub(
-        'Lightroom',
-        11988,
-        cycle: BillingCycle.yearly,
-        anchor: DateTime(2026, 12, 10),
-      ),
-    ]);
-    expect(result.items, isNotEmpty);
-    for (final item in result.items) {
-      final text =
-          '${AnalyticsCopy.suggestionTitle(item)} '
-                  '${AnalyticsCopy.suggestionMessage(item)}'
-              .toLowerCase();
-      for (final banned in [
-        'unused',
-        "haven't used",
-        'not used',
-        'unnecessary',
-        "don't use",
-        'ai ',
-      ]) {
-        expect(text, isNot(contains(banned)), reason: text);
-      }
-    }
   });
 }

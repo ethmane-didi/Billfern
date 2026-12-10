@@ -13,6 +13,7 @@ import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/buttons/secondary_button.dart';
 import '../../../../shared/widgets/choice_pill.dart';
 import '../../../../shared/widgets/settings_toggle_row.dart';
+import '../../../../shared/widgets/status_message.dart';
 import '../../data/notification_gateway.dart';
 import '../../domain/notification_preferences.dart';
 import '../../domain/reminder_override.dart';
@@ -159,11 +160,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (result == ReminderSaveResult.failed) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text(SubscriptionReminderCopy.saveFailed)),
-        );
+      showStatusMessage(context, SubscriptionReminderCopy.saveFailed);
     }
   }
 
