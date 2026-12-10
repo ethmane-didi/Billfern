@@ -5,6 +5,7 @@ import '../../../../core/money/money.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../membership/domain/feature_access.dart';
 import '../../../membership/presentation/pro_gate_copy.dart';
@@ -69,7 +70,7 @@ class SpendingSummariesCard extends ConsumerWidget {
                             : money(trend.isEstimate, average),
                         caption: trend.monthsWithData < trend.period.months
                             ? 'Over ${trend.monthsWithData} tracked '
-                                  '${trend.monthsWithData == 1 ? 'month' : 'months'}'
+                                  '${Plural.noun(trend.monthsWithData, 'month')}'
                             : SpendingBasis.estimated.label,
                       ),
               ),

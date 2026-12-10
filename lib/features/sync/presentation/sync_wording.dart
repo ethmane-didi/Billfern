@@ -1,3 +1,5 @@
+import '../../../core/utils/plural.dart';
+
 /// The one vocabulary for where data is and whether the cloud has it
 /// (A1.4). Every screen that reports saving or syncing uses these terms,
 /// and nothing says "synced" or "saved to your account" without the
@@ -19,5 +21,5 @@ abstract final class SyncWording {
   static const String syncFailed = 'Sync failed';
 
   static String changesWaiting(int count) =>
-      '$count ${count == 1 ? 'change' : 'changes'} waiting to sync';
+      '${Plural.count(count, 'change')} waiting to sync';
 }

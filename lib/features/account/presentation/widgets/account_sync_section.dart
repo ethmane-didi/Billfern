@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
@@ -186,7 +187,7 @@ class _AccountCard extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xxs),
               Text(
                 '${sync.pendingCount} pending '
-                '${sync.pendingCount == 1 ? 'change' : 'changes'}',
+                '${Plural.noun(sync.pendingCount, 'change')}',
                 style: AppTypography.caption,
               ),
             ],
@@ -274,7 +275,7 @@ class AccountSecurityActions extends ConsumerWidget {
       context,
       title: 'Sign out?',
       message: unsynced > 0
-          ? '$unsynced ${unsynced == 1 ? 'change has' : 'changes have'} not '
+          ? '${Plural.count(unsynced, 'change has', 'changes have')} not '
                 'synced yet. They are kept on this device and sync when you '
                 'sign in again. Your account data is hidden until then.'
           : 'Your account data is hidden on this device until you sign in '
@@ -473,7 +474,7 @@ class LocalDataSection extends ConsumerWidget {
               message: signedIn
                   ? (pending > 0
                         ? '$pending unsynced '
-                              '${pending == 1 ? 'change' : 'changes'} will be '
+                              '${Plural.noun(pending, 'change')} will be '
                               'lost. Your account\'s synced data is kept.'
                         : 'Your account\'s synced data is kept and downloads '
                               'again.')

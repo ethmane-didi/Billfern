@@ -1,6 +1,7 @@
 import '../../../core/money/money.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_labels.dart';
+import '../../../core/utils/plural.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/models/subscription_category.dart';
 import '../domain/analytics_models.dart';
@@ -59,8 +60,7 @@ abstract final class AnalyticsCopy {
   }
 
   /// "5 payments" / "1 payment".
-  static String paymentCount(int count) =>
-      '$count ${count == 1 ? 'payment' : 'payments'}';
+  static String paymentCount(int count) => Plural.count(count, 'payment');
 
   /// Title of a smart suggestion.
   static String suggestionTitle(SmartSuggestion s) => switch (s.kind) {

@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/choice_pill.dart';
@@ -182,7 +183,7 @@ class _SelectedMonth extends StatelessWidget {
                     '${AnalyticsCopy.monthTitle(point)}, estimated '
                     '${amount == null ? 'no data' : CurrencyFormatter.format(amount)}'
                     ', ${point.billedCount} '
-                    '${point.billedCount == 1 ? 'subscription' : 'subscriptions'}',
+                    '${Plural.noun(point.billedCount, 'subscription')}',
                 excludeSemantics: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,7 +191,7 @@ class _SelectedMonth extends StatelessWidget {
                     Text(
                       '${AnalyticsCopy.monthTitle(point)} · '
                       '${point.billedCount} '
-                      '${point.billedCount == 1 ? 'subscription' : 'subscriptions'}',
+                      '${Plural.noun(point.billedCount, 'subscription')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.bodySmall,
@@ -474,7 +475,7 @@ class _PeriodSummary extends StatelessWidget {
     final approx = AnalyticsCopy.approx(trend.isEstimate);
     final average = trend.monthlyAverage;
     final months = trend.monthsWithData;
-    final monthsLabel = '$months ${months == 1 ? 'month' : 'months'}';
+    final monthsLabel = Plural.count(months, 'month');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -7,6 +7,7 @@ import '../../../../core/router/app_destination.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
@@ -256,7 +257,7 @@ class _CategoryConcentration extends ConsumerWidget {
     return _Quiet(
       '$name is your largest category: ${top.percent}% of monthly recurring '
       'spending across ${top.subscriptionCount} '
-      '${top.subscriptionCount == 1 ? 'subscription' : 'subscriptions'}.',
+      '${Plural.noun(top.subscriptionCount, 'subscription')}.',
     );
   }
 }

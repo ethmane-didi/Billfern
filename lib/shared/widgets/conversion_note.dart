@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/theme.dart';
+import '../../core/utils/plural.dart';
 
 /// Small caption explaining how a converted total was produced: an estimate
 /// (mock or live rates), stale rates, or subscriptions left out because no
@@ -46,7 +47,7 @@ class ConversionNote extends StatelessWidget {
       final codes = (missingCurrencies.toList()..sort()).join(', ');
       parts.add(
         'Excludes $excludedCount '
-        '${excludedCount == 1 ? 'subscription' : 'subscriptions'} in $codes '
+        '${Plural.noun(excludedCount, 'subscription')} in $codes '
         '(no rate)',
       );
     }

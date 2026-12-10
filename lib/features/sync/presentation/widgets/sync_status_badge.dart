@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/plural.dart';
 import '../../domain/sync_models.dart';
 import '../sync_wording.dart';
 
@@ -13,11 +14,11 @@ String syncPhaseLabel(SyncStatus status) => switch (status.phase) {
   SyncPhase.synced => SyncWording.synced,
   SyncPhase.pending => SyncWording.changesWaiting(status.pendingCount),
   SyncPhase.conflict =>
-    '${status.conflictCount} ${status.conflictCount == 1 ? 'conflict needs' : 'conflicts need'} your decision',
+    '${Plural.count(status.conflictCount, 'conflict needs', 'conflicts need')} your decision',
   SyncPhase.failed => switch (status.error) {
     SyncFailureKind.unauthorized => 'Sync paused · sign in again',
     _ when status.parkedCount > 0 =>
-      '${status.parkedCount} ${status.parkedCount == 1 ? 'change was' : 'changes were'} not accepted',
+      '${Plural.count(status.parkedCount, 'change was', 'changes were')} not accepted',
     _ => '${SyncWording.syncFailed} · will retry',
   },
 };

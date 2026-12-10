@@ -4,9 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
-import '../../../../shared/widgets/profile_avatar.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
+import '../../../../shared/widgets/profile_avatar.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../providers/dashboard_providers.dart';
 
@@ -29,7 +30,7 @@ class DashboardHeader extends ConsumerWidget {
     final dueSoon = ref.watch(dueSoonRenewalsProvider).length;
     final notificationsLabel = dueSoon > 0
         ? 'Notifications, $dueSoon '
-              '${dueSoon == 1 ? 'renewal' : 'renewals'} due soon'
+              '${Plural.noun(dueSoon, 'renewal')} due soon'
         : 'Notifications';
 
     return Row(

@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/utils/plural.dart';
 import '../../../../shared/providers/clock_provider.dart';
 import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
@@ -348,8 +349,8 @@ class _ResultsHeader extends ConsumerWidget {
     final query = ref.watch(subscriptionListQueryProvider);
     final sort = query.sort;
     final noun = query.status == StatusFilter.ended
-        ? (count == 1 ? 'ended subscription' : 'ended subscriptions')
-        : (count == 1 ? 'subscription' : 'subscriptions');
+        ? Plural.noun(count, 'ended subscription')
+        : Plural.noun(count, 'subscription');
 
     Future<void> pickSort() async {
       final chosen = await showModalBottomSheet<SubscriptionSort>(

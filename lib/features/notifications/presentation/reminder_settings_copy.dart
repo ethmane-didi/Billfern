@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/money/money.dart';
 import '../../../core/utils/clock_time.dart';
+import '../../../core/utils/plural.dart';
 import '../../../shared/widgets/status_message.dart';
 import '../application/reminder_schedule_status.dart';
 import '../data/notification_gateway.dart';
@@ -95,7 +96,7 @@ abstract final class ReminderSettingsCopy {
   /// Subscriptions that keep the reminder chosen before reminders were
   /// delivered (section 5.3; shown while any remain).
   static String legacyNote(int count) =>
-      '${count == 1 ? '1 subscription keeps' : '$count subscriptions keep'} '
+      '${Plural.count(count, 'subscription keeps', 'subscriptions keep')} '
       'the reminder you chose for it earlier instead of these defaults. '
       'Open a subscription and choose Default to follow these settings.';
 
