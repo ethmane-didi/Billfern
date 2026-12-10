@@ -94,6 +94,11 @@ jobs:
             echo "::error::push (aps-environment) entitlement must not be configured"
             exit 1
           fi
+          # The Billfern launcher icon set is compiled into the app.
+          ICON=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName" "$APP/Info.plist")
+          echo "App icon: $ICON"
+          test "$ICON" = "AppIcon"
+          test -f "$APP/Assets.car"
 
       - name: Check the notification plugin and device channel are linked
         run: |

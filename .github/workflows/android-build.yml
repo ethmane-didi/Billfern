@@ -103,6 +103,7 @@ jobs:
               "android.intent.action.MY_PACKAGE_REPLACED",
               "android.intent.action.QUICKBOOT_POWERON",
               "com.htc.intent.action.QUICKBOOT_POWERON",
+              'android:roundIcon="@mipmap/ic_launcher_round"',
           ]
           forbidden = [
               "android.permission.SCHEDULE_EXACT_ALARM",
@@ -126,3 +127,21 @@ jobs:
           "$APKANALYZER" resources names --config default \
             --type drawable build/app/outputs/flutter-apk/app-debug.apk \
             | grep -x "ic_stat_reminder"
+
+      - name: Check the launcher icons are packaged
+        run: |
+          # Adaptive and round icons (Android 8+), with the themed layer.
+          FILES=$(unzip -l build/app/outputs/flutter-apk/app-debug.apk)
+          for pattern in \
+              'res/mipmap-anydpi[^/]*/ic_launcher\.xml' \
+              'res/mipmap-anydpi[^/]*/ic_launcher_round\.xml' \
+              'res/mipmap-xxxhdpi[^/]*/ic_launcher\.png' \
+              'res/mipmap-xxxhdpi[^/]*/ic_launcher_round\.png' \
+              'res/mipmap-xxxhdpi[^/]*/ic_launcher_foreground\.png' \
+              'res/mipmap-xxxhdpi[^/]*/ic_launcher_monochrome\.png'; do
+            if ! echo "$FILES" | grep -Eq "$pattern"; then
+              echo "::error::Launcher icon missing from the APK: $pattern"
+              exit 1
+            fi
+          done
+          echo "Launcher icons packaged."

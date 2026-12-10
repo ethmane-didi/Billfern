@@ -83,7 +83,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/branding/
+    - assets/branding/billfern_logo.png
     - assets/data/
     - assets/logos/
 
