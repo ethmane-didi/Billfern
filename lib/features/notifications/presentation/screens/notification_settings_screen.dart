@@ -17,6 +17,7 @@ import '../../../../shared/widgets/choice_pill.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/section_label.dart';
 import '../../../../shared/widgets/settings_toggle_row.dart';
 import '../../../../shared/widgets/time_of_day_sheet.dart';
 import '../../application/reminder_schedule_status.dart';
@@ -161,7 +162,7 @@ class _NotificationSettingsScreenState
               onOpenSettings: openNotificationSettings,
             ),
           ],
-          const _SectionLabel('When'),
+          const SectionLabel('When'),
           _WhenCard(
             preferences: preferences,
             use24HourFormat: use24,
@@ -175,7 +176,7 @@ class _NotificationSettingsScreenState
             ),
             onPickTime: () => _pickTime(preferences),
           ),
-          const _SectionLabel('Yearly plans'),
+          const SectionLabel('Yearly plans'),
           AppCard(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -193,7 +194,7 @@ class _NotificationSettingsScreenState
               ),
             ),
           ),
-          const _SectionLabel('Lock screen'),
+          const SectionLabel('Lock screen'),
           AppCard(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
@@ -209,7 +210,7 @@ class _NotificationSettingsScreenState
               ),
             ),
           ),
-          const _SectionLabel('Preview'),
+          const SectionLabel('Preview'),
           _PreviewCard(
             preferences: preferences,
             platform: platform,
@@ -217,7 +218,7 @@ class _NotificationSettingsScreenState
           ),
           if (preferences.enabled &&
               kind != ReminderStatusKind.unavailable) ...[
-            const _SectionLabel('Upcoming reminders'),
+            const SectionLabel('Upcoming reminders'),
             _UpcomingCard(kind: kind, status: status, use24HourFormat: use24),
           ],
           if (legacyCount > 0) ...[
@@ -243,27 +244,6 @@ class _NotificationSettingsScreenState
       ),
     );
   }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.xs),
-    child: Semantics(
-      container: true,
-      header: true,
-      child: Text(
-        text.toUpperCase(),
-        style: AppTypography.labelSmall.copyWith(
-          color: AppColors.textMutedOnGradient,
-        ),
-      ),
-    ),
-  );
 }
 
 class _WhenCard extends StatelessWidget {

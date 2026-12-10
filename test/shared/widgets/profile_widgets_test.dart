@@ -1,5 +1,6 @@
 import 'package:billfern/features/settings/presentation/widgets/settings_row.dart';
 import 'package:billfern/shared/widgets/profile_avatar.dart';
+import 'package:billfern/shared/widgets/section_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -88,7 +89,7 @@ void main() {
     });
 
     testWidgets('section labels are headers', (tester) async {
-      await tester.pumpThemed(const SettingsSectionLabel('ACCOUNT'));
+      await tester.pumpThemed(const SectionLabel('ACCOUNT'));
       expect(
         tester.getSemantics(find.text('ACCOUNT')),
         isSemantics(label: 'ACCOUNT', isHeader: true),

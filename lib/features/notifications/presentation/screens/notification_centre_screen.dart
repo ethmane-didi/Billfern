@@ -19,6 +19,7 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/sample_data_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
+import '../../../../shared/widgets/section_label.dart';
 import '../../../../shared/widgets/subscription_logo.dart';
 import '../../application/reminder_schedule_status.dart';
 import '../../data/notification_gateway.dart';
@@ -221,7 +222,7 @@ class _NotificationCentreScreenState
             const SizedBox(height: AppSpacing.sm),
             const _PurposeCard(),
           ] else ...[
-            const _SectionLabel(NotificationCentreCopy.scheduledTitle),
+            const SectionLabel(NotificationCentreCopy.scheduledTitle),
             _ScheduledSection(
               kind: kind,
               status: status,
@@ -232,7 +233,7 @@ class _NotificationCentreScreenState
               onOpenSettings: _openSettings,
             ),
           ],
-          const _SectionLabel('About notifications'),
+          const SectionLabel('About notifications'),
           Text(NotificationCentreCopy.about, style: _onGradient),
           const SizedBox(height: AppSpacing.sm),
           Text(ReminderSettingsCopy.footnote, style: _onGradient),
@@ -246,27 +247,6 @@ class _NotificationCentreScreenState
       ),
     );
   }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.xs),
-    child: Semantics(
-      container: true,
-      header: true,
-      child: Text(
-        text.toUpperCase(),
-        style: AppTypography.labelSmall.copyWith(
-          color: AppColors.textMutedOnGradient,
-        ),
-      ),
-    ),
-  );
 }
 
 /// Small copy drawn directly on the background gradient (AA on its darker

@@ -5,25 +5,6 @@ import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 
-/// A Settings section label ("PREFERENCES"), announced as a header.
-class SettingsSectionLabel extends StatelessWidget {
-  const SettingsSectionLabel(this.label, {super.key});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.xs),
-      child: Semantics(
-        container: true,
-        header: true,
-        child: Text(label, style: AppTypography.labelSmall),
-      ),
-    );
-  }
-}
-
 /// White card holding [SettingsRow]s separated by hairlines.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({required this.children, super.key});

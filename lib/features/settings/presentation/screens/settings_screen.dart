@@ -12,6 +12,7 @@ import '../../../../shared/providers/subscription_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/billfern_logo.dart';
 import '../../../../shared/widgets/profile_avatar.dart';
+import '../../../../shared/widgets/section_label.dart';
 import '../../../account/presentation/widgets/account_sync_section.dart';
 import '../../../membership/presentation/membership_copy.dart';
 import '../../../membership/presentation/providers/membership_providers.dart';
@@ -60,19 +61,19 @@ class SettingsScreen extends ConsumerWidget {
               header: true,
               child: Text('Settings', style: AppTypography.headlineMedium),
             ),
-            const SettingsSectionLabel('ACCOUNT'),
+            const SectionLabel('ACCOUNT'),
             const _ProfileCard(),
             const SizedBox(height: AppSpacing.sm),
             const _MembershipGroup(),
             const SizedBox(height: AppSpacing.sm),
             const AccountSyncSection(),
-            const SettingsSectionLabel('PREFERENCES'),
+            const SectionLabel('PREFERENCES'),
             const _PreferencesGroup(),
             const _SupportSection(),
-            const SettingsSectionLabel('ABOUT'),
+            const SectionLabel('ABOUT'),
             const _VersionRow(),
             const _AboutCard(),
-            const SettingsSectionLabel('DATA & SECURITY'),
+            const SectionLabel('DATA & SECURITY'),
             const _ExportGroup(),
             const SizedBox(height: AppSpacing.sm),
             const LocalDataSection(),
@@ -234,7 +235,7 @@ class _SupportSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SettingsSectionLabel('SUPPORT'),
+        const SectionLabel('SUPPORT'),
         SettingsGroup(children: rows),
       ],
     );
