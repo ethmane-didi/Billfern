@@ -333,8 +333,8 @@ class MembershipController extends Notifier<MembershipView> {
   /// The app returned to the foreground.
   Future<void> onResume() => refresh();
 
-  /// Buys [offerId]. Returns the activity it ended with.
-  Future<PurchaseActivity> purchase(String offerId) async {
+  /// Why a purchase or restore can't start now, or `null` when it can.
+  PurchaseActivity? _cannotStart() {
     if (!_provider.isAvailable) {
       return const PurchaseActivity.failed(
         PurchaseFailure.purchasesUnavailable,
@@ -345,6 +345,24 @@ class MembershipController extends Notifier<MembershipView> {
       return const PurchaseActivity.failed(PurchaseFailure.accountRequired);
     }
     if (state.activity.isBusy) return state.activity;
+    return null;
+  }
+
+  /// A purchase or restore failed: the stored verification decides the
+  /// membership, and the failure is the activity.
+  PurchaseActivity _failed(int generation, Object error) {
+    _reevaluate(generation);
+    return _finish(generation, PurchaseActivity.failed(_failureOf(error)));
+  }
+
+  static PurchaseFailure _failureOf(Object error) =>
+      error is PurchaseProviderException
+      ? error.failure
+      : PurchaseFailure.unknown;
+
+  /// Buys [offerId]. Returns the activity it ended with.
+  Future<PurchaseActivity> purchase(String offerId) async {
+    if (_cannotStart() case final refused?) return refused;
     final generation = _generation;
     state = state.copyWith(activity: PurchaseActivity.purchasing);
     return _queue.run(() async {
@@ -352,15 +370,8 @@ class MembershipController extends Notifier<MembershipView> {
       final PurchaseResult result;
       try {
         result = await _provider.purchase(offerId);
-      } on PurchaseProviderException catch (e) {
-        _reevaluate(generation);
-        return _finish(generation, PurchaseActivity.failed(e.failure));
-      } on Object {
-        _reevaluate(generation);
-        return _finish(
-          generation,
-          const PurchaseActivity.failed(PurchaseFailure.unknown),
-        );
+      } on Object catch (error) {
+        return _failed(generation, error);
       }
       switch (result) {
         case PurchaseCompleted(:final info):
@@ -384,15 +395,7 @@ class MembershipController extends Notifier<MembershipView> {
 
   /// Restores the store account's purchases for the current identity.
   Future<PurchaseActivity> restore() async {
-    if (!_provider.isAvailable) {
-      return const PurchaseActivity.failed(
-        PurchaseFailure.purchasesUnavailable,
-      );
-    }
-    if (state.requiresSignIn) {
-      return const PurchaseActivity.failed(PurchaseFailure.accountRequired);
-    }
-    if (state.activity.isBusy) return state.activity;
+    if (_cannotStart() case final refused?) return refused;
     final generation = _generation;
     state = state.copyWith(activity: PurchaseActivity.restoring);
     return _queue.run(() async {
@@ -408,29 +411,8 @@ class MembershipController extends Notifier<MembershipView> {
                 : RestoreOutcome.nothingToRestore,
           ),
         );
-      } on PurchaseProviderException catch (e) {
-        _reevaluate(generation);
-        return _finish(generation, PurchaseActivity.failed(e.failure));
-      } on Object {
-        _reevaluate(generation);
-        return _finish(
-          generation,
-          const PurchaseActivity.failed(PurchaseFailure.unknown),
-        );
-      }
-    });
-  }
-
-  /// The plans currently offered, or an empty list when unavailable.
-  Future<List<MembershipOffer>> offers() async {
-    if (!_provider.isAvailable) return const [];
-    final generation = _generation;
-    return _queue.run(() async {
-      if (!_isCurrent(generation)) return const <MembershipOffer>[];
-      try {
-        return await _provider.offers();
-      } on Object {
-        return const <MembershipOffer>[];
+      } on Object catch (error) {
+        return _failed(generation, error);
       }
     });
   }
@@ -445,10 +427,8 @@ class MembershipController extends Notifier<MembershipView> {
       try {
         final offers = await _provider.offers();
         return OffersLoaded(List.unmodifiable(offers));
-      } on PurchaseProviderException catch (e) {
-        return OffersFailed(e.failure);
-      } on Object {
-        return const OffersFailed(PurchaseFailure.unknown);
+      } on Object catch (error) {
+        return OffersFailed(_failureOf(error));
       }
     });
   }
@@ -483,11 +463,8 @@ class MembershipController extends Notifier<MembershipView> {
       await _provider.initialize();
       if (!_isCurrent(generation)) return;
       await _provider.identify(_identity);
-    } on Object catch (e) {
-      await _fallBack(
-        generation,
-        e is PurchaseProviderException ? e.failure : PurchaseFailure.unknown,
-      );
+    } on Object catch (error) {
+      await _fallBack(generation, _failureOf(error));
       return;
     }
     await _refresh(generation);
@@ -499,11 +476,8 @@ class MembershipController extends Notifier<MembershipView> {
     try {
       final info = await _provider.customerInfo(refresh: true);
       await _accept(generation, info);
-    } on Object catch (e) {
-      await _fallBack(
-        generation,
-        e is PurchaseProviderException ? e.failure : PurchaseFailure.unknown,
-      );
+    } on Object catch (error) {
+      await _fallBack(generation, _failureOf(error));
     }
   }
 

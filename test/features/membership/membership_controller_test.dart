@@ -134,7 +134,7 @@ void main() {
         await h.controller.restore(),
         const PurchaseActivity.failed(PurchaseFailure.purchasesUnavailable),
       );
-      expect(await h.controller.offers(), isEmpty);
+      expect(await h.controller.loadOffers(), isA<OffersUnavailable>());
       await h.controller.refresh();
       expect(h.membership.isPro, isFalse);
       for (final feature in ProFeature.values) {
@@ -672,7 +672,8 @@ void main() {
         );
         final purchases = FakePurchaseProvider()..offerList = const [offer];
         final h = await _harness(purchases: purchases);
-        expect(await h.controller.offers(), [offer]);
+        final result = await h.controller.loadOffers();
+        expect((result as OffersLoaded).offers, [offer]);
       },
     );
   });
