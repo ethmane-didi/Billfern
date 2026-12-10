@@ -5,6 +5,7 @@ import 'package:billfern/core/router/app_destination.dart';
 import 'package:billfern/core/router/app_router.dart';
 import 'package:billfern/core/theme/theme.dart';
 import 'package:billfern/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:billfern/features/analytics/presentation/widgets/analytics_parts.dart';
 import 'package:billfern/features/insights/presentation/screens/insights_screen.dart';
 import 'package:billfern/features/membership/domain/feature_access.dart';
 import 'package:billfern/features/membership/domain/membership.dart';
@@ -135,6 +136,68 @@ void main() {
 
     await tapVisible(tester, _inAnalytics(find.text('See all insights')));
     expect(find.byType(PaywallScreen), findsOneWidget);
+  });
+
+  group('the summaries average follows the selected trend period', () {
+    AnalyticsMetric average(WidgetTester tester, String period) =>
+        tester.widget<AnalyticsMetric>(
+          _inAnalytics(
+            find.byWidgetPredicate(
+              (w) => w is AnalyticsMetric && w.label == 'Average · $period',
+            ),
+          ),
+        );
+
+    Future<void> showAverage(WidgetTester tester, String pill) async {
+      await _openAnalytics(tester);
+      await tapVisible(tester, _inAnalytics(find.text(pill)));
+      await _scrollTo(
+        tester,
+        _inAnalytics(
+          find.text('Average · ${pill == '12M' ? '12 months' : '6 months'}'),
+        ),
+      );
+    }
+
+    testWidgets('flag on, Free: the 12-month average is not shown', (
+      tester,
+    ) async {
+      await _pump(tester, enforced: true);
+      await showAverage(tester, '12M');
+      final metric = average(tester, '12 months');
+      expect(metric.value, '—');
+      expect(metric.caption, ProGateCopy.title);
+    });
+
+    testWidgets('flag on, Free: the 6-month average stays free', (
+      tester,
+    ) async {
+      await _pump(tester, enforced: true);
+      await showAverage(tester, '6M');
+      final metric = average(tester, '6 months');
+      expect(metric.value, isNot('—'));
+      expect(metric.caption, isNot(ProGateCopy.title));
+    });
+
+    testWidgets('flag on, unverified: says the membership is unconfirmed', (
+      tester,
+    ) async {
+      await _pump(tester, enforced: true, membership: _unknown);
+      await showAverage(tester, '12M');
+      expect(average(tester, '12 months').caption, ProGateCopy.unverifiedTitle);
+    });
+
+    testWidgets('flag off: the 12-month average is shown', (tester) async {
+      await _pump(tester, enforced: false);
+      await showAverage(tester, '12M');
+      expect(average(tester, '12 months').value, isNot('—'));
+    });
+
+    testWidgets('flag on, Pro: the 12-month average is shown', (tester) async {
+      await _pump(tester, enforced: true, membership: _pro);
+      await showAverage(tester, '12M');
+      expect(average(tester, '12 months').value, isNot('—'));
+    });
   });
 
   testWidgets('flag on: a Free member opening a category sees the Pro card '

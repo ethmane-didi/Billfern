@@ -7,6 +7,8 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../membership/domain/feature_access.dart';
+import '../../../membership/presentation/pro_gate_copy.dart';
+import '../../../membership/presentation/providers/pro_access_providers.dart';
 import '../../../membership/presentation/widgets/pro_gate.dart';
 import '../../domain/payment_record.dart';
 import '../analytics_copy.dart';
@@ -25,6 +27,12 @@ class SpendingSummariesCard extends ConsumerWidget {
     final yearly = ref.watch(yearlySpendingSummaryProvider);
     final average = trend.monthlyAverage;
     final since = trend.trackingSince;
+    // The average belongs to the selected trend period, so it follows that
+    // period's gate (the 12-month trend is Pro; spec 4.2).
+    final periodFeature = FeatureAccess.forTrendPeriod(trend.period.months);
+    final averageGate = periodFeature == null
+        ? null
+        : ref.watch(proGateProvider(periodFeature)).reason;
 
     String money(bool estimate, Money amount) =>
         '${AnalyticsCopy.approx(estimate)}${CurrencyFormatter.format(amount)}';
@@ -47,16 +55,23 @@ class SpendingSummariesCard extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: AnalyticsMetric(
-                  label: 'Average · ${trend.period.label}',
-                  value: average == null
-                      ? '—'
-                      : money(trend.isEstimate, average),
-                  caption: trend.monthsWithData < trend.period.months
-                      ? 'Over ${trend.monthsWithData} tracked '
-                            '${trend.monthsWithData == 1 ? 'month' : 'months'}'
-                      : SpendingBasis.estimated.label,
-                ),
+                child: averageGate != null
+                    ? AnalyticsMetric(
+                        label: 'Average · ${trend.period.label}',
+                        value: '—',
+                        semanticValue: 'not shown',
+                        caption: ProGateCopy.shortTitle(averageGate),
+                      )
+                    : AnalyticsMetric(
+                        label: 'Average · ${trend.period.label}',
+                        value: average == null
+                            ? '—'
+                            : money(trend.isEstimate, average),
+                        caption: trend.monthsWithData < trend.period.months
+                            ? 'Over ${trend.monthsWithData} tracked '
+                                  '${trend.monthsWithData == 1 ? 'month' : 'months'}'
+                            : SpendingBasis.estimated.label,
+                      ),
               ),
             ],
           ),

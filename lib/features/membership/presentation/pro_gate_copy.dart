@@ -15,6 +15,12 @@ abstract final class ProGateCopy {
       'your plan before showing this. Check your connection and try again.';
   static const tryAgain = 'Try again';
 
+  /// The gate's title, for a figure shown as "—" in place of its value.
+  static String shortTitle(RestrictionReason reason) =>
+      reason == RestrictionReason.membershipUnverified
+      ? unverifiedTitle
+      : title;
+
   /// One sentence on what [feature] adds.
   static String reason(ProFeature feature) => switch (feature) {
     ProFeature.unlimitedSubscriptions =>
