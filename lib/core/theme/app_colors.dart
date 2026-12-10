@@ -40,8 +40,6 @@ abstract final class AppColors {
 
   static const Color yellowSoft = Color(0xFFFFF6D9);
   static const Color mintSoft = Color(0xFFDDF4F0);
-  static const Color peachSoft = Color(0xFFFFE6D9);
-  static const Color skySoft = Color(0xFFDDEBFF);
   static const Color midnightElevated = Color(0xFF2E2E2E);
 
   // ---------------------------------------------------------------------------
@@ -99,20 +97,11 @@ abstract final class AppColors {
   static const Color borderStrong = Color(0x29202020);
   static const Color overlayOnDark = Color(0x1AFFFFFF);
 
-  /// Unselected icons on [midnight] navigation surfaces.
-  static const Color navInactive = Color(0x99FFFFFF);
-
   static const Color transparent = Color(0x00000000);
 
   // ---------------------------------------------------------------------------
   // Data visualisation
   // ---------------------------------------------------------------------------
-
-  /// Highlighted bar (current period) in charts.
-  static const Color chartHighlight = midnight;
-
-  /// Non-highlighted bars (past periods) in charts.
-  static const Color chartMuted = Color(0xFFD5D6EA);
 
   /// Category series colours, in legend order.
   static const Color chartMidnight = midnight;
@@ -149,14 +138,4 @@ abstract final class AppColors {
 
   /// Opacity of a soft tile behind a series-coloured icon (category rows).
   static const double seriesTintAlpha = 0.18;
-
-  /// Background tints for subscription icons without a brand color.
-  static const List<Color> iconTints = [
-    lavender,
-    yellowSoft,
-    mintSoft,
-    peachSoft,
-    skySoft,
-    cream,
-  ];
 }

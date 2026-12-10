@@ -36,9 +36,6 @@ abstract final class ReminderCopy {
 
   static const String hiddenBody = 'Open Billfern for details.';
 
-  /// Redacted lock-screen version on Android (N2).
-  static const String lockScreenTitle = 'A subscription renews soon';
-
   static const ReminderContent replenish = ReminderContent(
     'Renewal reminders',
     'Open Billfern to keep your renewal reminders up to date.',

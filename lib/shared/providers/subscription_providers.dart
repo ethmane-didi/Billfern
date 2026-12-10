@@ -266,13 +266,6 @@ final subscriptionHistoryProvider = Provider<List<Subscription>>((ref) {
   ]);
 });
 
-/// Subscriptions that are currently charging.
-final activeSubscriptionsProvider = Provider<List<Subscription>>((ref) {
-  return List.unmodifiable(
-    ref.watch(subscriptionsProvider).where((sub) => sub.isActive),
-  );
-});
-
 /// One subscription by id, or `null` once it has been deleted.
 final subscriptionByIdProvider = Provider.family<Subscription?, String>((
   ref,

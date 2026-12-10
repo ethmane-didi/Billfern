@@ -45,11 +45,6 @@ class RuleBasedSuggestionEngine implements SmartSuggestionEngine {
   static const int largestShareThreshold = 10;
   static const int largestMinimumSubscriptions = 3;
 
-  /// Categories whose **custom** subscriptions can overlap (see
-  /// `CatalogOverlapGroups.customFallback`).
-  static Set<SubscriptionCategory> get overlapCategories =>
-      CatalogOverlapGroups.customFallback.keys.toSet();
-
   @override
   SmartSuggestions suggest(
     List<Subscription> subscriptions,

@@ -1413,7 +1413,7 @@ device.
   domains, ignoring case, accents and punctuation ("+" matches "plus"). Ranking is
   exact, then prefix, word prefix, alias and substring. Empty queries return popular
   services. Providers: `catalogQueryProvider` (Notifier: text and category),
-  `catalogSearchResultsProvider`, `popularCatalogItemsProvider`.
+  `catalogSearchResultsProvider` (an empty query returns the popular services).
 - **Add and edit flow** (`features/subscriptions/`):
   - **Screens:** `AddSubscriptionScreen` (search, popular grid, category pills,
     "Create custom subscription") leads to `SubscriptionFormScreen` (`.catalog`,
