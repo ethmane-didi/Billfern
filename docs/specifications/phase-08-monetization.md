@@ -2227,6 +2227,86 @@ iOS home screen, Spotlight, Settings and App Library sizes; Android
 launchers with different masks, the themed icon on Android 13+ and the
 legacy icon on Android 7.x if supported; light and dark wallpapers.
 
+### Sync retry disposal fix (2026-12-10, `954c863`)
+
+A separate correctness change, found by CI run 48578017545 (one failure
+"after test completion" in `account_test.dart`, Retry sync after
+reconnecting). `SyncController._sync` publishes the new status, then
+`_scheduleRetry` awaits the outbox (`engine.store.pending()`) and reads
+`clockProvider`. If the controller was disposed in that gap (sign-out, an
+identity switch, account deletion, or a test container being disposed),
+`ref.read` threw "Ref used after dispose", and a retry timer could be
+created for a controller that no longer exists. `_scheduleRetry` now
+returns when `ref.mounted` is false or the engine was replaced, so no
+timer outlives its controller. Behaviour is otherwise unchanged.
+
+**Regression test** (`account_test.dart`, "a sync whose controller is
+disposed while it schedules a retry ends quietly"): an offline sync whose
+container is disposed from the status listener at the moment the offline
+status is published, which always lands before the retry reads the
+clock. No timing, delays or new infrastructure. Verified both ways
+locally: without the fix it fails with the CI error; with it, it passes.
+
+### Final visual review plan (approved 2026-12-10; deferred)
+
+The walkthrough for the "Final application review checklist" above. It
+is **deferred until resources allow**: nothing has been built or run.
+
+**Preconditions (all required):** memory pressure normal, at least
+15 GiB free, and the user's explicit approval of the build. Checks on
+2026-12-10: about 10 GiB free, pressure at warning (level 2), swap 12.5
+of 13.3 GB; later reported by the user: 14 GiB free, swap 7.65 GiB,
+pressure still level 2. Not met. Simulator devices (Billfern, Wishlishly,
+HERE Recording and the others), their data, `build/` and Xcode
+DerivedData are preserved; nothing is deleted to make room. The leftover
+monitoring loop from an earlier session (PID 23169, with its `tail` and
+filter) was verified and stopped with approval; no other process was
+touched.
+
+**Build conditions (when approved).** One incremental debug build on the
+existing Billfern Simulator, app data preserved, `BILLFERN_ENFORCE_PRO`
+unset (off), guest and sample data, no purchases, no sign-in, no external
+services; real simulator screenshots; the user taps, one screen at a time
+(no coordinate-based automated taps). Findings are collected first; only
+confirmed defects or significant usability problems are fixed, and the
+existing design is kept.
+
+**Rubric for every screen.** Visual consistency (tokens, cards, radii,
+shadows, icons, no default Material look); layout and alignment (centred
+content, edges, nothing clipped); typography (Manrope scale, no fake
+weights); spacing (4-pt scale, even gaps, room above the floating nav);
+navigation (back and fallback, tab reset, sheets); loading, empty and
+error states; functional interactions; accessibility (48 px targets,
+contrast, labels, headers, large text).
+
+| # | Screen | Specific checks (possible on the Simulator) |
+|---|---|---|
+| 1 | Launcher icon and onboarding | Home-screen and Spotlight icon (corners, centring, dark background); welcome logo, "Get started", "Explore with sample data", currency line and picker; no welcome after completion |
+| 2 | Home | Header (wordmark, "+", bell dot, avatar), greeting, total and yearly figure, stat chips, renewal cards, category donut and legend, insight preview, trend chart, recently added; empty state; sample banner |
+| 3 | Subscriptions list | Search, filters (All, Active, Paused, Ended), sort, logos and initials, original-currency prices, converted hints, empty and no-results states |
+| 4 | Add and edit forms | Catalog search, popular grid, categories, custom entry; amount preview, currency, cycle, renewal and Paying since pickers, Reminders row; validation; keyboard never hides fields; unsaved edits on back |
+| 5 | Details, paused, ended | Figures and history, pause and resume, Reminders row, delete confirmation (ended vs removed), Ended filter, read-only ended view, Remove from history |
+| 6 | Analytics | Currency selector, period pills, month stepping, chart tooltip and marker, summaries average, categories drill-down, upcoming 7, 30, 90 days, suggestions; insufficient-history and empty states |
+| 7 | Smart Insights | Overview, text priority labels, patterns, renewals, budget card and editor, insight detail (dismiss, restore, review), savings scenario sheet and its warnings |
+| 8 | Notifications | Bell to centre (off, on, empty, list), purpose card, settings controls, time sheet, preview; "Not now" never shows the system prompt; the permission prompt after "Continue"; scheduled list |
+| 9 | Settings and profile | Every row, no "Coming soon", hidden unconfigured rows, version row, currency screen, export and feedback sheets, erase confirmation and outcome message; profile name save, cancel, remove, unsaved-change guard |
+| 10 | Membership and plans | Guest My membership (sign-in needed), usage meter, plans without a provider (no prices, explanation, no purchase), comparison; no trial or urgency wording |
+| 11 | Guest, sample, offline | Sample banner and Exit, adding from sample switches to personal data, guest data after a restart; offline: local actions work, offline wording, plans unavailable with retry |
+| 12 | Accessibility and small screens | Smallest available iPhone size, text at 1.35× and the largest size, Accessibility Inspector for labels and targets |
+
+**Blocked, and why.**
+
+| Blocked by | Checks |
+|---|---|
+| Email configuration (Resend delivers only to the owner's address without a verified sending domain) | Sign-in and account creation with `billfern-test-` accounts, guest data consent, sync and conflicts on two accounts, account deletion outcome on a real account, profile sync, email change; Test Store cases needing accounts (T2–T16) |
+| Store credentials and developer accounts | Apple sandbox and Google license testing (T17, T18), production prices, restore and ownership across store accounts |
+| Resources (memory, storage) | Every Simulator check above until the preconditions are met; Android emulator (one platform at a time) |
+| Simulator limits (needs a device) | VoiceOver and TalkBack, real lock-screen previews, time-zone changes, reboot and Doze delivery (Phase 7 18.3 D1–D5, A1–A8), Android launcher masks and themed icon |
+| Time (not forceable on demand) | Notification delivery at a chosen time is possible on the Simulator (Phase 7 S4–S7) but needs waiting; membership expiry and offline grace (T10, T15) |
+
+All M4, notification, security and production release blockers stay as
+listed in section 19 and the M4 checkpoint.
+
 ### M5b — Activation and commercial release hardening
 
 M5's original scope (below) plus turning the flag on, after M4's runtime

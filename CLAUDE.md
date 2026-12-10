@@ -104,8 +104,10 @@ deleted accounts retried at launch), removed the superseded
 review checklist (spec, "Final application review checklist"). CI on
 `0d9fa74` (A2): Flutter CI 48499723245, 1,430 passed, 0 failed, 0
 skipped; Android 48499723221 and iOS 48499723335 green; the final
-correctness task raised `MIN_TESTS` to 1,440 and the launcher icons to
-1,442. Not done and not
+correctness task raised `MIN_TESTS` to 1,440, the launcher icons to
+1,442 and the sync retry disposal regression test (`954c863`) to 1,443.
+The final visual review is planned and deferred until resources allow
+(spec, "Final visual review plan"). Not done and not
 allowed without approval: any production RevenueCat, store product or
 transfer setting,
 real purchases, hosted Supabase settings (secure email change, the
