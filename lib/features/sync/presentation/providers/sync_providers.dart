@@ -240,6 +240,9 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> _scheduleRetry(SyncEngine engine) async {
     _retry?.cancel();
     final ops = await engine.store.pending();
+    // Disposed (sign-out, identity switch) or replaced while reading: no
+    // timer may outlive this controller.
+    if (!ref.mounted || !identical(engine, _engine)) return;
     final due = [
       for (final op in ops)
         if (!op.parked && op.nextAttemptAt != null) op.nextAttemptAt!,
