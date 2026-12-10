@@ -30,6 +30,7 @@ import 'features/sync/presentation/providers/sync_providers.dart';
 import 'shared/data/app_preference_store.dart';
 import 'shared/data/currency_preference_store.dart';
 import 'shared/data/local_store.dart';
+import 'shared/data/pending_erasures.dart';
 import 'shared/providers/currency_providers.dart';
 import 'shared/providers/local_store_providers.dart';
 import 'shared/providers/subscription_providers.dart';
@@ -47,6 +48,7 @@ Future<void> main() async {
         ...SharedPreferencesCurrencyPreferenceStore.keys,
         ...PreferenceKeys.all,
         ...NotificationDeviceKeys.all,
+        PendingErasures.key,
       },
     ),
   );
@@ -88,9 +90,13 @@ Future<void> main() async {
   final documents = await getApplicationDocumentsDirectory();
   final opener = SembastLocalStoreOpener(databaseFactoryIo, documents.path);
   final userId = auth.currentUser?.id;
-  final initialStore = await opener.open(
-    userId == null ? LocalIdentity.guest : LocalIdentity.account(userId),
-  );
+  final initialIdentity = userId == null
+      ? LocalIdentity.guest
+      : LocalIdentity.account(userId);
+  // Files of deleted accounts that couldn't be erased at the time.
+  await PendingErasures(SharedPreferencesAppStore(preferences))
+      .retry(opener, keep: initialIdentity);
+  final initialStore = await opener.open(initialIdentity);
 
   runApp(
     ProviderScope(

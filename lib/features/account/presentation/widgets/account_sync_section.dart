@@ -22,6 +22,7 @@ import '../../../sync/domain/sync_models.dart';
 import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../../sync/presentation/widgets/sync_status_badge.dart';
 import '../../domain/auth_models.dart';
+import '../erasure_copy.dart';
 import '../providers/account_providers.dart';
 import 'account_scaffold.dart';
 
@@ -294,12 +295,24 @@ class AccountSecurityActions extends ConsumerWidget {
       builder: (context) => const _DeleteAccountSheet(),
     );
     if (confirmed != true || !context.mounted) return;
-    try {
-      await ref.read(authControllerProvider.notifier).deleteAccount();
-    } on AuthFailure catch (failure) {
-      if (!context.mounted) return;
-      showStatusMessage(context, 'Account not deleted. ${failure.message}');
-    }
+    final message = await _deleteAccountOutcome(ref);
+    if (context.mounted) showStatusMessage(context, message);
+  }
+}
+
+/// The message for a confirmed account deletion request.
+Future<String> _deleteAccountOutcome(WidgetRef ref) async {
+  try {
+    final outcome = await ref
+        .read(authControllerProvider.notifier)
+        .deleteAccount();
+    return switch (outcome) {
+      AccountDeletion.complete => ErasureCopy.accountDeleted,
+      AccountDeletion.localDataPending =>
+        ErasureCopy.accountDeletedLocalPending,
+    };
+  } on AuthFailure catch (failure) {
+    return ErasureCopy.accountNotDeleted(failure.message);
   }
 }
 
@@ -484,7 +497,14 @@ class LocalDataSection extends ConsumerWidget {
               destructive: true,
             );
             if (!confirmed) return;
-            await ref.read(authControllerProvider.notifier).eraseThisDevice();
+            final erased = await ref
+                .read(authControllerProvider.notifier)
+                .eraseThisDevice();
+            if (!context.mounted) return;
+            showStatusMessage(
+              context,
+              erased ? ErasureCopy.erased : ErasureCopy.eraseFailed,
+            );
           },
         ),
       ],

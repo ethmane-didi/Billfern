@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/supabase_config.dart';
 import '../../../../shared/data/local_store.dart';
+import '../../../../shared/data/pending_erasures.dart';
 import '../../../../shared/providers/local_store_providers.dart';
 import '../../../../shared/providers/subscription_providers.dart';
 import '../../../notifications/presentation/providers/reminder_scheduling_providers.dart';
@@ -93,36 +94,68 @@ class AuthController extends Notifier<AuthStatus> {
 
   /// Permanently deletes the account (server function), then erases the
   /// account's local database on this device.
-  Future<void> deleteAccount() async {
+  ///
+  /// Throws [AuthFailure] when the server refused or couldn't be reached:
+  /// nothing changed. Otherwise the account is gone and this is signed out,
+  /// even if the local file couldn't be erased
+  /// ([AccountDeletion.localDataPending]): it is then recorded in
+  /// [PendingErasures], never opened again, and erased on a later launch.
+  Future<AccountDeletion> deleteAccount() async {
     final current = state;
-    if (current is! SignedIn) return;
+    if (current is! SignedIn) return AccountDeletion.complete;
     await _repository.deleteAccount();
     state = const SignedOut();
+    final identity = LocalIdentity.account(current.user.id);
     final stores = ref.read(activeLocalStoreProvider.notifier);
-    // Notifications are cleared before the account's file is destroyed.
-    await _reminders.changeIdentity(() async {
-      await stores.destroy(LocalIdentity.account(current.user.id));
-      await stores.switchTo(LocalIdentity.guest);
-    });
+    var erased = false;
+    try {
+      // Notifications are cleared before the account's file is destroyed.
+      await _reminders.changeIdentity(() async {
+        erased = await stores.destroy(identity);
+        await stores.switchTo(LocalIdentity.guest);
+      });
+    } on Object {
+      // The guest store couldn't be opened; nothing of the account is
+      // active (see LocalStoreController.destroy).
+    }
+    if (!erased) await _recordPendingErasure(identity);
     ref.read(subscriptionsProvider.notifier).reload();
+    return erased ? AccountDeletion.complete : AccountDeletion.localDataPending;
   }
 
-  /// Erases this device's copy of the current identity's data.
+  Future<void> _recordPendingErasure(LocalIdentity identity) async {
+    try {
+      await ref.read(pendingErasuresProvider).add(identity);
+    } on Object {
+      // The file stays unreachable; only the automatic retry is lost.
+    }
+  }
+
+  /// Erases this device's copy of the current identity's data, and
+  /// returns whether that is confirmed. Never throws.
   ///
   /// Guest: permanently deletes local subscriptions and their history.
   /// Account: deletes the local cache, pending changes and sync state; the
   /// cloud copy is untouched and downloads again on the next sync.
-  Future<void> eraseThisDevice() async {
+  /// On failure the identity's store is reopened as it is, so retrying is
+  /// safe.
+  Future<bool> eraseThisDevice() async {
     final controller = ref.read(activeLocalStoreProvider.notifier);
     final identity = controller.identity;
-    // The erased file takes its reminder scope with it: the old scope's
-    // notifications are cleared first, and a new scope is generated.
-    await _reminders.changeIdentity(() async {
-      await controller.destroy(identity);
-      if (!identity.isGuest) await controller.switchTo(identity);
-    });
+    var erased = false;
+    try {
+      // The erased file takes its reminder scope with it: the old scope's
+      // notifications are cleared first, and a new scope is generated.
+      await _reminders.changeIdentity(() async {
+        erased = await controller.destroy(identity);
+        await controller.switchTo(identity);
+      });
+    } on Object {
+      erased = false;
+    }
     ref.read(subscriptionsProvider.notifier).reload();
     ref.invalidate(guestMigrationProvider);
+    return erased;
   }
 
   /// The backend confirmed new details for the signed-in account (for
@@ -141,6 +174,15 @@ class AuthController extends Notifier<AuthStatus> {
       state = const SignedOut();
     }
   }
+}
+
+/// How an account deletion ended once the server confirmed it.
+enum AccountDeletion {
+  /// The account and this device's copy are gone.
+  complete,
+
+  /// The account is gone, but its local file couldn't be erased yet.
+  localDataPending,
 }
 
 final authControllerProvider = NotifierProvider<AuthController, AuthStatus>(
