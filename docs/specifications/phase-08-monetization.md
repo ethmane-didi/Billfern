@@ -2067,7 +2067,7 @@ resume. No defect found beyond the one below.
   rewriting those tests. Erasing this device or deleting the account
   shows no message if the local file itself can't be removed (store
   errors propagate by design); a message would need a failing-store test
-  fixture.
+  fixture. Both resolved in the final correctness task below.
 
 #### Tests
 
@@ -2076,6 +2076,103 @@ and wide screens, `popOrGo` back and fallback, status message
 replacement), `test/core/utils/plural_test.dart`, and the summaries
 average group in `pro_gates_ui_test.dart` (Free 12 months hidden, 6
 months free, unverified wording, flag off, Pro). `MIN_TESTS` is 1430.
+
+### Final correctness task (approved 2026-12-10)
+
+**Defect corrected: local erasure and account deletion failures.**
+Before: `LocalStoreController.destroy` closed the active store and then
+deleted its file; if the deletion threw, the closed store stayed active.
+After a server-confirmed account deletion that meant the screen was
+signed out while the deleted account's cached subscriptions could still
+be on screen, and the error escaped with no message. Erasing this device
+showed no message at all, success or failure.
+
+Now:
+- `destroy` never throws and returns whether the erasure is confirmed.
+  The active store is always replaced by a fresh guest store, or by none
+  (empty, session-only) if even that can't be opened; the erased
+  identity's in-memory data is never left active.
+- `eraseThisDevice` returns `true` only when confirmed, and reopens the
+  same identity either way (an account stays signed in to its own data,
+  never the guest's), so trying again is safe. Notification cleanup still
+  runs first through `changeIdentity`.
+- `deleteAccount` throws `AuthFailure` only when the server didn't delete
+  (nothing changes). After a server deletion it is always signed out and
+  returns `AccountDeletion.complete` or `localDataPending`. A file that
+  couldn't be erased is recorded in `PendingErasures` (device-level key
+  `pending_local_erasures`, account ids only) and erased by `main` on the
+  next launch, before the initial store opens (never the identity being
+  opened). It stays unreachable meanwhile: nobody can sign in to a
+  deleted account and guests only open the guest file. Its notifications
+  and membership cache are inside that file and were already isolated.
+- Messages (`ErasureCopy`, through `showStatusMessage`): "Data on this
+  device erased.", "Couldn't confirm that the data on this device was
+  erased. Try again, …", "Your account was deleted.", and for the partial
+  case "Your account was deleted. Billfern couldn't remove its data from
+  this device yet and will try again the next time it opens. That data
+  stays hidden until then." A server failure keeps "Account not deleted.
+  <reason>".
+- Hosted deletion (the `delete-account` Edge Function) is unchanged.
+
+Tests: `test/features/account/local_erasure_test.dart` (confirmed erase;
+refused guest erase with retry; refused account erase stays on the
+account; no store reopenable; complete deletion; server deleted but file
+remains, then the launch retry; refused server deletion; retry keeps
+failures and the identity being opened; malformed entries) and two
+widget tests in `account_ui_test.dart` (erase messages, partial
+deletion message), over the `FlakyOpener` fixture
+(`test/helpers/flaky_opener.dart`).
+
+**Housekeeping.** `AnalyticsCopy.suggestionTitle` and
+`suggestionMessage` were removed: since Phase 6A A4 the app shows
+suggestions only through `InsightCopy`, which has its own wording,
+group-noun, duplicate and banned-phrase tests; no later phase plans the
+old wording. The engine tests now assert the facts instead (overlap
+group and category); the old banned-wording test, which only covered the
+removed text, was dropped.
+
+### Final application review checklist (prepared 2026-12-10)
+
+One list for the final visual and runtime review. It points to the
+existing detailed checklists instead of repeating them: **N6** = Phase 7
+spec 18.3 (S1–S12 simulator, D1–D5 iPhone, A1–A8 Android), **T** = the M4
+Test Store checklist (T1–T18), **MR** = the M4 "Manual review checklist"
+above, **A1.x** = A1 progress. Record each check as passed, failed (what
+happened) or not performed, with date, device and OS; never mark one
+passed without seeing it.
+
+**Setup.** Billfern Simulator only after approval and the resource
+checks; light mode; text 1.0×, 1.35× and the largest accessibility size;
+iPhone SE and iPhone 16 Pro Max sizes. Use only a guest or
+`billfern-test-` accounts, never the personal account, for anything
+destructive.
+
+**O = offline:** a debug build with no backend, purchase or network
+needed (guest, sample data, airplane mode). **X = external:** needs the
+Supabase development project, the RevenueCat Test Store, Apple or Google
+sandboxes, dedicated test accounts (blocked until test-account email
+delivery works, see "Test-account email delivery") or a physical device.
+
+| Area | O: offline checks | X: external checks |
+|---|---|---|
+| Onboarding | Welcome screen, "Get started" and "Explore with sample data", currency line and picker (A1.8), no welcome after completion | Sign in or create an account from the welcome screen |
+| Home | Greeting with and without a name, total and yearly figure, stat chips, renewals, categories donut, insight preview, trend, recently added, bell dot, "+"; empty state | Same figures on two devices of one account |
+| Subscriptions | Add from catalog and custom, Paying since (A1.2), validation, amount preview, edit (price change adds history), pause and resume, delete: ended (history kept) or removed, Ended filter, read-only ended details, Remove from history (A1.1), search, filters, sort | Edits, pauses and deletes sync; conflict card choices |
+| Analytics | 3, 6 and 12 months, selected month stepping, summaries (average shown on every free period), categories drill-down, upcoming 7, 30, 90 days, suggestions, insufficient-history and empty states, conversion notes | — |
+| Smart Insights | Overview, top 5, patterns, renewals, budget editor (save, remove, validation, currency), detail, dismiss and restore, review mark, scenario sheet, empty and sample states (Phase 6 spec 31 items) | — |
+| Notifications | Settings screen states, explanation sheet "Not now", centre (off, on, empty, list), per-subscription sheet and form row, no prompt before "Continue" (N6 S1, S2, S10) | Delivery, taps, lock screen, blocked state, account switch, reboot, Doze, time zone (N6 S3–S9, S11, S12, D1–D5, A1–A8) |
+| Settings | Every section, hidden unconfigured rows, version row, currency, export share sheet, feedback sheet, Erase data on this device (success message; data gone) (MR) | Support links once configured; erase as an account (data downloads again) |
+| Profile | Name save, cancel, remove, unsaved-change guard, limits, emoji (MR) | Name sync across devices; email change (development flag only) |
+| Membership and plans | Guest My membership and plans (sign-in needed, no prices without a provider), development preview states (`BILLFERN_PURCHASE_PREVIEW`) | T1–T18; deletion sheet Pro notice; restore; Apple and Google sandboxes (not started) |
+| Accounts and deletion | — | Sign in with a code, guest data consent (merge, keep local), sign out (unsynced warning), session expiry notice, delete account ("Your account was deleted."; signed out; guest data back) |
+| Guest and sample modes | Sample banner and Exit, adding from sample switches to personal data, sample never persisted, guest data survives restarts | Sample data never uploaded after sign-in |
+| Offline | Airplane mode: everything local works, sync status says offline, plans show no prices with retry, no crash | Reconnect sends pending changes (Retry sync); cached Pro and offline grace (T15) |
+| Accessibility | Tap targets, contrast, headers, reading order, money read as plain amounts, external rows announced (A1.5 automated; visual check here) | VoiceOver on a physical iPhone, TalkBack on Android (N6 D2, A7; M4 criterion 8) |
+| Layouts | No clipping or overflow at the sizes and text scales above, on every screen; wide screens centred | Physical small and large phones |
+| Loading, empty, error | Empty Home, list, Analytics, Insights and centre; catalog loading; failed save message; plans unavailable with retry; erase failure and partial deletion messages are covered by tests only (can't be forced on a device) | Sync failures and retry; purchase failures (T6, T8) |
+
+Release blockers stay as listed in section 19 and the M4 checkpoint:
+nothing above is passed yet.
 
 ### M5b — Activation and commercial release hardening
 

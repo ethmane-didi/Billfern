@@ -95,10 +95,15 @@ limit exist behind `BILLFERN_ENFORCE_PRO`, which is off in every build
 implemented: shared `ContentInsetBuilder`, `popOrGo`, `SectionLabel`,
 `StatusCopy`, `Plural`; the paywall split into `PaywallPlans` and
 `PlanComparison`; dead code and `cupertino_icons` removed; the summaries
-average follows the 12-month gate (spec, "A2"). CI on
-`0104b7c`: Flutter CI
-48085431078, 1,279 passed, 0 failed, 0 skipped; Android 48085431045 and
-iOS 48085430854 green. Not done and not
+average follows the 12-month gate (spec, "A2"). The **final correctness
+task** (approved 2026-12-10) fixed local erasure and account deletion
+failures (confirmed, failed and partial outcomes; leftover files of
+deleted accounts retried at launch), removed the superseded
+`AnalyticsCopy` suggestion wording and added the consolidated final
+review checklist (spec, "Final application review checklist"). CI on
+`0d9fa74` (A2): Flutter CI 48499723245, 1,430 passed, 0 failed, 0
+skipped; Android 48499723221 and iOS 48499723335 green; the final
+correctness task raises `MIN_TESTS` to 1,440. Not done and not
 allowed without approval: any production RevenueCat, store product or
 transfer setting,
 real purchases, hosted Supabase settings (secure email change, the
@@ -483,8 +488,16 @@ source, and no local operation waits for the network.
     the service-role key server-side, validates the JWT, needs a confirmation phrase,
     and cascades through foreign keys to `auth.users`. It then destroys the account's
     local file.
-  - `eraseThisDevice` erases the current identity's file. For an account, data is
-    downloaded again from the cloud.
+  - `eraseThisDevice` erases the current identity's file and returns whether
+    that is confirmed. For an account, data is downloaded again from the cloud.
+  - **Failures** (final correctness task): `LocalStoreController.destroy` never
+    throws, returns whether the file is gone, and always leaves a fresh guest
+    store (or none) active, never the closed one. A refused erase reopens the
+    same identity. `deleteAccount` throws only when the server didn't delete;
+    otherwise it signs out and returns `AccountDeletion.complete` or
+    `localDataPending`, recording the file in `PendingErasures`, which `main`
+    retries before opening the initial store. Messages are in `ErasureCopy`;
+    never report an erasure that wasn't confirmed.
   - `DataExportService` builds a portable JSON export (architecture only).
 - **Database rules** (SQL):
   - Supabase's **default privileges grant ALL**, including `TRUNCATE` (which RLS
