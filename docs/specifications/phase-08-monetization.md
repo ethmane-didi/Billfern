@@ -1960,9 +1960,9 @@ Built, **disabled**: every build behaves exactly as before.
   screen, so they are covered by its gate). "See all insights" (dashboard
   and Analytics) opens the plans for Free members only (`openProArea`);
   with an unconfirmed membership it opens the page, whose card offers the
-  retry. The dashboard's top-insight preview stays free. Note: the
-  summaries card's "Average · 12 months" stays visible when 12M is
-  selected (a single figure, not the trend).
+  retry. The dashboard's top-insight preview stays free. The summaries
+  card's "Average · <period>" follows the selected period's gate (fixed
+  in A2: it showed the 12-month average to Free members).
 - **Free limit:** `SubscriptionsNotifier.add` and `resume` run one at a
   time and check the limit against the repository's latest list; a
   refusal returns the `LimitDecision` and saves nothing. The add flow is
@@ -1987,6 +1987,95 @@ Built, **disabled**: every build behaves exactly as before.
   accessibility).
 - **Not done (M5b):** turning the flag on in any build, the M5b
   preconditions above, and a device review of the gates.
+
+### A2 — Codebase maintainability and final polish (approved 2026-12-10)
+
+A focused maintainability pass before release preparation: no new
+features, no visual redesign, no monetization change, enforcement still
+off. Behaviour-preserving refactors and defect fixes are separate
+commits.
+
+#### Large-file review
+
+| File | Before → after | Decision |
+|---|---|---|
+| `paywall_screen.dart` | 752 → 369 | Split: plan choices (`PaywallPlans`, with `MembershipOfferFormat`) to `widgets/paywall_plans.dart`, the comparison table (`PlanComparison`) to `widgets/plan_comparison.dart`; purchase and restore share one completion path; the actions and legal links are small private widgets |
+| `membership_providers.dart` | 659 → 633 | Kept whole (one controller, its state and providers). Purchase and restore share their guard (`_cannotStart`) and failure handling (`_failed`, `_failureOf`); the unused `offers()` was removed (its tests now cover `loadOffers`). Generation checks, the queue and the order of re-evaluation are unchanged |
+| `notification_centre_screen.dart` | 516 → 429 | `NotificationCentreCopy` moved to `notification_centre_copy.dart`, like the feature's other copy files |
+| `notification_settings_screen.dart` | 591 → 569 | Kept: a screen of small private section widgets; only the shared section label and back action changed |
+| `notification_scheduler.dart` | 668 | **Unchanged.** `_reconcile` is one linear, spec-numbered sequence (8.6) with a generation check before every platform call; splitting it would scatter those guards. Safety-critical |
+| `subscription.dart` | 512 | **Unchanged.** One entity with its history rules (pauses, revisions, ended) plus `copyWith` and equality; every history calculation depends on it |
+| `spending_trend_chart_card.dart` | 589 | **Unchanged.** One card with focused private parts and no business logic; the dashboard's compact chart differs in interaction, and sharing it would need a heavily configured widget |
+| `subscription_form_screen.dart` | 664 | **Unchanged** beyond shared helpers: the fields were extracted in M5a; the build reads top to bottom like the screen |
+| `subscription_details_screen.dart` | 515 | **Unchanged** beyond shared helpers (split in M5a) |
+
+#### Consolidated duplicates
+
+- `ContentInsetBuilder` (`shared/widgets/content_inset_builder.dart`)
+  replaces the centred-content inset copied into 11 screens (12 with the
+  paywall, which used a different `ConstrainedBox` layout; on wide
+  screens its content is now the same width as every other screen's).
+- `BuildContext.popOrGo(fallback)` (`core/router/back_navigation.dart`)
+  replaces 18 copies of `canPop() ? pop() : go(…)`.
+- `showStatusMessage` serves the hand-written snackbars (profile,
+  paywall, reminders, tap routing, insight details, account deletion);
+  `StatusCopy.saveFailed` is the one "Couldn't save that change. Try
+  again." (the feature copy names alias it). Settings' export and My
+  membership capture the messenger before an `await` and stay as they are.
+- `SectionLabel` (`shared/widgets/section_label.dart`) replaces two
+  identical private labels and `SettingsSectionLabel`; Settings labels now
+  use `textMutedOnGradient` like the notification screens (slightly
+  darker, never lower contrast).
+- `Plural.noun` / `Plural.count` (`core/utils/plural.dart`) replace 18
+  plural ternaries.
+
+#### Membership and premium access review
+
+The single decision point is unchanged (`proGateProvider`,
+`subscriptionLimitGuardProvider`; nothing else reads the flag). Reviewed:
+the controller's generation and active-store checks on every answer,
+purchase and restore; the policy's freshness, offline grace and clock
+high-water mark; the RevenueCat App User ID and epoch checks; the
+per-identity cache; and the limit guard inside the serialized add and
+resume. No defect found beyond the one below.
+
+- **12-month average (spec 4.2):** the 12-month trend period is Pro, and
+  the summaries card's "Average · 12 months" is computed from it, so it
+  belongs to that period. With enforcement on it now shows "—" with the
+  gate's title ("Included with Billfern Pro", or "Couldn't confirm your
+  membership"), decided by `proGateProvider`; the trend card above keeps
+  the full gate card and its action. 3- and 6-month averages stay free.
+  No effect while the flag is off.
+
+#### Completeness audit
+
+- Removed: `activeSubscriptionsProvider` and
+  `popularCatalogItemsProvider` (no readers),
+  `SmartSuggestionEngine.overlapCategories`,
+  `ReminderCopy.lockScreenTitle` (Android shows its own redacted text),
+  unused colour and size tokens (`navInactive`, `chartHighlight`,
+  `chartMuted`, `iconTints`, `peachSoft`, `skySoft`, `legendBarHeight`,
+  `detailLogo`), and the template's unused `cupertino_icons` dependency.
+  Token scale steps (`xxxl`, `xsAll`, `xxlAll`) stay as part of their
+  scales.
+- No empty callbacks, placeholder copy, "coming soon" rows, TODOs or
+  manual currency formatting were found; percentages in spoken labels use
+  one decimal by design.
+- Recorded, not changed: `AnalyticsCopy.suggestionTitle` and
+  `suggestionMessage` are no longer shown in the app (insights replaced
+  them) but are woven into the Phase 4 engine tests; removing them means
+  rewriting those tests. Erasing this device or deleting the account
+  shows no message if the local file itself can't be removed (store
+  errors propagate by design); a message would need a failing-store test
+  fixture.
+
+#### Tests
+
+New: `test/shared/widgets/layout_and_status_test.dart` (inset on phones
+and wide screens, `popOrGo` back and fallback, status message
+replacement), `test/core/utils/plural_test.dart`, and the summaries
+average group in `pro_gates_ui_test.dart` (Free 12 months hidden, 6
+months free, unverified wording, flag off, Pro). `MIN_TESTS` is 1430.
 
 ### M5b — Activation and commercial release hardening
 

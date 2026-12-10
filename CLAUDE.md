@@ -90,7 +90,12 @@ prices, A1.8 onboarding currency; the launcher icon needs a symbol-only
 mark or approval to derive one (spec, "A1 progress"). **M5a**
 (approved 2026-12-09) is **built, disabled**: the gates and the free
 limit exist behind `BILLFERN_ENFORCE_PRO`, which is off in every build
-(see Membership). Activation is M5b and needs its own approval. CI on
+(see Membership). Activation is M5b and needs its own approval. **A2**
+(codebase maintainability and final polish, approved 2026-12-10) is
+implemented: shared `ContentInsetBuilder`, `popOrGo`, `SectionLabel`,
+`StatusCopy`, `Plural`; the paywall split into `PaywallPlans` and
+`PlanComparison`; dead code and `cupertino_icons` removed; the summaries
+average follows the 12-month gate (spec, "A2"). CI on
 `0104b7c`: Flutter CI
 48085431078, 1,279 passed, 0 failed, 0 skipped; Android 48085431045 and
 iOS 48085430854 green. Not done and not
@@ -146,7 +151,7 @@ CI on `30f657c`: Flutter CI 47683195177, 1,242 passed, 0 failed, 0 skipped (the 
 | 5 — Backend | Optional email-code accounts, offline-first Supabase sync, RLS, guest migration, account deletion (`docs/specifications/phase-05-backend.md`) | ✅ Development-ready, not production-ready: isolated CI green (40 pgTAP checks, 11 live-suite tests on a local stack); hosted and device validation outstanding (README "Validation status") |
 | 6A — Local Smart Insights | Insight model, rules, ranking, budget, savings scenarios, Insights screens, dashboard preview (`docs/specifications/phase-06-ai-insights.md`) | ✅ Development-ready, not production-ready: A0 to A6 done, CI green (534 tests, run 47087831857); merged for development under an approved exception, with the manual review deferred to before release (spec section 31) |
 | 7 — Renewal notifications | Local reminders (`docs/specifications/phase-07-renewal-notifications.md`) | 🚧 N0 approved; N1 (domain, preferences, planner) implemented; N2 (native integration) implementation-complete, native runtime validation outstanding; N3 (scheduling, reconciliation) implemented; N4 (settings UI) implemented; N5 (per-subscription reminders, tap routing, notification centre) implemented; N6 automated audit done, runtime checklist outstanding |
-| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) implemented, not reviewed on a device; M5a (enforcement) built, disabled by `BILLFERN_ENFORCE_PRO`; M5b (activation) needs approval |
+| 8 — Pro, membership, profile, Settings | `docs/specifications/phase-08-monetization.md` | 🚧 M0 approved (revision 6); M1 (membership foundation, not enforced), M2 (profile, Settings, membership and paywall UI) and M3 (RevenueCat development integration, account-bound purchases, profile sync, email change behind a flag) implemented on `feat/monetization`; M4 closed 2026-12-09: development implementation complete, runtime validation deferred; A1 (application experience) implemented, not reviewed on a device; M5a (enforcement) built, disabled by `BILLFERN_ENFORCE_PRO`; A2 (maintainability and polish) implemented; M5b (activation) needs approval |
 | Later | AI insights (6B): see `docs/specifications/` | ⏳ |
 
 Home is the dashboard (`DashboardScreen`). "+" opens the add flow, and renewal cards and
@@ -195,7 +200,7 @@ lib/
 │   ├── money/                 # Currency, Money, CurrencyConverter/MoneyConverter, ExchangeRates(+state), ExchangeRateRepository, LocaleCurrency
 │   ├── router/                # app_router.dart (Riverpod provider), app_shell.dart, app_destination.dart
 │   ├── theme/                 # design tokens + AppTheme; import via theme.dart barrel
-│   ├── utils/                 # CurrencyFormatter, DateMath, DateLabels
+│   ├── utils/                 # CurrencyFormatter, DateMath, DateLabels, Plural
 │   └── services/              # (future) notifications, API clients
 ├── features/<feature>/
 │   ├── data/                  # repositories, DTOs, mock sources (when needed)
@@ -232,6 +237,9 @@ tool/ci/                             # CI helpers: synthetic users, function pro
 - `appRouterProvider` exposes the `GoRouter`. Add auth and onboarding redirects there later.
 - Tabs use `NoTransitionPage`. Pushed routes use the theme's Cupertino transition.
 - Tapping the active tab again resets it to its root (`goBranch(initialLocation: true)`).
+- Back buttons use `context.popOrGo(fallback)` (`core/router/back_navigation.dart`):
+  back when there is a previous screen, else the fallback (a screen opened from a
+  notification, a deep link or a restored route).
 
 ### State
 
@@ -1120,7 +1128,9 @@ no build configuration sets it (a test checks). Spec sections 4, 5, 9,
     to the plans for Free members only. Placed at: the 12-month trend
     figures, the Yearly summaries group, category drill-down, the 90-day
     window, suggestions beyond the first, the Insights routes and the
-    scenario sheet. Add new gates only through these widgets.
+    scenario sheet; the summaries card's period average shows "—" with
+    `ProGateCopy.shortTitle` when its period is gated (A2). Add new gates
+    only through these widgets and `proGateProvider`.
   - Free limit: `SubscriptionsNotifier.add` and `resume` run one at a
     time, check `subscriptionLimitGuardProvider` against the
     repository's latest list and return the `LimitDecision` (refused →
@@ -1297,8 +1307,8 @@ device.
   configured rows), ABOUT (version row when the platform reports it,
   About card), DATA & SECURITY (Export my data, `LocalDataSection`,
   `AccountSecurityActions`: Sign out and Delete account with their
-  existing confirmations). Rows use `SettingsRow` / `SettingsGroup` /
-  `SettingsSectionLabel` (`features/settings/presentation/widgets/`);
+  existing confirmations). Rows use `SettingsRow` / `SettingsGroup`
+  (`features/settings/presentation/widgets/`) under shared `SectionLabel`s;
   external rows announce "opens outside Billfern". Never add "Coming
   soon" rows.
 - **Support** (`features/support/`): `SupportLinks` from build defines
@@ -1537,7 +1547,9 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `showConfirmationSheet()` | Bottom-sheet confirmation (destructive variant for delete) |
 | `SampleDataBanner` | Visible whenever sample data is shown, with "Exit" |
 | `FadeSlideIn` | Subtle staggered entrance (fade and 16 px rise). Respects reduced motion |
-| `showStatusMessage()` | Snackbar confirming an action that actually completed ("Netflix added."). Never for unbuilt features: hide those instead (A1.6 removed `showComingSoon` and `PlaceholderView`) |
+| `showStatusMessage()` / `StatusCopy` | Snackbar about the outcome of something the user did ("Netflix added.", `StatusCopy.saveFailed`). Use it instead of calling `ScaffoldMessenger` directly. Never for unbuilt features: hide those instead (A1.6 removed `showComingSoon` and `PlaceholderView`) |
+| `ContentInsetBuilder` | The screen's horizontal inset: `screenHorizontal` on phones, centring content at `AppSizes.contentMaxWidth` on wide screens (`insetFor(width)` when a `LayoutBuilder` is needed anyway) |
+| `SectionLabel` | Capitalised section label on the background, announced as a header (Settings, notification screens) |
 | `ProfileAvatar` | The person's initials on the midnight gradient, or a neutral person icon (`neutral-avatar` key) without a name; decorative |
 
 ### Dashboard widgets (`lib/features/dashboard/presentation/widgets/`)
@@ -1562,7 +1574,9 @@ Layout notes:
 - The shell's `GradientScaffold` uses `extendBody: true`. Inside tab screens, read
   `MediaQuery.paddingOf(context).bottom` to clear the floating nav.
 - Wrap tab content in `SafeArea(bottom: false)`, and apply the bottom inset as list padding.
-- Use `AppSpacing.screenHorizontal` (20) for the horizontal screen inset.
+- Use `ContentInsetBuilder` for the horizontal screen inset (`AppSpacing.screenHorizontal`,
+  20, on phones). Never repeat the `max(…, (width - contentMaxWidth) / 2)` sum.
+- Plural wording goes through `Plural.noun` / `Plural.count` (`core/utils/plural.dart`).
 
 ## Coding conventions
 
