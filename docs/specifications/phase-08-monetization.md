@@ -2340,47 +2340,7 @@ tagged `phase-7-baseline`, and `feat/monetization` was created from it.
 
 ## 19. Release Blockers
 
-Billfern isn't production-ready while any remains:
-
-- Phase 7 native runtime notification validation (V4–V19).
-- Phase 6A manual Smart Insights review.
-- Phase 5 hosted backend and device validation; production Supabase
-  approval.
-- Production exchange-rate source (mock rates are development-only).
-- Launcher icon visual check on devices (implemented 2026-12-10, see
-  "Launcher icons"; not yet seen on a home screen).
-- Privacy policy, terms of service, support channel, store listings.
-- Apple and Google developer accounts, agreements, tax and banking.
-- RevenueCat production configuration and purchase lifecycle validation
-  (M4).
-- ~~RevenueCat development project, Test Store, entitlement and
-  offering~~ (done 2026-12-07). The **production restore policy** is
-  undecided (the development project applies "Keep with original App User
-  ID" to sandbox only, M4); App Store Connect and Play Console products;
-  store public SDK keys.
-- The charged-without-access question (S14) answered in Apple sandbox
-  and Google license testing.
-- A verified sending domain for auth email (Resend without one delivers
-  only to the account owner's address: no test accounts, no production
-  sign-in emails); plan in section 17, "Test-account email delivery".
-- M4 runtime validation deferred at the checkpoint (section 17): T1–T16,
-  accounts A and B, freshness and expiry at runtime, U4 and U5 read
-  against RevenueCat's history.
-- The two hosted Supabase settings for email change (secure email
-  change on, code template) and a custom SMTP provider; email change
-  stays hidden until then.
-- Apple review risk of requiring an account before purchase (5.1.1(v));
-  fallback decision if App Review objects.
-- RevenueCat customer data on account deletion (backend change proposed,
-  not approved).
-- M3 screens (paywall sign-in flow, profile sync states, email change)
-  reviewed on a simulator and devices.
-- Enforcement of gates and the free limit (not implemented; separate
-  approval).
-- ~~The mock dashboard profile (6.1) replaced by real data (M2).~~
-  Done in M2 (the greeting and avatar use the identity's own profile).
-- M2 screens reviewed on a simulator and devices (layout, VoiceOver,
-  TalkBack, share sheet, mail hand-off, external links).
+Moved to the single list in `docs/release-checklist.md` (2026-12-12).
 
 ## 20. Sources (checked 2026-12-04; re-verified 2026-12-06 for M3)
 

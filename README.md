@@ -10,8 +10,8 @@ find subscriptions they no longer need, and save money.
 > 82-service catalog or create custom ones, edit, pause, resume and delete), stored locally
 > on the device, and explore spending analytics. An optional account adds cloud backup
 > and sync through Supabase. Billfern works fully offline and without an account.
-> Exchange rates are development mock rates, and savings suggestions are local rules,
-> not AI.
+> Converted totals use European Central Bank reference rates, and savings suggestions
+> are local rules, not AI.
 
 ## Dashboard
 
@@ -101,7 +101,7 @@ The Analytics tab shows, in your display currency:
     how much is used, left or over, and when a missing exchange rate makes the
     comparison unavailable.
   - Converted amounts, and percentages computed from them (shares, growth,
-    budget used), are marked "≈" and say they use mock exchange rates,
+    budget used), are marked "≈" and name the exchange rates and their date,
     including on the budget and on insight details.
   - Everything stays on the device and is separate for each account. Nothing
     from sample data is saved.
@@ -111,7 +111,7 @@ The Analytics tab shows, in your display currency:
     visual review has been done. Before release, these remain outstanding: the
     complete manual Smart Insights review, manual savings scenario checks,
     budget editor validation, dismissal and restoration, sample mode, manual
-    accessibility and responsive-layout checks, real exchange rates, and the
+    accessibility and responsive-layout checks, and the
     Phase 5 hosted backend and device validation. Insights are computed
     locally by rules, not AI, and send nothing to any server.
 - **Renewal reminders (Phase 7, in development):** a free feature that
@@ -207,7 +207,8 @@ Billfern never invents history:
 
 ### Known limitations
 
-- Exchange rates are development mock rates, and converted totals are estimates.
+- Converted totals are estimates at the latest European Central Bank reference rates,
+  also for past months. Banks and card issuers use their own rates.
 - Subscriptions in a currency without a rate are left out of totals, and the screen
   says so.
 - Suggestions only look at your subscription list. Billfern has no usage data, so it
@@ -529,9 +530,13 @@ Billfern is built for international users:
 - **Exact amounts:** money is stored as integer minor units in its own currency.
   Conversion uses exact integer arithmetic with one rounding step, and amounts in
   different currencies are never added directly.
-- **Rates:** exchange rates come from a replaceable provider. Development uses
-  deterministic **mock rates**, and converted totals are labelled as estimates. No
-  external exchange-rate API is connected yet.
+- **Rates:** the European Central Bank's daily euro reference rates. A dated copy is
+  bundled (`assets/data/ecb_rates.xml`), so conversion works offline. The app checks
+  for newer rates when it opens and keeps the last ones it downloaded. Every converted
+  total is marked as an estimate with the source and rate date, and says when the
+  rates may be outdated. No user data is sent.
+- **Before a release build**, refresh the bundled copy:
+  `curl -f -o assets/data/ecb_rates.xml https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`
 
 See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 
@@ -632,7 +637,7 @@ is in `docs/specifications/phase-08-monetization.md`.
 | Framework | Flutter (Dart 3.13+) |
 | State management | Riverpod 3 |
 | Navigation | GoRouter (stateful shell routes) |
-| Typography | Google Fonts, Manrope |
+| Typography | Manrope, bundled (SIL Open Font License) |
 | Icons | Lucide (`lucide_icons_flutter`) |
 | Charts | FL Chart |
 | Local storage | sembast (one database per identity), shared_preferences |
@@ -685,8 +690,7 @@ open -a Simulator           # or start an Android emulator
 flutter run
 ```
 
-Manrope is fetched by `google_fonts` on first launch, so the device needs a
-network connection the first time the app runs.
+Manrope is bundled in `assets/fonts/`, so the app never downloads fonts.
 
 ### Quality checks
 
