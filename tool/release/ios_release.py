@@ -6,7 +6,10 @@ left in ios/Flutter/Generated.xcconfig, so an archive can silently ship
 without Supabase or RevenueCat. This script always passes config/release.json
 and then checks the archive it produced.
 
-    tool/release/ios_release.py check       # validate config/release.json
+The App Store version signs in with Apple only, so `check` and `build` also ask
+the Supabase project which sign-in methods are on (a public, read-only request).
+
+    tool/release/ios_release.py check       # validate config/release.json and sign-in
     tool/release/ios_release.py build 3     # validate, archive build 3, verify
     tool/release/ios_release.py verify PATH.xcarchive
 
@@ -19,6 +22,7 @@ import plistlib
 import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,7 +44,7 @@ REQUIRED = {
     "BILLFERN_TERMS_URL": r"https://\S+",
     "BILLFERN_APP_STORE_ID": r"[0-9]{5,15}",
 }
-OPTIONAL = {"_comment", "BILLFERN_EMAIL_CHANGE"}
+OPTIONAL = {"_comment"}
 
 # Settings whose value can be found in the compiled app.
 EMBEDDED = [
@@ -106,6 +110,45 @@ def load_config():
     return config
 
 
+def sign_in_problems(settings):
+    """Checks Supabase's public Auth settings."""
+    enabled = {name for name, on in settings.get("external", {}).items() if on}
+    found = []
+    if "apple" not in enabled:
+        found.append("Apple is off: nobody can sign in")
+    # Supabase joins accounts that share an email address across methods.
+    for name in sorted(enabled - {"apple"}):
+        found.append(f"{name} is on: turn it off")
+    if settings.get("disable_signup"):
+        found.append("new sign-ups are off: nobody can create an account")
+    return found
+
+
+def check_sign_in(config):
+    request = urllib.request.Request(
+        config["SUPABASE_URL"].rstrip("/") + "/auth/v1/settings",
+        headers={"apikey": config["SUPABASE_PUBLISHABLE_KEY"]},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            settings = json.load(response)
+    except (OSError, ValueError):
+        sys.exit("Couldn't read the Supabase sign-in settings: check the "
+                 "connection, SUPABASE_URL and the publishable key.")
+    found = sign_in_problems(settings)
+    if found:
+        sys.exit("Supabase sign-in isn't ready:\n  " + "\n  ".join(found))
+    print("Supabase accepts Sign in with Apple and nothing else.")
+
+
+def entitlements_of(app):
+    result = subprocess.run(
+        ["codesign", "-d", "--entitlements", "-", "--xml", str(app)],
+        capture_output=True,
+    )
+    return plistlib.loads(result.stdout) if result.stdout else {}
+
+
 def verify(archive, config, build_number=None):
     apps = list(Path(archive).glob("Products/Applications/*.app"))
     if len(apps) != 1:
@@ -124,6 +167,8 @@ def verify(archive, config, build_number=None):
             found.append(f"{name}: not in the compiled app")
     if re.search(rb"sb_secret_[A-Za-z0-9]|sk_[A-Za-z0-9]{16}", binary):
         found.append("a server secret is in the compiled app")
+    if "com.apple.developer.applesignin" not in entitlements_of(apps[0]):
+        found.append("not signed for Sign in with Apple")
     if found:
         sys.exit("Do NOT upload this archive:\n  " + "\n  ".join(found))
     print("The archive contains every release setting.")
@@ -145,9 +190,11 @@ def build(config, build_number):
 def main(arguments):
     match arguments:
         case ["check"]:
-            load_config()
+            check_sign_in(load_config())
         case ["build", number] if number.isdigit():
-            build(load_config(), number)
+            config = load_config()
+            check_sign_in(config)
+            build(config, number)
         case ["verify", archive]:
             verify(archive, load_config())
         case _:
