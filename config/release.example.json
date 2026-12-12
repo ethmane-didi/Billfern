@@ -1,0 +1,12 @@
+{
+  "_comment": "App Store build settings. Copy to config/release.json (git-ignored), fill in, then use tool/release/ios_release.py. PUBLIC values only: everything here is readable inside the shipped app. Never a Supabase secret or service-role key, a RevenueCat sk_ key, an Apple key or a password. The Pro restrictions setting is deliberately absent here; the script asks for it.",
+  "SUPABASE_URL": "https://your-project-ref.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_your_public_client_key",
+  "BILLFERN_BILLING": "store",
+  "REVENUECAT_APPLE_API_KEY": "appl_YOUR_APP_STORE_PUBLIC_KEY",
+  "BILLFERN_SUPPORT_EMAIL": "",
+  "BILLFERN_HELP_URL": "https://ethmane-didi.github.io/Billfern/support/",
+  "BILLFERN_PRIVACY_URL": "https://ethmane-didi.github.io/Billfern/privacy/",
+  "BILLFERN_TERMS_URL": "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+  "BILLFERN_APP_STORE_ID": "6846386039"
+}

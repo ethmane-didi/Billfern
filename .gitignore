@@ -53,6 +53,8 @@ app.*.map.json
 /config/supabase.json
 # RevenueCat public SDK keys (copy config/revenuecat.example.json).
 /config/revenuecat.json
+# App Store build settings (copy config/release.example.json).
+/config/release.json
 /config/*.local.json
 # Supabase CLI state
 /supabase/.temp/
