@@ -403,7 +403,12 @@ class _ResultsHeader extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpacing.xs,
       children: [
-        Text('$count $noun', style: AppTypography.bodySmall),
+        Text(
+          '$count $noun',
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.textMutedOnGradient,
+          ),
+        ),
         Semantics(
           container: true,
           button: true,
