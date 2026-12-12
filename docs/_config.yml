@@ -1,0 +1,13 @@
+# GitHub Pages settings for this folder. Pages is switched off.
+title: Billfern
+exclude:
+  # Unpublished drafts. They also say `published: false` at the top. Remove
+  # both only when no highlighted placeholder is left in any page.
+  - index.html
+  - privacy
+  - support
+  # Internal documents: never part of the site.
+  - specifications
+  - design
+  - brand-logos.md
+  - release-checklist.md
