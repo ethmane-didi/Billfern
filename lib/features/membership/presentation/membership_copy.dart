@@ -447,7 +447,7 @@ abstract final class MembershipCopy {
   /// Shown in the account deletion sheet while Pro is active (spec 12.2).
   static const String deletionNotice =
       "Deleting your account doesn't cancel Billfern Pro. Cancel it in your "
-      'App Store or Google Play subscription settings. A new account, even '
-      "with the same email, doesn't receive this purchase automatically; "
+      'App Store or Google Play subscription settings, or you keep being '
+      "charged. A new account doesn't receive this purchase automatically; "
       'contact support if you need it moved.';
 }

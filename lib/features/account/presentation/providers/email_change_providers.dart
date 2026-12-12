@@ -15,6 +15,7 @@ final emailChangeGatewayProvider = Provider<EmailChangeGateway?>((ref) => null);
 final emailChangeEnabledProvider = Provider<bool>(
   (ref) =>
       const bool.fromEnvironment('BILLFERN_EMAIL_CHANGE') &&
+      ref.watch(emailSignInEnabledProvider) &&
       ref.watch(emailChangeGatewayProvider) != null,
 );
 

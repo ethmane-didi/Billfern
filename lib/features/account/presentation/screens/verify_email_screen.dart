@@ -3,15 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../../core/router/app_router.dart';
 import '../../../../core/router/back_navigation.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../shared/widgets/buttons/primary_button.dart';
-import '../../../onboarding/presentation/providers/onboarding_providers.dart';
 import '../../domain/auth_models.dart';
+import '../finish_sign_in.dart';
 import '../providers/account_providers.dart';
 import '../widgets/account_scaffold.dart';
 import 'sign_in_screen.dart';
@@ -77,16 +75,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       await ref
           .read(authControllerProvider.notifier)
           .verifyCode(widget.args.email, code);
-      if (!ref.read(onboardingCompletedProvider)) {
-        await ref.read(onboardingCompletedProvider.notifier).complete();
-      }
-      final migration = await ref.read(guestMigrationProvider.future);
       if (!mounted) return;
-      if (migration is GuestMigrationNeeded) {
-        context.go(AppRoutes.importGuestDataThen(widget.args.returnTo));
-      } else {
-        context.go(widget.args.returnTo ?? '/');
-      }
+      await finishSignIn(context, ref, returnTo: widget.args.returnTo);
     } on AuthFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
     } finally {

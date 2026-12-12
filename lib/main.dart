@@ -15,6 +15,7 @@ import 'core/config/supabase_config.dart';
 import 'core/money/ecb_rates.dart';
 import 'core/network/timeout_http_client.dart';
 import 'core/utils/currency_formatter.dart';
+import 'features/account/data/apple_credentials.dart';
 import 'features/account/data/auth_repository.dart';
 import 'features/account/data/email_change_gateway.dart';
 import 'features/account/presentation/providers/email_change_providers.dart';
@@ -84,12 +85,18 @@ Future<void> main() async {
         httpClient: TimeoutHttpClient(http.Client()),
         authOptions: const FlutterAuthClientOptions(
           localStorage: SecureSessionStorage(),
-          // Email codes are typed in; no deep-link callbacks are used.
+          // Apple signs in natively and email codes are typed in: no
+          // deep-link callbacks are used.
           detectSessionInUri: false,
         ),
       );
       final client = Supabase.instance.client;
-      auth = SupabaseAuthRepository(client);
+      auth = SupabaseAuthRepository(
+        client,
+        apple: defaultTargetPlatform == TargetPlatform.iOS
+            ? const NativeAppleCredentials()
+            : null,
+      );
       remote = SupabaseSyncRemote(client);
       profileRemote = SupabaseProfileRemote(client);
       emailChange = SupabaseEmailChangeGateway(client);

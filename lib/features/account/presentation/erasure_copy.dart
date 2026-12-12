@@ -15,6 +15,15 @@ abstract final class ErasureCopy {
       'this device yet and will try again the next time it opens. That data '
       'stays hidden until then.';
 
+  static const String appleTitle = "Apple didn't confirm";
+  static const String appleMessage =
+      'Your account is still here. Keep it to try again later, or delete it '
+      "without Apple's confirmation and remove Billfern from your Apple "
+      'Account yourself: on your iPhone, open Settings, tap your name, then '
+      'Sign in with Apple.';
+  static const String deleteAnyway = 'Delete anyway';
+  static const String keepAccount = 'Keep account';
+
   static String accountNotDeleted(String reason) =>
       'Account not deleted. $reason';
 }

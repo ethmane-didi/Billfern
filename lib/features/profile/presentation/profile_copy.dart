@@ -20,6 +20,8 @@ abstract final class ProfileCopy {
   static const String emailLabel = 'Email';
   static const String emailNote =
       "Your sign-in email. It can't be changed in Billfern yet.";
+  static const String hiddenEmailNote =
+      'Apple hides your real address and gave Billfern this one instead.';
   static const String emailChangeNote =
       'Your sign-in email. Changing it needs a code sent to both addresses.';
   static const String changeEmail = 'Change email';

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/supabase_config.dart';
@@ -23,12 +24,20 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => const LocalOnlyAuthRepository(),
 );
 
+/// Whether email codes (and changing the email) are offered. Never in the
+/// App Store version, which signs in with Apple only: sending codes to
+/// everyone would need a verified domain.
+final emailSignInEnabledProvider = Provider<bool>(
+  (ref) => !(kReleaseMode && defaultTargetPlatform == TargetPlatform.iOS),
+);
+
 /// Authentication state, and the local-store switches that go with it:
 /// signing in shows that account's database, signing out (or an expired
 /// session) shows the guest database. Account data stays isolated in its
 /// own file and is never deleted by signing out.
 class AuthController extends Notifier<AuthStatus> {
   StreamSubscription<AuthChange>? _subscription;
+  bool _deleting = false;
 
   AuthRepository get _repository => ref.read(authRepositoryProvider);
 
@@ -79,9 +88,33 @@ class AuthController extends Notifier<AuthStatus> {
   /// Verifies the code, opens the account's local database and signs in.
   Future<AccountUser> verifyCode(String email, String code) async {
     final user = await _repository.verifyEmailCode(email, code);
+    await _enter(user);
+    return user;
+  }
+
+  /// Signs in with Apple and opens the account's local database. `null`
+  /// when the person closes Apple's sheet: nothing changed.
+  Future<AppleSignIn?> signInWithApple() async {
+    final signIn = await _repository.signInWithApple();
+    if (signIn != null) await _enter(signIn.user);
+    return signIn;
+  }
+
+  Future<void> _enter(AccountUser user) async {
     await _switchTo(LocalIdentity.account(user.id));
     state = SignedIn(user);
-    return user;
+  }
+
+  /// Signs out, as for an expired session, when the person removed Billfern
+  /// from their Apple Account. Their data on this device is kept.
+  Future<void> checkAppleAccess() async {
+    final before = state;
+    if (before is! SignedIn || _deleting) return;
+    if (!await _repository.isAppleAccessRevoked()) return;
+    if (!ref.mounted || _deleting || state != before) return;
+    await _repository.signOut();
+    state = const SignedOut(sessionExpired: true);
+    await _switchTo(LocalIdentity.guest);
   }
 
   /// Signs out on this device. Pending changes stay in the account's
@@ -95,15 +128,21 @@ class AuthController extends Notifier<AuthStatus> {
   /// Permanently deletes the account (server function), then erases the
   /// account's local database on this device.
   ///
-  /// Throws [AuthFailure] when the server refused or couldn't be reached:
-  /// nothing changed. Otherwise the account is gone and this is signed out,
+  /// Throws [AuthFailure] when the server refused or couldn't be reached, or
+  /// Apple didn't confirm (see [AuthRepository.deleteAccount]): nothing
+  /// changed. Otherwise the account is gone and this is signed out,
   /// even if the local file couldn't be erased
   /// ([AccountDeletion.localDataPending]): it is then recorded in
   /// [PendingErasures], never opened again, and erased on a later launch.
-  Future<AccountDeletion> deleteAccount() async {
+  Future<AccountDeletion> deleteAccount({bool confirmWithApple = true}) async {
     final current = state;
     if (current is! SignedIn) return AccountDeletion.complete;
-    await _repository.deleteAccount();
+    _deleting = true;
+    try {
+      await _repository.deleteAccount(confirmWithApple: confirmWithApple);
+    } finally {
+      _deleting = false;
+    }
     state = const SignedOut();
     final identity = LocalIdentity.account(current.user.id);
     final stores = ref.read(activeLocalStoreProvider.notifier);
