@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sembast/sembast_io.dart';
@@ -37,6 +38,9 @@ import 'shared/providers/subscription_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Manrope is bundled (assets/fonts): never download it.
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   // Numbers (grouping, decimal separator, symbol position) follow the device.
   CurrencyFormatter.configure(PlatformDispatcher.instance.locale);

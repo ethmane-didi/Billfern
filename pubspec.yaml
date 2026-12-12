@@ -64,4 +64,5 @@ flutter:
   assets:
     - assets/branding/billfern_logo.png
     - assets/data/
+    - assets/fonts/
     - assets/logos/
