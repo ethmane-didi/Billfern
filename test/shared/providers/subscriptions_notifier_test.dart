@@ -72,7 +72,7 @@ void main() {
     await notifier.add(_sub('a', price: 1000));
     await notifier.add(_sub('b', price: 19900, currency: 'NOK'));
     expect(c.read(subscriptionsProvider), hasLength(2));
-    // $10.00 + 199 NOK (≈ $18.43 at mock rates).
+    // $10.00 + 199 NOK (≈ $18.43 at the test rates).
     expect(
       c.read(spendingSummaryProvider).monthlyTotal,
       const Money(2843, 'USD'),

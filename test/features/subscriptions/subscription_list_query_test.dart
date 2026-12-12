@@ -1,11 +1,12 @@
 import 'package:billfern/core/money/currency_converter.dart';
-import 'package:billfern/core/money/exchange_rate_repository.dart';
 import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/features/subscriptions/domain/subscription_list_query.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/test_rates.dart';
 
 final _today = DateTime(2026, 11, 24);
 
@@ -62,7 +63,7 @@ final _subs = [
     anchor: DateTime(2026, 11, 30),
   ),
   _sub('disney', 'Disney+', price: 999, paused: true, plan: 'Basic'),
-  // No exchange rate for JPY in the mock rates.
+  // No exchange rate for JPY in the test rates.
   _sub(
     'crunchy',
     'Crunchyroll',
@@ -74,7 +75,7 @@ final _subs = [
 
 final _converter = MoneyConverter(
   targetCurrency: 'USD',
-  rateState: RatesAvailable(MockExchangeRateSource(asOf: _today).snapshot()),
+  rateState: RatesAvailable(testRates(_today)),
 );
 
 List<String> _ids(SubscriptionListQuery query) => query

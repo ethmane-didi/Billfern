@@ -269,8 +269,7 @@ class _SummaryCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xxs),
           ConversionNote(
             isEstimate: summary.isEstimate,
-            usesMockRates: converter.usesMockRates,
-            ratesAreStale: converter.ratesAreStale,
+            rateState: converter.rateState,
             excludedCount: summary.excludedCount,
             missingCurrencies: summary.missingCurrencies,
           ),

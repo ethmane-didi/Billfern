@@ -1,6 +1,7 @@
+import '../utils/date_math.dart';
 import 'exchange_rates.dart';
 
-/// Fetches exchange rates from somewhere (a future API, or mock data).
+/// Fetches the latest exchange rates.
 abstract interface class ExchangeRateSource {
   Future<ExchangeRates> fetchLatest();
 }
@@ -24,36 +25,6 @@ class InMemoryExchangeRateCache implements ExchangeRateCache {
   Future<void> write(ExchangeRates rates) async => _rates = rates;
 }
 
-/// **Development only.** Deterministic, hand-picked rates (units per USD).
-/// They approximate real rates but must never be shown as live rates.
-class MockExchangeRateSource implements ExchangeRateSource {
-  const MockExchangeRateSource({required this.asOf});
-
-  final DateTime asOf;
-
-  static const Map<String, num> unitsPerUsd = {
-    'EUR': 0.92,
-    'NOK': 10.80,
-    'GBP': 0.79,
-    'SEK': 10.50,
-    'DKK': 6.86,
-    'CHF': 0.88,
-    'CAD': 1.37,
-    'AUD': 1.52,
-  };
-
-  ExchangeRates snapshot() => ExchangeRates(
-    baseCurrency: 'USD',
-    rates: unitsPerUsd,
-    asOf: asOf,
-    source: 'Mock rates',
-    isMock: true,
-  );
-
-  @override
-  Future<ExchangeRates> fetchLatest() async => snapshot();
-}
-
 /// Combines a [source] and a [cache] into an [ExchangeRateState], tracking
 /// staleness against [now].
 class ExchangeRateRepository {
@@ -61,39 +32,43 @@ class ExchangeRateRepository {
     required this.source,
     required this.cache,
     required this.now,
-    this.staleAfter = const Duration(hours: 24),
   });
 
-  final ExchangeRateSource source;
+  /// Rates aren't published at weekends or on bank holidays. The longest
+  /// regular gap is Easter: Thursday's rates are current until the following
+  /// Tuesday, five days later.
+  static const int staleAfterDays = 5;
+
+  /// `null` when this build never downloads rates.
+  final ExchangeRateSource? source;
   final ExchangeRateCache cache;
   final DateTime Function() now;
-  final Duration staleAfter;
 
   /// State from the cache alone (synchronous; used at startup).
   ExchangeRateState cachedState() {
     final cached = cache.read();
     if (cached == null) {
-      return const RatesUnavailable('Exchange rates have not been loaded yet.');
+      return const RatesUnavailable('Exchange rates are unavailable.');
     }
     return RatesAvailable(cached, isStale: isStale(cached));
   }
 
-  /// Fetches fresh rates and caches them. On failure, falls back to cached
-  /// rates (flagged stale when old) or [RatesUnavailable].
+  /// Fetches rates and keeps them when they are newer. On any failure the
+  /// cached rates stay in use (flagged stale when old).
   Future<ExchangeRateState> refresh() async {
     try {
-      final latest = await source.fetchLatest();
-      await cache.write(latest);
-      return RatesAvailable(latest, isStale: isStale(latest));
-    } on Object {
+      final latest = await source?.fetchLatest();
       final cached = cache.read();
-      if (cached == null) {
-        return const RatesUnavailable('Exchange rates are unavailable.');
+      if (latest != null &&
+          (cached == null || latest.asOf.isAfter(cached.asOf))) {
+        await cache.write(latest);
       }
-      return RatesAvailable(cached, isStale: isStale(cached));
+    } on Object {
+      // Offline, an unexpected answer or full storage: keep what we have.
     }
+    return cachedState();
   }
 
   bool isStale(ExchangeRates rates) =>
-      now().difference(rates.asOf) > staleAfter;
+      DateMath.daysBetween(rates.asOf, now()) > staleAfterDays;
 }

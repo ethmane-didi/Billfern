@@ -12,7 +12,6 @@ class ExchangeRates {
     required Map<String, num> rates,
     required this.asOf,
     required this.source,
-    this.isMock = false,
   }) : _micros = {
          baseCurrency: _microsPerUnit,
          for (final entry in rates.entries)
@@ -28,14 +27,11 @@ class ExchangeRates {
 
   final String baseCurrency;
 
-  /// When the rates were published (or fetched).
+  /// The day the rates apply to.
   final DateTime asOf;
 
-  /// Human-readable origin, e.g. "Mock rates".
+  /// Short name of the publisher, e.g. "ECB".
   final String source;
-
-  /// Development-only rates; totals using them must be labelled estimates.
-  final bool isMock;
 
   final Map<String, int> _micros;
 
@@ -71,6 +67,15 @@ final class RatesAvailable extends ExchangeRateState {
   @override
   final ExchangeRates rates;
   final bool isStale;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RatesAvailable &&
+      identical(other.rates, rates) &&
+      other.isStale == isStale;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(rates), isStale);
 }
 
 /// No usable rates (never fetched, or fetching failed with nothing cached).

@@ -1,5 +1,4 @@
 import 'package:billfern/core/money/currency_converter.dart';
-import 'package:billfern/core/money/exchange_rate_repository.dart';
 import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/features/insights/domain/insight.dart';
@@ -10,12 +9,12 @@ import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
 
+import '../../helpers/test_rates.dart';
+
 /// Tue 24 Nov 2026, matching `test/helpers/fixed_clock.dart`.
 final DateTime today = DateTime(2026, 11, 24);
 
-final ExchangeRateState mockRates = RatesAvailable(
-  MockExchangeRateSource(asOf: today).snapshot(),
-);
+final ExchangeRateState mockRates = RatesAvailable(testRates(today));
 
 final MoneyConverter usd = MoneyConverter(
   targetCurrency: 'USD',

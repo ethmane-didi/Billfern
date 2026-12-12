@@ -24,13 +24,9 @@ class BudgetOverviewCard extends ConsumerWidget {
     final level = BudgetCopy.levelLabel(status.level);
     final summary = BudgetCopy.summary(status);
     final amount = status.hasBudget ? BudgetCopy.budgetAmount(status) : null;
-    final rates = ref.watch(
-      moneyConverterProvider.select(
-        (c) => (mock: c.usesMockRates, stale: c.ratesAreStale),
-      ),
-    );
-    // Converted budgets or spending say how they were converted (mock rates
-    // are always labelled as mock), and excluded subscriptions are reported.
+    final rateState = ref.watch(exchangeRatesProvider);
+    // Converted budgets or spending say which rates were used, and
+    // excluded subscriptions are reported.
     final showNote =
         status.hasBudget && (status.isEstimate || status.spendingIncomplete);
 
@@ -82,8 +78,7 @@ class BudgetOverviewCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xs),
             ConversionNote(
               isEstimate: status.isEstimate,
-              usesMockRates: rates.mock,
-              ratesAreStale: rates.stale,
+              rateState: rateState,
               excludedCount: status.spending.excludedCount,
               missingCurrencies: status.spending.missingCurrencies,
             ),

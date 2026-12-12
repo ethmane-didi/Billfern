@@ -1,47 +1,56 @@
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/money/exchange_rates.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/date_labels.dart';
 import '../../core/utils/plural.dart';
 
-/// Small caption explaining how a converted total was produced: an estimate
-/// (mock or live rates), stale rates, or subscriptions left out because no
-/// rate was available. Renders nothing when no conversion was involved.
+/// Small caption explaining how a converted total was produced: whose rates,
+/// from which day, whether they are old, and which subscriptions were left
+/// out because no rate was available. Renders nothing when no conversion was
+/// involved.
 class ConversionNote extends StatelessWidget {
   const ConversionNote({
     super.key,
     required this.isEstimate,
-    required this.usesMockRates,
-    required this.ratesAreStale,
+    required this.rateState,
+    this.coversPast = false,
     this.excludedCount = 0,
     this.missingCurrencies = const {},
     this.textAlign = TextAlign.start,
   });
 
   final bool isEstimate;
-  final bool usesMockRates;
-  final bool ratesAreStale;
+  final ExchangeRateState rateState;
+
+  /// Whether earlier months are included: they use today's rates too, not
+  /// the rates of those months, and the note says so.
+  final bool coversPast;
   final int excludedCount;
   final Set<String> missingCurrencies;
   final TextAlign textAlign;
 
+  /// "ECB rates, Dec 11, 2026".
+  static String ratesLabel(ExchangeRates rates) =>
+      '${rates.source} rates, ${DateLabels.date(rates.asOf)}';
+
   /// The note text, or `null` when there is nothing to explain.
   static String? describe({
     required bool isEstimate,
-    required bool usesMockRates,
-    required bool ratesAreStale,
+    required ExchangeRateState rateState,
+    bool coversPast = false,
     int excludedCount = 0,
     Set<String> missingCurrencies = const {},
   }) {
     final parts = <String>[];
     if (isEstimate) {
-      parts.add(
-        usesMockRates
-            ? 'Estimate · mock exchange rates'
-            : (ratesAreStale
-                  ? 'Estimate · rates may be outdated'
-                  : 'Estimate · converted'),
-      );
+      parts.add('Estimate');
+      if (rateState case RatesAvailable(:final rates, :final isStale)) {
+        final label = ratesLabel(rates);
+        parts.add(coversPast ? 'past months also use $label' : label);
+        if (isStale) parts.add('may be outdated');
+      }
     }
     if (excludedCount > 0) {
       final codes = (missingCurrencies.toList()..sort()).join(', ');
@@ -58,8 +67,8 @@ class ConversionNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = describe(
       isEstimate: isEstimate,
-      usesMockRates: usesMockRates,
-      ratesAreStale: ratesAreStale,
+      rateState: rateState,
+      coversPast: coversPast,
       excludedCount: excludedCount,
       missingCurrencies: missingCurrencies,
     );

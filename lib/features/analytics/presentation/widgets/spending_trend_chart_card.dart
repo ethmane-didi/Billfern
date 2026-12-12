@@ -128,8 +128,8 @@ class _SpendingTrendChartCardState
                 _Footnote(trend: trend, selected: trend.points[selected]),
                 ConversionNote(
                   isEstimate: trend.isEstimate,
-                  usesMockRates: converter.usesMockRates,
-                  ratesAreStale: converter.ratesAreStale,
+                  rateState: converter.rateState,
+                  coversPast: true,
                   excludedCount: trend.excludedCount,
                   missingCurrencies: trend.missingCurrencies,
                 ),

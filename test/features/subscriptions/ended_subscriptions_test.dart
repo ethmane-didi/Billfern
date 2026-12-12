@@ -1,5 +1,4 @@
 import 'package:billfern/core/money/currency_converter.dart';
-import 'package:billfern/core/money/exchange_rate_repository.dart';
 import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/features/dashboard/presentation/providers/dashboard_providers.dart';
@@ -19,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fixed_clock.dart';
+import '../../helpers/test_rates.dart';
 
 // The fixed clock is Tue 24 Nov 2026.
 Subscription _sub(
@@ -51,9 +51,7 @@ Subscription _sub(
 
 MoneyConverter _converter() => MoneyConverter(
   targetCurrency: 'USD',
-  rateState: RatesAvailable(
-    MockExchangeRateSource(asOf: DateTime(2026, 11, 24)).snapshot(),
-  ),
+  rateState: RatesAvailable(testRates(DateTime(2026, 11, 24))),
 );
 
 ({ProviderContainer container, InMemorySubscriptionRepository repository})

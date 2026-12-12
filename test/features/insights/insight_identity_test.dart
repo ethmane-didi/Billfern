@@ -6,6 +6,7 @@ import 'package:billfern/features/insights/domain/insight_math.dart';
 import 'package:billfern/shared/models/billing_cycle.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/test_rates.dart';
 import 'insight_fixtures.dart';
 
 void main() {
@@ -67,19 +68,18 @@ void main() {
     });
   });
 
-  test('exchange-rate state keys distinguish fresh, stale and missing', () {
+  test('new or ageing rates never change the key, missing rates do', () {
+    String key(ExchangeRateState state) => InsightIdentity.rateStateKey(state);
     final rates = mockRates.rates!;
+    final tomorrow = testRates(today.add(const Duration(days: 1)));
+    expect(key(RatesAvailable(tomorrow)), key(RatesAvailable(rates)));
     expect(
-      InsightIdentity.rateStateKey(RatesAvailable(rates)),
-      startsWith('available:'),
+      key(RatesAvailable(rates, isStale: true)),
+      key(RatesAvailable(rates)),
     );
     expect(
-      InsightIdentity.rateStateKey(RatesAvailable(rates, isStale: true)),
-      startsWith('stale:'),
-    );
-    expect(
-      InsightIdentity.rateStateKey(const RatesUnavailable('test')),
-      'unavailable',
+      key(const RatesUnavailable('test')),
+      isNot(key(RatesAvailable(rates))),
     );
   });
 

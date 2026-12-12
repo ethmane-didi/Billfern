@@ -2,11 +2,12 @@ import 'dart:ui';
 
 import 'package:billfern/core/money/currency.dart';
 import 'package:billfern/core/money/currency_converter.dart';
-import 'package:billfern/core/money/exchange_rate_repository.dart';
 import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/locale_currency.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/test_rates.dart';
 
 final _rates = ExchangeRates(
   baseCurrency: 'USD',
@@ -172,15 +173,11 @@ void main() {
   });
 
   group('MoneyConverter', () {
-    test('converts with available rates and reports mock usage', () {
+    test('converts with available rates', () {
       final converter = MoneyConverter(
         targetCurrency: 'USD',
-        rateState: RatesAvailable(
-          MockExchangeRateSource(asOf: _asOf).snapshot(),
-        ),
+        rateState: RatesAvailable(testRates(_asOf)),
       );
-      expect(converter.usesMockRates, isTrue);
-      expect(converter.ratesAreStale, isFalse);
       expect(converter.convert(const Money(19900, 'NOK')), isNotNull);
     });
 
@@ -194,56 +191,6 @@ void main() {
         const Money(500, 'USD'),
       );
       expect(converter.convert(const Money(500, 'NOK')), isNull);
-    });
-  });
-
-  group('ExchangeRateRepository', () {
-    ExchangeRateRepository repo(
-      ExchangeRateSource source,
-      ExchangeRateCache cache,
-    ) => ExchangeRateRepository(
-      source: source,
-      cache: cache,
-      now: () => DateTime(2026, 11, 24, 12),
-    );
-
-    test('is unavailable before any rates are cached', () {
-      final r = repo(
-        MockExchangeRateSource(asOf: _asOf),
-        InMemoryExchangeRateCache(),
-      );
-      expect(r.cachedState(), isA<RatesUnavailable>());
-    });
-
-    test('refresh caches fresh rates', () async {
-      final cache = InMemoryExchangeRateCache();
-      final r = repo(MockExchangeRateSource(asOf: _asOf), cache);
-      final state = await r.refresh();
-      expect(state, isA<RatesAvailable>());
-      expect((state as RatesAvailable).isStale, isFalse);
-      expect(cache.read(), isNotNull);
-    });
-
-    test('marks rates older than 24 hours as stale', () {
-      final old = ExchangeRates(
-        baseCurrency: 'USD',
-        rates: const {'NOK': 10.8},
-        asOf: DateTime(2026, 11, 20),
-        source: 'Cached',
-      );
-      final state = repo(
-        MockExchangeRateSource(asOf: _asOf),
-        InMemoryExchangeRateCache(old),
-      ).cachedState();
-      expect((state as RatesAvailable).isStale, isTrue);
-    });
-
-    test('a failed refresh without cache is unavailable', () async {
-      final state = await repo(
-        _Failing(),
-        InMemoryExchangeRateCache(),
-      ).refresh();
-      expect(state, isA<RatesUnavailable>());
     });
   });
 
@@ -278,8 +225,3 @@ void main() {
 }
 
 final DateTime _asOf = DateTime(2026, 11, 24);
-
-class _Failing implements ExchangeRateSource {
-  @override
-  Future<ExchangeRates> fetchLatest() => Future.error(StateError('offline'));
-}

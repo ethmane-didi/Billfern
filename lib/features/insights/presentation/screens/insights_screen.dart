@@ -275,8 +275,7 @@ class _ConversionFooter extends ConsumerWidget {
     }
     return ConversionNote(
       isEstimate: spending.isConverted,
-      usesMockRates: converter.usesMockRates,
-      ratesAreStale: converter.ratesAreStale,
+      rateState: converter.rateState,
       excludedCount: spending.excludedCount,
       missingCurrencies: spending.missingCurrencies,
     );

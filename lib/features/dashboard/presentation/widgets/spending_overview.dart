@@ -70,8 +70,7 @@ class SpendingOverview extends ConsumerWidget {
         const CurrencySelector(),
         ConversionNote(
           isEstimate: summary.isEstimate,
-          usesMockRates: converter.usesMockRates,
-          ratesAreStale: converter.ratesAreStale,
+          rateState: converter.rateState,
           excludedCount: summary.excludedCount,
           missingCurrencies: summary.missingCurrencies,
           textAlign: TextAlign.center,

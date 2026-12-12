@@ -77,17 +77,9 @@ class _TopInsight extends ConsumerWidget {
     final message = InsightCopy.message(insight);
     final priority = InsightPresentation.priorityLabel(insight.priority);
     final figure = InsightCopy.keyFigure(insight);
-    final rates = ref.watch(
-      moneyConverterProvider.select(
-        (c) => (mock: c.usesMockRates, stale: c.ratesAreStale),
-      ),
-    );
+    final rateState = ref.watch(exchangeRatesProvider);
     final note = figure != null && figure.isEstimate
-        ? ConversionNote.describe(
-            isEstimate: true,
-            usesMockRates: rates.mock,
-            ratesAreStale: rates.stale,
-          )
+        ? ConversionNote.describe(isEstimate: true, rateState: rateState)
         : null;
 
     final label = [
@@ -164,11 +156,7 @@ class _TopInsight extends ConsumerWidget {
                     ],
                     if (note != null) ...[
                       const SizedBox(height: AppSpacing.xxs),
-                      ConversionNote(
-                        isEstimate: true,
-                        usesMockRates: rates.mock,
-                        ratesAreStale: rates.stale,
-                      ),
+                      ConversionNote(isEstimate: true, rateState: rateState),
                     ],
                   ],
                 ),

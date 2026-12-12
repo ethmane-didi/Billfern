@@ -84,7 +84,7 @@ void main() {
     expect(find.text('Good morning'), findsOneWidget);
     expect(find.textContaining('Alex'), findsNothing);
     expect(find.byKey(const ValueKey('neutral-avatar')), findsOneWidget);
-    // Mixed USD/EUR/NOK subscriptions converted to USD at mock rates.
+    // Mixed USD/EUR/NOK subscriptions converted to USD at the test rates.
     expect(find.text(r'≈ $164.35'), findsOneWidget);
     expect(
       find.text(r'Total monthly spending · ≈ $1,972 a year'),
@@ -93,7 +93,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(SpendingOverview),
-        matching: find.text('Estimate · mock exchange rates'),
+        matching: find.text('Estimate · Test rates, Nov 24, 2026'),
       ),
       findsOneWidget,
     );

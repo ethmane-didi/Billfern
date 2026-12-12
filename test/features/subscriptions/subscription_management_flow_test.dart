@@ -184,10 +184,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          r'kr 399.00 monthly · ≈ $36.94/mo in USD (mock rates)'.replaceAll(
-            'kr ',
-            'kr ',
-          ),
+          r'kr 399.00 monthly · ≈ $36.94/mo in USD'.replaceAll('kr ', 'kr '),
         ),
         findsOneWidget,
       );

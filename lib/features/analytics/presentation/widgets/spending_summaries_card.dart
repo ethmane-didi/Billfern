@@ -6,7 +6,9 @@ import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_labels.dart';
 import '../../../../core/utils/plural.dart';
+import '../../../../shared/providers/currency_providers.dart';
 import '../../../../shared/widgets/app_card.dart';
+import '../../../../shared/widgets/conversion_note.dart';
 import '../../../membership/domain/feature_access.dart';
 import '../../../membership/presentation/pro_gate_copy.dart';
 import '../../../membership/presentation/providers/pro_access_providers.dart';
@@ -108,6 +110,14 @@ class SpendingSummariesCard extends ConsumerWidget {
               ],
             ),
           ),
+          if (trend.isEstimate || yearly.isEstimate) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ConversionNote(
+              isEstimate: true,
+              rateState: ref.watch(exchangeRatesProvider),
+              coversPast: true,
+            ),
+          ],
         ],
       ),
     );

@@ -1,5 +1,4 @@
 import 'package:billfern/core/money/currency_converter.dart';
-import 'package:billfern/core/money/exchange_rate_repository.dart';
 import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/core/utils/currency_formatter.dart';
@@ -11,11 +10,13 @@ import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/test_rates.dart';
+
 final DateTime today = DateTime(2026, 11, 24);
 
 final MoneyConverter converter = MoneyConverter(
   targetCurrency: 'USD',
-  rateState: RatesAvailable(MockExchangeRateSource(asOf: today).snapshot()),
+  rateState: RatesAvailable(testRates(today)),
 );
 
 Subscription _sub(
