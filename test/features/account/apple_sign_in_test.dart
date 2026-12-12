@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billfern/app.dart';
 import 'package:billfern/core/router/app_router.dart';
 import 'package:billfern/features/account/domain/auth_models.dart';
@@ -101,6 +103,15 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// Started in the test zone, never awaited in `runAsync`: the store switch
+/// queues behind work that only finishes while pumping.
+Future<void> _run(WidgetTester tester, Future<void> Function() action) async {
+  var done = false;
+  unawaited(action().then((_) => done = true));
+  await _settle(tester);
+  expect(done, isTrue);
+}
+
 Future<void> _continueWithApple(
   WidgetTester tester,
   ProviderContainer container, {
@@ -170,7 +181,7 @@ void main() {
     final accounts = app.container.read(authControllerProvider.notifier);
     // Later sign-ins: no name, then a different one.
     for (final later in [null, 'Other']) {
-      await tester.runAsync(accounts.signOut);
+      await _run(tester, accounts.signOut);
       app.auth.appleSignIn = AppleSignIn(_sam, newName: later);
       await _continueWithApple(tester, app.container);
       expect(name(), 'Sam Example');
@@ -182,13 +193,14 @@ void main() {
   ) async {
     final app = await _pump(tester);
     await _continueWithApple(tester, app.container);
-    await tester.runAsync(
+    await _run(
+      tester,
       () => app.container.read(subscriptionsProvider.notifier).add(_netflix),
     );
     expect(app.container.read(subscriptionsProvider), hasLength(1));
 
     final accounts = app.container.read(authControllerProvider.notifier);
-    await tester.runAsync(accounts.signOut);
+    await _run(tester, accounts.signOut);
     app.auth.appleSignIn = const AppleSignIn(_alex);
     await _continueWithApple(tester, app.container);
     expect(_identity(app.container), _alex.id);
@@ -200,7 +212,8 @@ void main() {
   ) async {
     final app = await _pump(tester);
     await _continueWithApple(tester, app.container);
-    await tester.runAsync(
+    await _run(
+      tester,
       () => app.container.read(subscriptionsProvider.notifier).add(_netflix),
     );
     app.auth.appleAccessRevoked = true;
