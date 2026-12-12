@@ -6,16 +6,17 @@ after seeing it work.
 
 ## Validated (2026-12-12)
 
-- [x] `flutter test`: 1,464 passed, 0 failed, 0 skipped (local, one worker)
-- [x] `flutter analyze`: no issues
+On GitHub Actions at `3efcfd0`, the first full run with Sign in with Apple:
+
+- [x] Flutter: 1,491 passed, 0 failed, 0 skipped; formatting and `flutter analyze` clean
+- [x] Backend, on a disposable local stack: 3 migrations, 40 database checks, 11 live
+      tests (including account deletion) and the deletion function's 6 tests
+- [x] Android debug APK and unsigned iOS Simulator app build
 - [x] Bundled ECB rates match the ECB's published file of 2026-12-11
 
-These results are from `fd9c1d3`, before Sign in with Apple. For that change only
-the analyzer and the account-deletion function's 6 tests have run: its 27 app tests
-and the full suite still have to.
-
-No local build was made, and GitHub Actions hasn't run on this branch. Bundled
-Manrope and the live rate download have **not been seen on a device**.
+Apple's side is simulated in all of these. Sign in with Apple, bundled Manrope and
+the live rate download have **not been seen on a device**, and no signed release
+build has been made.
 
 ## Decided
 
