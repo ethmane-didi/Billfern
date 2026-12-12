@@ -10,12 +10,18 @@ after seeing it work.
 - [x] `flutter analyze`: no issues
 - [x] Bundled ECB rates match the ECB's published file of 2026-12-11
 
+These results are from `fd9c1d3`, before Sign in with Apple. For that change only
+the analyzer and the account-deletion function's 6 tests have run: its 27 app tests
+and the full suite still have to.
+
 No local build was made, and GitHub Actions hasn't run on this branch. Bundled
 Manrope and the live rate download have **not been seen on a device**.
 
 ## Decided
 
 - Guest mode works offline; accounts and cloud sync are optional.
+- The App Store version signs in with **Apple only**. Email codes and changing the
+  email address stay in development builds.
 - Billfern Pro costs €2.99 a month or €19.99 a year.
 - **Pro restrictions stay off** (`BILLFERN_ENFORCE_PRO=false`) until production
   purchases and entitlements pass every check below.
@@ -40,12 +46,10 @@ Manrope and the live rate download have **not been seen on a device**.
 - [ ] Create the project, choose its region, and apply the migrations and the
       `delete-account` function
 - [ ] Decide on the plan: free projects can be paused when inactive
-- [ ] Sign-in codes reach any address. Without a verified domain the current
-      sender reaches only the owner's, so this needs another provider or
-      sign-in method.
-- [ ] Sign in, sync between two devices and delete an account
-- [ ] Email change stays off until its hosted settings are approved (Phase 8
-      spec, M3)
+- [ ] Sign in with Apple, steps 1 to 4 of the [setup guide](apple-sign-in-setup.md):
+      App ID capability, deletion key, Supabase provider and function secrets
+- [ ] The guide's device checks, including deleting an account
+- [ ] Sync between two devices
 
 ### 3. Purchases
 
@@ -56,7 +60,9 @@ Manrope and the live rate download have **not been seen on a device**.
       deleted (undecided)
 - [ ] Apple sandbox: buy, renew, cancel, expire, restore and switch accounts
       (Phase 8 spec, T1-T18)
-- [ ] App Review may object to requiring an account before buying Pro: decide
+- [ ] App Review may object to requiring an account before buying or restoring Pro
+      (guideline 5.1.1(v)): accept the risk or change it ([setup
+      guide](apple-sign-in-setup.md), section 5)
 - [ ] Only then turn Pro restrictions on (milestone M5b)
 
 ### 4. Device checks
@@ -69,6 +75,8 @@ Manrope and the live rate download have **not been seen on a device**.
 ### 5. App Store submission
 
 - [ ] Encryption question: the answer depends on selling in France
+- [ ] Review notes from the [setup guide](apple-sign-in-setup.md), tried on a clean
+      installation
 - [ ] Privacy answers match the published policy; screenshots and description
 - [ ] GitHub Actions pass on the pull request to `main`
 - [ ] Refresh the bundled ECB rates (README, "Multi-currency")

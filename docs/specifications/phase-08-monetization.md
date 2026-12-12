@@ -1480,6 +1480,10 @@ same domain later serves production auth email.
 
 #### Guest purchase alternative (prepared, not implemented)
 
+*Updated 2026-12-12: the App Store version signs in with Apple only, so there is
+no email code and no demo account. The review notes and the remaining risk are in
+`docs/apple-sign-in-setup.md`, section 5.*
+
 Sign-in before purchase stays, provisionally. **Risk:** Apple 5.1.1(v)
 lets apps require registration only for account-based features, and
 reviews have rejected apps that require it before an in-app purchase;

@@ -225,13 +225,17 @@ Billfern never invents history:
 Billfern never requires an account. Everything works offline on the device, and an
 account only adds backup and sync across devices.
 
-- **Sign-in:** an email one-time code. You enter your email, then type or paste the
+- **Sign-in with Apple** is the only method in the App Store version. It uses
+  Apple's native sheet with a one-time nonce, and Hide My Email works. Removing
+  Billfern from the Apple Account signs the person out but keeps their data. Setup:
+  [docs/apple-sign-in-setup.md](docs/apple-sign-in-setup.md).
+- **Email codes** are available in development builds (and on Android). You enter your email, then type or paste the
   verification code from the email (Billfern accepts 6 to 10 digits; the Supabase
   project currently sends 8). That verifies the address, and there is no password.
   - The **Resend** button waits 60 seconds between emails, and Supabase also limits
     how often emails can be sent.
-  - The session is stored in the iOS Keychain or Android Keystore.
-  - Sign in with Apple and Google are not available yet.
+- The session is stored in the iOS Keychain or Android Keystore. Accounts are
+  recognised by their ID, never by their email address.
 - **Where data lives:**
   - The device is the source of truth. Every change is saved locally first, so you
     can create, edit, pause, resume and delete subscriptions, and view analytics,
@@ -260,7 +264,9 @@ account only adds backup and sync across devices.
 - **Sample data** stays in memory and is never saved or uploaded.
 - **Deleting your account** removes it from Billfern's database right away: your
   subscriptions, history, preferences and pending changes. The account's data on
-  this device is erased too. Database backups expire according to the Supabase
+  this device is erased too. For an account that signs in with Apple, Apple asks for
+  confirmation first and the server revokes Billfern's access. If that fails,
+  nothing is deleted until the person chooses **Delete anyway**. Database backups expire according to the Supabase
   project's backup retention, and are not rewritten.
 - **Erasing this device's data** (Settings → Privacy) needs confirmation. For a
   guest, it permanently deletes local subscriptions and history. For an account, it
@@ -288,12 +294,12 @@ Use a **dedicated development project**. Nothing here touches production.
      `supabase/migrations/`, oldest first.
 4. **Deploy the account-deletion function.** Use `supabase functions deploy
    delete-account`, or Dashboard → Edge Functions → Deploy a new function: name it
-   `delete-account`, paste `supabase/functions/delete-account/index.ts`, and keep
-   **Verify JWT** on. It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the
+   `delete-account`, add `index.ts` and `apple.ts` from
+   `supabase/functions/delete-account/`, and keep **Verify JWT** on. It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the
    Edge runtime; the key stays on the server.
 5. **Use codes in sign-in emails.** Under Authentication → Emails, edit the
    **Magic Link** template so the email contains the code `{{ .Token }}` (for example
-   "Your Billfern code is {{ .Token }}"). For production, configure custom SMTP.
+   "Your Billfern code is {{ .Token }}"). Production doesn't use email codes.
 6. **Run the app** with the configuration:
    ```bash
    flutter run --dart-define-from-file=config/supabase.json
@@ -491,8 +497,8 @@ disposable local stack; **this is not dev-project validation**):
       simulator may not report Wi-Fi changes.
 - [ ] Do an iOS build after adding `connectivity_plus` (`pod install`), with at least
       15 GiB of free disk.
-- [ ] For production: custom SMTP, Sign in with Apple and Google, the App Store
-      sign-in requirements, and a backup and retention review.
+- [ ] For production: Sign in with Apple (implemented, not yet configured or tried on
+      a device) and a backup and retention review.
 
 ### Sync limitations
 
@@ -500,7 +506,7 @@ disposable local stack; **this is not dev-project validation**):
   tests run on a disposable local Supabase stack in CI. The dev project itself has
   only been validated manually so far.
 - Account deletion has not been tested against a live project, so it blocks release.
-- Sign in with Apple and Google, data export from the UI, and permanent deletion of
+- Sign in with Google and permanent deletion of
   the server history of individual subscriptions are not available yet.
 - **Reconnecting:** when the device's network comes back, Billfern waits a few
   seconds for it to settle and then sends pending changes automatically. You don't
@@ -565,7 +571,8 @@ is in `docs/specifications/phase-08-monetization.md`.
     only, waiting to sync, synced, or failed (retried automatically). Your
     email is never used as a name.
   - **Email change** (verified codes to both addresses) is built but
-    hidden until the hosted Supabase settings are approved
+    hidden until the hosted Supabase settings are approved, and always
+    hidden in the App Store version
     (`--dart-define=BILLFERN_EMAIL_CHANGE=true` turns it on).
   - **Settings** is grouped into Account (profile, My membership,
     account and sync), Preferences, Support (shown only when the build
@@ -641,7 +648,7 @@ is in `docs/specifications/phase-08-monetization.md`.
 | Icons | Lucide (`lucide_icons_flutter`) |
 | Charts | FL Chart |
 | Local storage | sembast (one database per identity), shared_preferences |
-| Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
+| Backend (optional) | Supabase: Auth (Sign in with Apple; email codes in development), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
 | Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
 | Links and sharing | `url_launcher`, `share_plus` |
 | Payments | RevenueCat (`purchases_flutter` 12.1.0; development integration, not configured) |
