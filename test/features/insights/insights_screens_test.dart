@@ -226,6 +226,7 @@ void main() {
       expect(find.textContaining('You dismissed this insight'), findsOneWidget);
       expect(find.text('Restore insight'), findsOneWidget);
 
+      await _scrollToStart(tester, InsightDetailScreen);
       await tapBack(tester);
       expect(find.text('2 video streaming services'), findsNothing);
       await _tapIn(tester, InsightsScreen, find.text('Show dismissed (1)'));

@@ -17,9 +17,12 @@ Future<bool> showConfirmationSheet(
   final confirmed = await showModalBottomSheet<bool>(
     context: context,
     useSafeArea: true,
+    // As tall as the message needs, then scrolls: long messages at large text
+    // sizes must never hide the buttons.
+    isScrollControlled: true,
     builder: (context) => SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screenHorizontal,
           0,
