@@ -107,7 +107,7 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Apple revocation tests (no network, throwaway key)
+      - name: Account deletion tests (no network, throwaway key)
         run: deno test --no-lock supabase/functions/delete-account/
 
       - name: Set up Supabase CLI
@@ -138,6 +138,18 @@ jobs:
             echo "Applied migrations do not match supabase/migrations." >&2
             exit 1
           fi
+
+      - name: Verify grants, policies and function access
+        # The same read-only check runs against production after a deployment.
+        run: |
+          set -euo pipefail
+          problems=$(docker exec -i supabase_db_billfern psql -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -tA < supabase/verify_access.sql)
+          if [ -n "$problems" ]; then
+            echo "$problems" >&2
+            exit 1
+          fi
+          echo "Access matches the migrations."
 
       - name: pgTAP RLS and sync-function tests
         run: |
