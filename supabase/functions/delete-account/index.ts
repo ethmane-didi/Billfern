@@ -1,8 +1,8 @@
 // Billfern: permanently delete the caller's account.
 //
-// Trusted server-side function. The service-role key is provided by the
-// Supabase Edge runtime (SUPABASE_SERVICE_ROLE_KEY) and never leaves the
-// server; the app only sends the user's own access token.
+// Trusted server-side function. The project's secret key is provided by the
+// Supabase Edge runtime (see admin_key.ts) and never leaves the server; the
+// app only sends the user's own access token.
 //
 // Requirements
 // * A valid user JWT in the Authorization header (the caller can only delete
@@ -23,6 +23,7 @@
 // project's plan and are not rewritten by this function. See README.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { adminKey } from "./admin_key.ts";
 import { appleSecrets, revokeAppleAccess } from "./apple.ts";
 
 const CONFIRMATION = "DELETE MY ACCOUNT";
@@ -76,7 +77,7 @@ Deno.serve(async (request: Request) => {
   }
 
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceKey = adminKey((name) => Deno.env.get(name));
   if (!url || !serviceKey) {
     return json(500, { error: "server_not_configured" });
   }
