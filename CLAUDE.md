@@ -1597,7 +1597,7 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 | `BaseButton` | Shared button implementation; don't use it directly in features |
 | `AppCard` | White rounded card. Optional `gradient`, `onTap` (press-scale), `clipBehavior` |
 | `SectionHeader` | Title, optional subtitle and an optional "See all" action |
-| `FloatingBottomNav` | Compact white pill with icon-only tabs. Selected tab is a midnight circle. Labels are exposed via semantics. Handles its own safe area |
+| `FloatingBottomNav` | White pill with icon-only tabs, as wide as the cards; the tabs share the width equally. Selected tab is a midnight circle. Labels are exposed via semantics. Handles its own safe area |
 | `SubscriptionLogo` | Brand logo in a circle or squircle tile (see Logos). `UserSubscriptionLogo` / `CatalogServiceLogo` resolve branding via providers |
 | `SpendingSummaryCard` | Dark hero card (no longer used on Home, kept for future screens): split `Money` amount, `TrendBadge`, active count, projected yearly |
 | `CurrencySelector` / `CurrencyOptionList` / `showCurrencyPicker` | Display-currency pill, list and bottom sheet (see Multi-currency) |

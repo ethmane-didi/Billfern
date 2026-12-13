@@ -14,7 +14,8 @@ class FloatingNavItem {
   final String label;
 }
 
-/// Compact floating white pill with icon-only destinations.
+/// Floating white pill with icon-only destinations, as wide as the cards above
+/// it. The destinations share the width equally.
 ///
 /// The selected destination is a filled midnight circle with a white icon.
 /// Labels are exposed through semantics (with the selected state) rather than
@@ -42,11 +43,19 @@ class FloatingBottomNav extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.xs),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          AppSpacing.xs,
+          AppSpacing.screenHorizontal,
+          0,
+        ),
         child: Center(
           heightFactor: 1,
           child: Container(
             height: AppSizes.navBarHeight,
+            constraints: const BoxConstraints(
+              maxWidth: AppSizes.contentMaxWidth,
+            ),
             padding: const EdgeInsets.all(_barPadding),
             decoration: BoxDecoration(
               color: AppColors.surface,
@@ -58,16 +67,15 @@ class FloatingBottomNav extends StatelessWidget {
               container: true,
               explicitChildNodes: true,
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (var index = 0; index < items.length; index++) ...[
-                    if (index > 0) const SizedBox(width: AppSizes.navItemGap),
-                    _NavItem(
-                      item: items[index],
-                      isSelected: index == currentIndex,
-                      onTap: () => onSelected(index),
+                  for (var index = 0; index < items.length; index++)
+                    Expanded(
+                      child: _NavItem(
+                        item: items[index],
+                        isSelected: index == currentIndex,
+                        onTap: () => onSelected(index),
+                      ),
                     ),
-                  ],
                 ],
               ),
             ),
@@ -99,20 +107,22 @@ class _NavItem extends StatelessWidget {
       excludeSemantics: true,
       child: PressableScale(
         onPressed: onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.medium,
-          curve: AppMotion.emphasized,
-          width: AppSizes.navItemSize,
-          height: AppSizes.navItemSize,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.midnight : AppColors.transparent,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            item.icon,
-            size: AppSizes.iconMd,
-            color: isSelected ? AppColors.textOnDark : AppColors.textPrimary,
+        child: Center(
+          child: AnimatedContainer(
+            duration: AppMotion.medium,
+            curve: AppMotion.emphasized,
+            width: AppSizes.navItemSize,
+            height: AppSizes.navItemSize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.midnight : AppColors.transparent,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              item.icon,
+              size: AppSizes.iconMd,
+              color: isSelected ? AppColors.textOnDark : AppColors.textPrimary,
+            ),
           ),
         ),
       ),

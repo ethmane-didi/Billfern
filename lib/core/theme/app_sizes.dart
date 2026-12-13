@@ -15,7 +15,6 @@ abstract final class AppSizes {
   // Floating bottom navigation
   static const double navBarHeight = 68;
   static const double navItemSize = 52;
-  static const double navItemGap = 6;
 
   // Subscription icon tiles
   static const double subscriptionIconSm = 36;
