@@ -46,13 +46,9 @@ abstract final class AppSizes {
   static const double donutSize = 148;
   static const double donutThickness = 26;
   static const double legendBar = 3;
-  static const double statChipIcon = 30;
   static const double insightTile = 52;
 
   // Branding
-  /// Billfern logo next to the wordmark in headers.
-  static const double brandMarkHeader = 40;
-
   /// Billfern logo in the Settings About card.
   static const double brandMarkAbout = 72;
 

@@ -23,6 +23,7 @@ import 'package:billfern/shared/data/local_store.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/providers/catalog_providers.dart';
 import 'package:billfern/shared/providers/local_store_providers.dart';
+import 'package:billfern/shared/widgets/profile_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -343,6 +344,18 @@ void main() {
   });
 
   group('profile screen', () {
+    testWidgets('the dashboard avatar opens the profile', (tester) async {
+      await pumpBillfern(tester, seed: [_seed()]);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DashboardHeader),
+          matching: find.byType(ProfileAvatar),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+    });
+
     testWidgets('a name personalises the dashboard and Settings', (
       tester,
     ) async {

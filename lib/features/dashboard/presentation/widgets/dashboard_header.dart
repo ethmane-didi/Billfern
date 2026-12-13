@@ -5,22 +5,24 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/plural.dart';
-import '../../../../shared/widgets/billfern_logo.dart';
 import '../../../../shared/widgets/pressable_scale.dart';
 import '../../../../shared/widgets/profile_avatar.dart';
+import '../../../profile/presentation/profile_copy.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
 import '../providers/dashboard_providers.dart';
 
-/// Brand mark and wordmark, with add, notifications and avatar on the right.
+/// The wordmark, with add, notifications and the profile on the right.
 class DashboardHeader extends ConsumerWidget {
   const DashboardHeader({
     super.key,
     required this.onAddSubscription,
     required this.onNotifications,
+    required this.onProfile,
   });
 
   final VoidCallback onAddSubscription;
   final VoidCallback onNotifications;
+  final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,7 +52,17 @@ class DashboardHeader extends ConsumerWidget {
           onPressed: onNotifications,
         ),
         const SizedBox(width: AppSpacing.xxs),
-        ProfileAvatar(initials: initials),
+        Semantics(
+          container: true,
+          button: true,
+          label: ProfileCopy.settingsTitle,
+          excludeSemantics: true,
+          onTap: onProfile,
+          child: PressableScale(
+            onPressed: onProfile,
+            child: ProfileAvatar(initials: initials),
+          ),
+        ),
       ],
     );
   }
@@ -66,23 +78,14 @@ class _Wordmark extends StatelessWidget {
       header: true,
       label: AppConstants.appName,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const BillfernLogo(
-            size: AppSizes.brandMarkHeader,
-            excludeFromSemantics: true,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              AppConstants.appName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.titleLarge,
-            ),
-          ),
-        ],
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          AppConstants.appName,
+          maxLines: 1,
+          style: AppTypography.headlineMedium,
+        ),
       ),
     );
   }
@@ -113,6 +116,7 @@ class _HeaderButton extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onPressed,
       child: PressableScale(
         onPressed: onPressed,
         child: SizedBox.square(

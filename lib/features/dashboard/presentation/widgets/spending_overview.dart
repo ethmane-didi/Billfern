@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -80,7 +79,6 @@ class SpendingOverview extends ConsumerWidget {
           children: [
             Expanded(
               child: _StatChip(
-                icon: LucideIcons.circleCheck,
                 caption: 'Active',
                 value: '${summary.activeCount} active',
               ),
@@ -88,9 +86,6 @@ class SpendingOverview extends ConsumerWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: _StatChip(
-                icon: change <= 0
-                    ? LucideIcons.trendingDown
-                    : LucideIcons.trendingUp,
                 caption: 'Change',
                 value: CurrencyFormatter.signedPercent(change),
                 valueColor: change < 0
@@ -104,7 +99,6 @@ class SpendingOverview extends ConsumerWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: _StatChip(
-                icon: LucideIcons.calendarClock,
                 caption: 'This week',
                 value: CurrencyFormatter.format(dueThisWeek),
               ),
@@ -116,16 +110,15 @@ class SpendingOverview extends ConsumerWidget {
   }
 }
 
+/// Scales its text down rather than cutting off an amount.
 class _StatChip extends StatelessWidget {
   const _StatChip({
-    required this.icon,
     required this.caption,
     required this.value,
     this.valueColor,
     this.semanticValue,
   });
 
-  final IconData icon;
   final String caption;
   final String value;
   final Color? valueColor;
@@ -138,52 +131,29 @@ class _StatChip extends StatelessWidget {
       label: '$caption, ${semanticValue ?? value}',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xs,
-          AppSpacing.xs,
-          AppSpacing.sm,
-          AppSpacing.xs,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
         ),
         decoration: BoxDecoration(
           color: AppColors.surfaceTranslucent,
-          borderRadius: AppRadius.pillAll,
+          borderRadius: AppRadius.lgAll,
           border: Border.all(color: AppColors.surface),
         ),
-        child: Row(
+        child: Column(
           children: [
-            Container(
-              width: AppSizes.statChipIcon,
-              height: AppSizes.statChipIcon,
-              decoration: const BoxDecoration(
-                color: AppColors.lavender,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: AppSizes.iconSm,
-                color: AppColors.textPrimary,
-              ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(caption, maxLines: 1, style: AppTypography.caption),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption,
-                  ),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.labelMedium.copyWith(
-                      color: valueColor ?? AppColors.textPrimary,
-                    ),
-                  ),
-                ],
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: AppTypography.titleSmall.copyWith(
+                  color: valueColor ?? AppColors.textPrimary,
+                ),
               ),
             ),
           ],

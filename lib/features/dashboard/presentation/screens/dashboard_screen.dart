@@ -57,6 +57,7 @@ class DashboardScreen extends ConsumerWidget {
               DashboardHeader(
                 onAddSubscription: add,
                 onNotifications: () => context.go(AppRoutes.notificationCentre),
+                onProfile: () => context.go(AppRoutes.profile),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),

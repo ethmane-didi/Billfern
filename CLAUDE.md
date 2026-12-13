@@ -1459,8 +1459,7 @@ device.
     icon sources are not. `test/platform/launcher_icons_test.dart` checks
     the sizes, opacity and wiring; the native CI jobs check packaging.
     Never derive an icon from the logo.
-  - Used in: the welcome screen (168 px), the dashboard header
-    (`AppSizes.brandMarkHeader`) and the Settings About card
+  - Used in: the welcome screen (168 px) and the Settings About card
     (`AppSizes.brandMarkAbout`).
 - **Onboarding** (`features/onboarding/`):
   - `OnboardingStep` (currently just `welcome` at `/welcome`) and
@@ -1547,7 +1546,7 @@ Add a token if one is missing. Brand colours inside mock data are the only excep
 | File | Contents |
 |---|---|
 | `app_colors.dart` | Brand palette, tints, semantic text and status colours, borders |
-| `app_typography.dart` | Manrope scale: `amountHero/Large/Medium/Small`, `display`, `headline*`, `title*`, `sectionTitle` (20/600), `cardTitle`, `statValue`, `body*`, `label*`, `caption`, `monogram` |
+| `app_typography.dart` | Manrope scale: `amountHero/Large/Medium/Small`, `display`, `headline*`, `title*`, `sectionTitle` (22/600), `cardTitle`, `statValue`, `body*`, `label*`, `caption`, `monogram` |
 | `app_spacing.dart` | 4-pt scale `xxs 4 · xs 8 · sm 12 · md 16 · lg 20 · xl 24 · xxl 32 · xxxl 40 · huge 56`, screen and card padding |
 | `app_radius.dart` | `xs 8 · sm 12 · md 16 · lg 20 · xl 28 · xxl 32 · pill`, plus `BorderRadius` constants |
 | `app_gradients.dart` | `background` (cream → lavender → mint, top to bottom), ambient glows, `midnight`, `accent`, `insight`, `mint` |
@@ -1623,9 +1622,10 @@ Add a new token instead. Changing `color` or `fontSize` is fine.
 
 In order:
 
-- `DashboardHeader`: wordmark, plus "+" add, bell with due-soon dot, avatar.
+- `DashboardHeader`: wordmark only (the logo already contains the name), "+" add,
+  bell with due-soon dot, and the avatar, which opens the profile.
 - `SpendingOverview`: centred greeting, total and yearly projection, plus three
-  translucent stat chips.
+  translucent stat chips (text only, scaled down rather than cut off).
 - `UpcomingRenewalsSection`: horizontal cards, two per width, with a plan tag.
 - `CategoryBreakdownCard`: "Where your money goes". A custom-painted donut with round
   caps and a hatched "Other" slice, plus a bar legend. Stacks below 290 px.
