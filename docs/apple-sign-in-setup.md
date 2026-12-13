@@ -32,16 +32,24 @@ can do that, with this key. Signing in doesn't use it.
 ## 3. Supabase: create the production project
 
 1. Create the project and choose its region. Apply the migrations and deploy the
-   function from this repository:
+   function from a separate copy of the repository, so this folder stays linked to
+   the development project:
 
    ```bash
-   supabase link --project-ref <production-project-ref>
-   supabase db push
-   supabase functions deploy delete-account
+   PROD=<production-project-ref>
+   COPY="$HOME/billfern-production"
+   mkdir "$COPY" && git archive <commit> supabase | tar -x -C "$COPY"
+   supabase link --workdir "$COPY" --project-ref "$PROD"
+   supabase db push --workdir "$COPY" --linked --dry-run   # 3 migrations
+   supabase db push --workdir "$COPY" --linked
+   supabase db query --workdir "$COPY" --linked \
+     --file "$COPY/supabase/verify_access.sql"             # no rows
+   supabase functions deploy delete-account --workdir "$COPY" \
+     --project-ref "$PROD" --use-api
    ```
 
-   The CLI uploads both files of the function (`index.ts` and `apple.ts`). Keep
-   **Verify JWT** on. Afterwards, link the development project again.
+   Keep **Verify JWT** on. Never run `supabase config push`: `config.toml` holds
+   settings for the local test stack.
 2. Open **Authentication → Providers → Apple**. Turn it on and enter
    `com.billfern.app` under **Client IDs**. Leave the OAuth secret empty: the
    native app doesn't need it.
