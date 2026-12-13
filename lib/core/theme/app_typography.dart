@@ -9,7 +9,7 @@ import 'app_colors.dart';
 /// `fontWeight` with `copyWith`** on these styles — add a new token instead.
 /// Changing `color` or `fontSize` via `copyWith` is fine.
 ///
-/// Nothing is smaller than 12 pt, and supporting text is at least 13.
+/// Nothing is smaller than 13 pt, and supporting text is at least 14.
 abstract final class AppTypography {
   static const List<FontFeature> _tabularFigures = [
     FontFeature.tabularFigures(),
@@ -63,7 +63,7 @@ abstract final class AppTypography {
   );
 
   static final TextStyle amountSmall = _manrope(
-    16,
+    17,
     FontWeight.w700,
     height: 1.3,
     letterSpacing: -0.2,
@@ -103,13 +103,13 @@ abstract final class AppTypography {
   );
 
   static final TextStyle titleMedium = _manrope(
-    17,
+    18,
     FontWeight.w700,
     height: 1.3,
     letterSpacing: -0.2,
   );
 
-  static final TextStyle titleSmall = _manrope(16, FontWeight.w600);
+  static final TextStyle titleSmall = _manrope(17, FontWeight.w600);
 
   /// Section headings ("Upcoming renewals"): large but not heavy.
   static final TextStyle sectionTitle = _manrope(
@@ -121,7 +121,7 @@ abstract final class AppTypography {
 
   /// Service names on renewal cards.
   static final TextStyle cardTitle = _manrope(
-    18,
+    19,
     FontWeight.w600,
     height: 1.25,
     letterSpacing: -0.2,
@@ -148,16 +148,16 @@ abstract final class AppTypography {
   // Body
   // ---------------------------------------------------------------------------
 
-  static final TextStyle bodyLarge = _manrope(17, FontWeight.w500, height: 1.5);
+  static final TextStyle bodyLarge = _manrope(18, FontWeight.w500, height: 1.5);
 
   static final TextStyle bodyMedium = _manrope(
-    15,
+    16,
     FontWeight.w500,
     height: 1.45,
   );
 
   static final TextStyle bodySmall = _manrope(
-    14,
+    15,
     FontWeight.w500,
     height: 1.4,
     color: AppColors.textMuted,
@@ -169,14 +169,14 @@ abstract final class AppTypography {
 
   /// Button labels.
   static final TextStyle labelLarge = _manrope(
-    16,
+    17,
     FontWeight.w700,
     height: 1.2,
     letterSpacing: 0.1,
   );
 
   static final TextStyle labelMedium = _manrope(
-    14,
+    15,
     FontWeight.w600,
     height: 1.25,
     letterSpacing: 0.1,
@@ -184,7 +184,7 @@ abstract final class AppTypography {
 
   /// Tiny supporting text, e.g. stat-chip captions (AA on white).
   static final TextStyle caption = _manrope(
-    13,
+    14,
     FontWeight.w500,
     height: 1.25,
     color: AppColors.textMuted,
@@ -192,7 +192,7 @@ abstract final class AppTypography {
 
   /// Overlines and small caps-style labels.
   static final TextStyle labelSmall = _manrope(
-    12,
+    13,
     FontWeight.w700,
     height: 1.2,
     letterSpacing: 0.6,

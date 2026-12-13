@@ -106,8 +106,7 @@ class _HeaderButton extends StatelessWidget {
   final bool filled;
   final bool showDot;
 
-  static const double _filledSize =
-      AppSizes.buttonHeightCompact - AppSpacing.xxs;
+  static const double _filledSize = AppSizes.buttonHeightCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +134,7 @@ class _HeaderButton extends StatelessWidget {
                 children: [
                   Icon(
                     icon,
-                    size: AppSizes.iconMd,
+                    size: AppSizes.iconLg,
                     color: filled
                         ? AppColors.textOnDark
                         : AppColors.textPrimary,

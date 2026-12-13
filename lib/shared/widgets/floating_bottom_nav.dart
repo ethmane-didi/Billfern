@@ -120,7 +120,7 @@ class _NavItem extends StatelessWidget {
             ),
             child: Icon(
               item.icon,
-              size: AppSizes.iconMd,
+              size: AppSizes.iconLg,
               color: isSelected ? AppColors.textOnDark : AppColors.textPrimary,
             ),
           ),
