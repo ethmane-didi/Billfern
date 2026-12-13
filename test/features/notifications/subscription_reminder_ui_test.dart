@@ -336,13 +336,12 @@ void main() {
           .read(appRouterProvider)
           .push(AppRoutes.editSubscription(_legacy.id));
       await tester.pumpAndSettle();
-      expect(
-        find.bySemanticsLabel(
-          'Reminders, Custom: 7 days before. Kept from your earlier reminder '
-          'choice',
-        ),
-        findsOneWidget,
+      final kept = find.bySemanticsLabel(
+        'Reminders, Custom: 7 days before. Kept from your earlier reminder '
+        'choice',
       );
+      await scrollTo(tester, kept);
+      expect(kept, findsOneWidget);
       await enterField(tester, 'Notes', 'Family plan');
       await tapVisible(tester, find.text('Save changes'));
       expect(ui.records.containsKey(uid(3)), isFalse);

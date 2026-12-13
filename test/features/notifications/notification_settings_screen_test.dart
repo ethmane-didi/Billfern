@@ -467,7 +467,8 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      final ui = await _pump(tester);
+      // Tall enough to keep the preview built while the options change.
+      final ui = await _pump(tester, size: const Size(393, 2200));
       expect(find.text('Example Music renews tomorrow'), findsOneWidget);
       expect(
         find.bySemanticsLabel(

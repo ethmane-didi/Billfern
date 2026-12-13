@@ -41,19 +41,21 @@ class BudgetOverviewCard extends ConsumerWidget {
                 : 'Monthly budget $amount. $level. $summary',
             excludeSemantics: true,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                // Wraps so a long status moves below the amount (A1.5).
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
-                    Expanded(
-                      child: Text(
-                        amount ?? 'Monthly budget',
-                        style: amount == null
-                            ? AppTypography.cardTitle
-                            : AppTypography.amountSmall,
-                      ),
+                    Text(
+                      amount ?? 'Monthly budget',
+                      style: amount == null
+                          ? AppTypography.cardTitle
+                          : AppTypography.amountSmall,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
                     _LevelChip(level: status.level, label: level),
                   ],
                 ),

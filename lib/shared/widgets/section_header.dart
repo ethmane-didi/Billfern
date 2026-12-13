@@ -22,36 +22,58 @@ class SectionHeader extends StatelessWidget {
   final VoidCallback? onAction;
   final EdgeInsetsGeometry padding;
 
+  static const double _stackedTextScale = 1.5;
+
   @override
   Widget build(BuildContext context) {
     final subtitle = this.subtitle;
     final actionLabel = this.actionLabel;
     final onAction = this.onAction;
 
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(title, style: AppTypography.sectionTitle),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(subtitle, style: AppTypography.bodySmall),
+        ],
+      ],
+    );
+    final action = actionLabel != null && onAction != null
+        ? _SectionAction(label: actionLabel, onPressed: onAction)
+        : null;
+
+    // At accessibility text sizes the action would squeeze the title to a
+    // few letters a line, so it moves below.
+    final isStacked =
+        MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+
     return Padding(
       padding: padding,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: isStacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(
-                  container: true,
-                  header: true,
-                  child: Text(title, style: AppTypography.sectionTitle),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(subtitle, style: AppTypography.bodySmall),
-                ],
+                heading,
+                if (action != null)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: action,
+                  ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: heading),
+                ?action,
               ],
             ),
-          ),
-          if (actionLabel != null && onAction != null)
-            _SectionAction(label: actionLabel, onPressed: onAction),
-        ],
-      ),
     );
   }
 }
