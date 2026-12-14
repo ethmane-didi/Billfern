@@ -653,7 +653,7 @@ void main() {
 
       test('is not carried over to another identity', () async {
         final (h, _) = await pending();
-        await h.signIn('alex@example.com');
+        await h.signIn('alex@example.test');
         expect(h.view.activity, PurchaseActivity.idle);
         expect(h.membership.isPro, isFalse);
       });

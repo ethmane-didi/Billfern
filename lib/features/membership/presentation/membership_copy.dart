@@ -260,8 +260,13 @@ abstract final class MembershipCopy {
   static String usageNote(int active, {required bool enforced}) {
     const max = SubscriptionLimit.freeMaxActive;
     if (!enforced) {
-      return "The Billfern Free limit of $max active subscriptions isn't "
-          "applied right now. Paused and ended subscriptions don't count.";
+      const off =
+          "The Billfern Free limit of $max active subscriptions isn't "
+          'applied right now';
+      return active > max
+          ? '$off: nothing is removed, and you can keep using everything you '
+                'track.'
+          : "$off. Paused and ended subscriptions don't count.";
     }
     if (active > max) {
       return 'Billfern Free includes $max active subscriptions. You have '
