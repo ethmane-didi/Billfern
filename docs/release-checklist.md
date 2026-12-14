@@ -14,9 +14,13 @@ On GitHub Actions at `3efcfd0`, the first full run with Sign in with Apple:
 - [x] Android debug APK and unsigned iOS Simulator app build
 - [x] Bundled ECB rates match the ECB's published file of 2026-12-11
 
-Apple's side is simulated in all of these. Sign in with Apple, bundled Manrope and
-the live rate download have **not been seen on a device**, and no signed release
-build has been made.
+Apple's side is simulated in all of these, and no signed release build has been made.
+
+At `4dcb2af` (2026-12-13): Flutter 1,493 passed, 0 failed; backend, Android and iOS
+workflows pass. This version runs on an iPhone 17 Pro against production Supabase
+(development signing, purchases not configured, Pro restrictions off), and application
+code is frozen there. Seen on that iPhone: Sign in with Apple and a first sync. The
+live rate download has not been checked on a device.
 
 ## Decided
 
@@ -26,6 +30,8 @@ build has been made.
 - Billfern Pro costs €2.99 a month or €19.99 a year.
 - **Pro restrictions stay off** (`BILLFERN_ENFORCE_PRO=false`) until production
   purchases and entitlements pass every check below.
+- Restoring or buying Pro from another Billfern account moves it there: RevenueCat's
+  **Transfer to new App User ID**, production project only (2026-12-14).
 - Production gets its own Supabase project. The website uses free GitHub Pages.
   No domain is bought.
 
@@ -44,23 +50,39 @@ build has been made.
 
 ### 2. Production Supabase
 
-- [ ] Create the project, choose its region, and apply the migrations and the
-      `delete-account` function
+- [x] Create the project, choose its region, and apply the migrations and the
+      `delete-account` function (2026-12-13, from `3fc7611`; checked on the server)
 - [ ] Decide on the plan: free projects can be paused when inactive
-- [ ] Sign in with Apple, steps 1 to 4 of the [setup guide](apple-sign-in-setup.md):
-      App ID capability, deletion key, Supabase provider and function secrets
-- [ ] The guide's device checks, including deleting an account
-- [ ] Sync between two devices
+- [x] Sign in with Apple, steps 1 to 4 of the [setup guide](apple-sign-in-setup.md):
+      App ID capability, deletion key, Supabase provider and function secrets. The
+      deletion key itself is only proven by the deletion test below.
+- [ ] The guide's other device checks: staying signed in after a restart, signing out,
+      and offline changes that sync later
+- [ ] **Deferred until the second iPhone is available** (it needs its own Apple Account,
+      a place in the development profile and an approved build):
+  - [ ] Two accounts never see each other's subscriptions
+  - [ ] Deleting a disposable test account: its cloud records are gone and Apple no
+        longer lists Billfern. Never use the owner's own account.
+- [ ] Sync between two devices on the same account
 
 ### 3. Purchases
 
 - [ ] Apple agreements, tax and banking
-- [ ] Both products in App Store Connect, and the RevenueCat production app,
-      `pro` entitlement and offering
-- [ ] Restore policy, and what happens to RevenueCat data when an account is
-      deleted (undecided)
-- [ ] Apple sandbox: buy, renew, cancel, expire, restore and switch accounts
-      (Phase 8 spec, T1-T18)
+- [x] Subscription group "Billfern Pro" with `com.billfern.app.pro.monthly` and
+      `com.billfern.app.pro.yearly` in App Store Connect (created by the owner)
+- [x] RevenueCat production project serves both products, the `pro` entitlement and the
+      current `default` offering with `$rc_monthly` and `$rc_annual` (read with the
+      app's public key, 2026-12-14). `config/release.json` holds that key.
+- [ ] Product details: both products show "Missing Metadata" until their App Review
+      screenshots are uploaded (the Paid Apps agreement is active)
+- [ ] A sandbox purchase proves the App Store side and RevenueCat's In-App Purchase key
+- [ ] Apple server notifications (version 2) point to RevenueCat, with "Track new
+      purchases from server-to-server notifications" off
+- [ ] Set that restore policy in the production project, with sandbox testing access
+      "Anybody" (App Review buys in the sandbox)
+- [ ] What happens to RevenueCat data when an account is deleted (undecided)
+- [ ] Apple sandbox: buy, renew, cancel, expire, restore and transfer between accounts
+      (Phase 8 spec, T1-T18). Needs a device build that includes the RevenueCat key.
 - [ ] App Review may object to requiring an account before buying or restoring Pro
       (guideline 5.1.1(v)): accept the risk or change it ([setup
       guide](apple-sign-in-setup.md), section 5)

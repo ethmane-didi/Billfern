@@ -1031,6 +1031,11 @@ reported inconsistent; the legacy alias option merges customers.
 **The RevenueCat project setting must not be changed until the user
 approves this configuration.**
 
+**Superseded for production (approved 2026-12-14):** the production project
+uses "Transfer to new App User ID". RevenueCat now documents that "Keep with
+original App User ID" lets a returning customer pay again without getting
+access. The development project keeps its settings.
+
 **RevenueCat Test Store (instructions; nothing done).**
 
 1. In RevenueCat, create (or open) the Billfern project.
@@ -2310,6 +2315,22 @@ contrast, labels, headers, large text).
 
 All M4, notification, security and production release blockers stay as
 listed in section 19 and the M4 checkpoint.
+
+### Sandbox preparation fixes (approved 2026-12-14)
+
+Found while checking the production RevenueCat configuration. No redesign;
+enforcement stays off.
+
+- **Pending purchases end.** The pending message used to stay until a restart,
+  also after Pro was verified, and it disabled the purchase button. It now ends
+  with a verified active `pro`, with the next purchase or restore, or at the first
+  verified answer 24 hours later (Apple drops an unanswered Ask to Buy request by
+  then). The stores never report a declined request, so pending no longer blocks
+  buying again. A late approval still turns Pro on.
+- **Messages follow the build.** "Billfern Pro is in development" is gone. While
+  enforcement is off, My membership says every feature is available and the free
+  limit isn't applied; while it is on, it states the limit. The account deletion
+  notice now matches the approved transfer policy.
 
 ### M5b — Activation and commercial release hardening
 

@@ -1303,6 +1303,12 @@ no build configuration sets it (a test checks). Spec sections 4, 5, 9,
   restores re-evaluate with `MembershipPolicy.current`. Cancelled on every
   rebuild and on disposal. Never show "confirmed" beyond the answer it came
   from.
+- **Pending purchases** end with a verified Pro, the next purchase or restore,
+  or a verified answer after 24 hours (`MembershipController.pendingLifetime`).
+  A declined request is never reported, so pending never disables buying.
+- Wording about restrictions takes `proEnforcementProvider` into account
+  (`MembershipCopy.usageNote`, `nothingRestricted`); never claim a limit applies
+  while it is off.
 - Debug override: `--dart-define=BILLFERN_PRO_OVERRIDE=pro|free|expired|unknown`,
   ignored in release builds.
 
