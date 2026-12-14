@@ -35,6 +35,7 @@ class MembershipScreen extends ConsumerWidget {
     final active = ref.watch(
       subscriptionLimitProvider(LimitAction.add).select((d) => d.activeCount),
     );
+    final enforced = ref.watch(proEnforcementProvider);
     final sample = ref.watch(dataModeProvider) == DataMode.sample;
     final activity = MembershipCopy.activity(view.activity);
     final isPro = membership is ProMembership;
@@ -75,7 +76,7 @@ class MembershipScreen extends ConsumerWidget {
           ..._actions(context, ref, view, busy: busy, unverified: unverified),
           if (!isPro) ...[
             const SizedBox(height: AppSpacing.lg),
-            UsageMeter(active: active),
+            UsageMeter(active: active, enforced: enforced),
             if (sample) ...[
               const SizedBox(height: AppSpacing.xs),
               Text("Sample data isn't counted.", style: AppTypography.caption),
@@ -102,12 +103,13 @@ class MembershipScreen extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpacing.md),
           const OwnershipNote(),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'Nothing is restricted yet: every feature stays available while '
-            'Billfern Pro is in development.',
-            style: AppTypography.caption,
-          ),
+          if (!enforced) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              MembershipCopy.nothingRestricted,
+              style: AppTypography.caption,
+            ),
+          ],
         ],
       ),
     );

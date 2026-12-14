@@ -210,8 +210,8 @@ abstract final class MembershipCopy {
     PurchaseActivityKind.purchasing => 'Waiting for the store…',
     PurchaseActivityKind.restoring => 'Restoring purchases…',
     PurchaseActivityKind.pending =>
-      "Purchase pending. You'll get Billfern Pro when the store "
-          'approves it.',
+      "Purchase pending. You'll get Billfern Pro when it's approved. If it "
+          'was declined, you can try again.',
     PurchaseActivityKind.failed => failure(
       activity.failure ?? PurchaseFailure.unknown,
     ),
@@ -256,17 +256,26 @@ abstract final class MembershipCopy {
   static String usage(int active) =>
       '$active of ${SubscriptionLimit.freeMaxActive} active subscriptions';
 
-  /// Explains the proposed allowance without claiming it is enforced.
-  static String usageNote(int active) {
+  /// Explains the free allowance, saying so when it isn't [enforced].
+  static String usageNote(int active, {required bool enforced}) {
     const max = SubscriptionLimit.freeMaxActive;
-    if (active > max) {
-      return 'Billfern Free is planned to include $max active '
-          "subscriptions. You're above that: nothing is removed, and you "
-          'can keep using everything you track.';
+    if (!enforced) {
+      return "The Billfern Free limit of $max active subscriptions isn't "
+          "applied right now. Paused and ended subscriptions don't count.";
     }
-    return 'Billfern Free is planned to include $max active subscriptions. '
+    if (active > max) {
+      return 'Billfern Free includes $max active subscriptions. You have '
+          'more: nothing is removed, and you can keep using everything you '
+          'track. Adding another needs Billfern Pro.';
+    }
+    return 'Billfern Free includes $max active subscriptions. '
         "Paused and ended subscriptions don't count.";
   }
+
+  /// Shown while Pro restrictions are off, so nobody buys Billfern Pro
+  /// expecting it to unlock something today.
+  static const String nothingRestricted =
+      'Every feature is available right now, with or without Billfern Pro.';
 
   static const String ownership =
       'Your subscriptions and history are always yours. Nothing is '
@@ -448,6 +457,6 @@ abstract final class MembershipCopy {
   static const String deletionNotice =
       "Deleting your account doesn't cancel Billfern Pro. Cancel it in your "
       'App Store or Google Play subscription settings, or you keep being '
-      "charged. A new account doesn't receive this purchase automatically; "
-      'contact support if you need it moved.';
+      "charged. To use it with another Billfern account, sign in there and "
+      'restore your purchase.';
 }

@@ -6,6 +6,7 @@ import 'package:billfern/features/membership/data/purchase_provider.dart';
 import 'package:billfern/features/membership/domain/membership.dart';
 import 'package:billfern/features/membership/presentation/membership_copy.dart';
 import 'package:billfern/features/membership/presentation/providers/membership_providers.dart';
+import 'package:billfern/features/membership/presentation/providers/pro_access_providers.dart';
 import 'package:billfern/features/membership/presentation/screens/membership_screen.dart';
 import 'package:billfern/features/membership/presentation/screens/paywall_screen.dart';
 import 'package:billfern/features/support/data/link_opener.dart';
@@ -106,6 +107,38 @@ Future<_Links> _pump(
 }
 
 void main() {
+  for (final enforced in [false, true]) {
+    testWidgets('My membership describes restrictions as they are: '
+        '${enforced ? 'on' : 'off'}', (tester) async {
+      await _pump(
+        tester,
+        purchases: FakePurchaseProvider(),
+        seed: _mixed(),
+        overrides: [proEnforcementProvider.overrideWithValue(enforced)],
+      );
+      await _openMembership(tester);
+      final note = find.text(MembershipCopy.usageNote(3, enforced: enforced));
+      await _scrollMembershipTo(tester, note);
+      expect(note, findsOneWidget);
+      await _scrollMembershipTo(tester, find.text(MembershipCopy.ownership));
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(MembershipScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        const Offset(0, -2000),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(MembershipCopy.nothingRestricted),
+        enforced ? findsNothing : findsOneWidget,
+      );
+      expect(find.textContaining('in development'), findsNothing);
+    });
+  }
+
   group('production default (no purchase provider)', () {
     testWidgets('Settings shows Free and the screen explains that purchases '
         "aren't available", (tester) async {
@@ -249,6 +282,22 @@ void main() {
       expect(find.textContaining('Purchase pending'), findsOneWidget);
       expect(find.byType(PaywallScreen), findsOneWidget);
       expect(find.text(MembershipCopy.proWelcome), findsNothing);
+    });
+
+    testWidgets('a pending purchase can be tried again, and its message goes '
+        'away once Pro is verified', (tester) async {
+      final purchases = FakePurchaseProvider()
+        ..offerList = const [_monthly, _yearly]
+        ..onPurchase = (_) => const PurchasePending();
+      await _pump(tester, purchases: purchases);
+      await _openPaywall(tester);
+      await tapVisible(tester, find.text('Continue with yearly'));
+      await tapVisible(tester, find.text('Continue with yearly'));
+      expect(purchases.calls('purchase'), 2);
+      purchases.push(activePro(expiresAt: _renews));
+      await tester.pumpAndSettle();
+      expect(find.text('You have Billfern Pro.'), findsOneWidget);
+      expect(find.textContaining('Purchase pending'), findsNothing);
     });
 
     testWidgets('a cancelled store sheet changes nothing', (tester) async {

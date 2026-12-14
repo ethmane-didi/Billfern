@@ -30,7 +30,7 @@ Future<void> _pump(
           body: Center(
             child: SizedBox(
               width: width,
-              child: UsageMeter(active: active),
+              child: UsageMeter(active: active, enforced: true),
             ),
           ),
         ),

@@ -197,11 +197,8 @@ class _PurchaseActions extends StatelessWidget {
     final kind = view.activity.kind;
     final busy = view.activity.isBusy;
     final activity = MembershipCopy.activity(view.activity);
-    final canPurchase =
-        selected != null &&
-        view.purchasesAvailable &&
-        !busy &&
-        kind != PurchaseActivityKind.pending;
+    // Pending doesn't block buying: a declined request is never reported.
+    final canPurchase = selected != null && view.purchasesAvailable && !busy;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
