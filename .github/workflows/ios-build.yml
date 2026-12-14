@@ -52,6 +52,9 @@ on:
       supabase_publishable_key:
         description: Supabase publishable key (sb_publishable_…)
         required: true
+      revenuecat_apple_api_key:
+        description: RevenueCat public App Store SDK key (appl_…)
+        required: true
 
 permissions:
   contents: read
@@ -155,10 +158,15 @@ jobs:
           KEY=$(jq -r .inputs.supabase_publishable_key "$GITHUB_EVENT_PATH")
           echo "::add-mask::$URL"
           echo "::add-mask::$KEY"
+          BILLING=$(jq -r .inputs.revenuecat_apple_api_key "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$BILLING"
           [[ "$URL" =~ ^https://[a-z]{20}\.supabase\.co$ ]] || { echo "::error::invalid URL"; exit 1; }
           [[ "$KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]] || { echo "::error::not a publishable key"; exit 1; }
-          jq -n --arg url "$URL" --arg key "$KEY" \
-            '{SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key}' \
+          [[ "$BILLING" =~ ^appl_[A-Za-z0-9]{20,}$ ]] || { echo "::error::not an App Store public key"; exit 1; }
+          # Pro restrictions stay off: the build flag for them is never set here.
+          jq -n --arg url "$URL" --arg key "$KEY" --arg billing "$BILLING" \
+            '{SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key,
+              BILLFERN_BILLING: "store", REVENUECAT_APPLE_API_KEY: $billing}' \
             >"$RUNNER_TEMP/device-test.json"
 
       - name: Check the application code is the approved commit
