@@ -26,6 +26,12 @@ At `02c4cb2` (2026-12-15): Flutter 1,507 passed, 0 failed; backend, Android and 
 workflows pass. The built simulator app is iPhone-only. It was opened on the iPhone 17 Pro
 simulator with fictional guest data and no Supabase or RevenueCat settings.
 
+## Submission status
+
+The owner reported submitting version 1.0.0 for App Review on 2026-12-15. The build number
+isn't recorded here, and the procedure below hasn't been used to make build 3. Open items
+in this file stay open until they're confirmed.
+
 ## Decided
 
 - **Version 1.0 is iPhone-only** (2026-12-15). iPad support comes later, with its own
@@ -129,8 +135,8 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       installation
 - [ ] Listing text: approve the draft in [app-store-listing.md](app-store-listing.md).
       It needs the published support and privacy addresses.
-- [x] App Privacy answers published in App Store Connect (owner, 2026-12-15). These replace the draft table in
-      the listing file: Name, Email Address, Other Financial Info, Other User Content,
+- [x] App Privacy answers published in App Store Connect (owner, 2026-12-15). These
+      replace the draft table in the listing file: Name, Email Address, Other Financial Info, Other User Content,
       User ID and Device ID for App Functionality; Purchase History for App Functionality
       and Analytics. All linked to the user, none used for tracking.
 - [x] Device ID: RevenueCat's SDK sends Apple's identifier for vendor (IDFV) by default.
@@ -163,9 +169,9 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
 
 ## Build 3 procedure
 
-Prepared 2026-12-15 and chosen by the owner the same day; nothing has been built. Build 3 is meant to be the build that is
-submitted, so it comes after the sandbox tests, with Pro restrictions on. Never use
-Product > Archive in Xcode: it can ship without the configuration, as builds 1 and 2 did.
+Prepared 2026-12-15 and chosen by the owner the same day. Build 3 comes after the sandbox
+tests, with Pro restrictions on. Never use Product > Archive in Xcode: it can ship without
+the configuration, as builds 1 and 2 did.
 
 **Before building**
 

@@ -48,8 +48,8 @@ premium plans.
 **Release preparation** for the first App Store version, on
 `release/1.0-preparation` (from the approved baseline `main` at `5d36770`). No
 new features. Manrope, ECB exchange rates and native Sign in with Apple are in (the
-last is not configured or tried on a device); next is production service
-configuration. Open work and results are in `docs/release-checklist.md`. Build
+last is configured in production and tried on one iPhone). The owner reported
+submitting 1.0.0 for App Review on 2026-12-15. Open work and results are in `docs/release-checklist.md`. Build
 only with `tool/release/ios_release.py`, never Xcode's Product > Archive. The
 pages in `docs/index.html`, `docs/privacy/` and `docs/support/` are public
 (GitHub Pages serves `docs/` from the release branch): list every other file
