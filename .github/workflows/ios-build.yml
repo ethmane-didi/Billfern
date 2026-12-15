@@ -11,9 +11,15 @@
 #
 # Standard GitHub-hosted runner (free for public repositories; no larger
 # runners). No secrets, no Supabase configuration (local-only build), no
-# signing or provisioning, no artifact uploads, no deployment.
+# signing or provisioning, no deployment.
 #
-# Manual runs build the `device` job instead: an unsigned release app for an
+# Manual runs choose a build. `simulator` is the same local-only build, kept
+# one day for App Store screenshots: it has no Supabase or RevenueCat
+# settings, so it cannot reach an account or a store. It takes no values.
+#
+#   gh workflow run ios-build.yml --ref <branch> -f build=simulator
+#
+# `device` builds an unsigned release app for an
 # iPhone, signed and installed from a Mac afterwards. It is for testing only;
 # the App Store version is built with tool/release/ios_release.py. Its inputs
 # are PUBLIC client values (never a secret key) and are still masked in the
@@ -43,18 +49,19 @@ on:
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
     inputs:
+      build:
+        description: What to build (the other values are for `device` only)
+        type: choice
+        options: [device, simulator]
+        default: device
       app_commit:
         description: Full commit whose application code must be built
-        required: true
       supabase_url:
         description: Supabase project URL
-        required: true
       supabase_publishable_key:
         description: Supabase publishable key (sb_publishable_…)
-        required: true
       revenuecat_apple_api_key:
         description: RevenueCat public App Store SDK key (appl_…)
-        required: true
 
 permissions:
   contents: read
@@ -69,7 +76,7 @@ env:
 jobs:
   simulator:
     name: Simulator build (unsigned)
-    if: github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch' || inputs.build == 'simulator'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -106,6 +113,10 @@ jobs:
           MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
           echo "Minimum iOS: $MIN_OS"
           test "$MIN_OS" = "15.0"
+          # iPhone only (1); iPad would add 2.
+          FAMILY=$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist")
+          echo "Device family: $FAMILY"
+          test "$FAMILY" = "[1]"
           # No push entitlement or remote-notification background mode.
           if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$APP/Info.plist" 2>/dev/null \
               | grep -q "remote-notification"; then
@@ -137,9 +148,24 @@ jobs:
           fi
           echo "flutter_local_notifications and the device channel are in the app."
 
+      - name: Pack the app for screenshots
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app billfern-simulator.zip
+          shasum -a 256 billfern-simulator.zip
+
+      - name: Keep the app for one day
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: billfern-simulator
+          path: billfern-simulator.zip
+          retention-days: 1
+          if-no-files-found: error
+
   device:
     name: Device test build (unsigned, manual)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.build == 'device'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -198,6 +224,7 @@ jobs:
           set -euo pipefail
           APP=build/ios/iphoneos/Runner.app
           test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")" = "com.billfern.app"
+          test "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist")" = "[1]"
           test "$(lipo -archs "$APP/Runner")" = "arm64"
           test "$(lipo -archs "$APP/Frameworks/App.framework/App")" = "arm64"
           ditto -c -k --keepParent "$APP" billfern-device-test.zip

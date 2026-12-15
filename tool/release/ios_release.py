@@ -160,6 +160,8 @@ def verify(archive, config, build_number=None):
     found = []
     if info["CFBundleIdentifier"] != BUNDLE_ID:
         found.append("wrong bundle identifier")
+    if info.get("UIDeviceFamily") != [1]:
+        found.append("not built for iPhone only")
     if build_number and info["CFBundleVersion"] != build_number:
         found.append(f"build number isn't {build_number}")
     for name in EMBEDDED:
