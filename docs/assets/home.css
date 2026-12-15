@@ -1,0 +1,68 @@
+/* Homepage only. Builds on site.css and its tokens. */
+.home .wrap { max-width: 70rem; }
+.home section { margin-block: clamp(4rem, 10vw, 7rem); }
+.home h1 { margin: 1.25rem 0 1rem; font-size: clamp(2.75rem, 8vw, 4.75rem); line-height: 1.05; letter-spacing: -0.035em; }
+.home h2 { margin-bottom: 1rem; font-size: clamp(1.75rem, 4.5vw, 2.5rem); line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; }
+.home h1, .home h2 { text-wrap: balance; }
+.home .lead { max-width: 34rem; }
+
+.pill { display: inline-block; padding: 0.4rem 1rem; border-radius: 99rem; background: var(--yellow); font-size: 0.9375rem; font-weight: 700; }
+.pill.pro { background: var(--midnight); color: var(--yellow); }
+
+/* Text beside one or two phones; stacked on small screens. */
+.split { display: grid; gap: 2.5rem; align-items: center; }
+.split > * { min-width: 0; }
+.phones { display: flex; justify-content: center; gap: clamp(0.75rem, 3vw, 1.5rem); margin: 0; }
+.phone { display: block; width: min(100%, 17.5rem); height: auto; border: 0.4rem solid var(--midnight); border-radius: 2.4rem; background: var(--lavender); box-shadow: 0 1.5rem 3.5rem rgba(32, 32, 32, 0.16); }
+.phones .phone + .phone { margin-top: 2.5rem; }
+.phones:has(.phone + .phone) .phone { width: min(50%, 15.5rem); min-width: 0; border-radius: clamp(1.4rem, 6vw, 2.2rem); }
+
+.home section.hero { margin-top: clamp(1.5rem, 5vw, 3.5rem); }
+.hero .phone { width: min(80%, 19rem); }
+
+.panel { padding: clamp(1.75rem, 5vw, 4rem); border-radius: clamp(1.75rem, 4vw, 2.5rem); background: var(--surface); box-shadow: 0 0.5rem 1.5rem rgba(32, 32, 32, 0.06); }
+.panel.dark { background: linear-gradient(135deg, #2e2e2e, var(--midnight)); color: #fff; }
+.points { display: grid; gap: 1.5rem 2.5rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+.points li { margin: 0; }
+.points strong { display: block; margin-bottom: 0.25rem; font-size: 1.125rem; }
+.dark .points { color: #d2d2d8; }
+.dark .points strong { color: var(--yellow); }
+.more { margin: 2rem 0 0; }
+.pill + h2 { margin-top: 1rem; }
+.dark a { color: var(--yellow); }
+.dark :focus-visible { outline-color: var(--yellow); }
+
+.plans { margin: 1.5rem 0; font-size: 1rem; }
+.plans th, .plans td { padding: 0.9rem 0.75rem; }
+.plans tbody th { padding-left: 0; font-weight: 700; }
+.plans thead th { font-size: 1.125rem; color: var(--midnight); }
+.plans td:last-child, .plans thead th:last-child { background: var(--yellow-soft); }
+.plans thead th:last-child { border-radius: 1rem 1rem 0 0; }
+.plans .none { color: var(--muted); }
+
+.closing { text-align: center; }
+.closing img { border-radius: 1.4rem; box-shadow: 0 1rem 2.5rem rgba(32, 32, 32, 0.18); }
+.closing h2 { margin-top: 1.5rem; }
+.home footer { border-top: 1px solid var(--border); }
+.home footer nav a { font-weight: 700; padding-right: 1.5rem; }
+
+@media (min-width: 48rem) {
+  .split { grid-template-columns: 1fr 1fr; gap: 4rem; }
+  .split.flip > .phones { order: -1; }
+  .points { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 30rem) {
+  .home nav[aria-label="Main"] a { padding-inline: 0.4rem; font-size: 0.9375rem; }
+  .home .site-header { gap: 0.5rem; }
+  #plans { padding: 1.75rem 1rem; }
+  .plans { table-layout: fixed; font-size: 0.875rem; line-height: 1.45; }
+  .plans th, .plans td { padding: 0.75rem 0.4rem; }
+  .plans thead td { width: 38%; }
+}
+
+@media (max-width: 22rem) {
+  .plans { font-size: 0.75rem; }
+  .plans th, .plans td { padding-inline: 0.25rem; }
+  .plans thead td { width: 40%; }
+}

@@ -3,48 +3,136 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Billfern: track smarter, spend less</title>
-  <meta name="description" content="Billfern is a subscription tracker that works offline and needs no account.">
+  <title>Billfern: Track smarter. Spend less.</title>
+  <meta name="description" content="Billfern is a subscription tracker for iPhone. See what you spend, what renews next and where you could save. Works offline, no account needed.">
   <meta name="theme-color" content="#f5efeb">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Billfern: Track smarter. Spend less.">
+  <meta property="og:description" content="A subscription tracker for iPhone that works offline and needs no account. Coming soon to the App Store.">
+  <meta property="og:url" content="https://ethmane-didi.github.io/Billfern/">
+  <meta property="og:image" content="https://ethmane-didi.github.io/Billfern/assets/billfern-logo.png">
+  <link rel="canonical" href="https://ethmane-didi.github.io/Billfern/">
   <link rel="icon" href="./assets/icon-180.png">
   <link rel="apple-touch-icon" href="./assets/icon-180.png">
   <link rel="stylesheet" href="./assets/site.css">
+  <link rel="stylesheet" href="./assets/home.css">
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#main">Skip to content</a>
   <header class="wrap site-header">
     <a class="brand" href="./"><img src="./assets/billfern-logo.png" alt="" width="48" height="48">Billfern</a>
     <nav aria-label="Main">
-      <a href="./privacy/">Privacy</a>
+      <a href="#plans">Free and Pro</a>
       <a href="./support/">Support</a>
     </nav>
   </header>
 
   <main id="main" class="wrap">
-    <h1>Track smarter. Spend less.</h1>
-    <p class="lead">Billfern keeps your subscriptions, renewal dates and spending in one place. It works offline and doesn't need an account.</p>
-    <p><a class="button" href="support/">Get support</a><a class="button secondary" href="privacy/">Privacy policy</a></p>
-
-    <section class="card">
-      <h2>What Billfern does</h2>
-      <ul>
-        <li>Shows what you spend on subscriptions each month and year.</li>
-        <li>Lists upcoming renewals and, if you turn them on, reminds you before they happen.</li>
-        <li>Breaks spending down by category and over time.</li>
-        <li>Points out things worth reviewing, such as overlapping services, using rules that run on your device.</li>
-        <li>Handles subscriptions in different currencies. Converted totals are estimates.</li>
-      </ul>
+    <section class="hero split">
+      <div>
+        <span class="pill">Coming soon to the App Store</span>
+        <h1>Track smarter. Spend less.</h1>
+        <p class="lead">Every subscription, what it costs and when it renews, in one calm place on your iPhone. No account needed.</p>
+        <p><a class="button" href="#features">See what it does</a><a class="button secondary" href="#plans">Compare Free and Pro</a></p>
+      </div>
+      <div class="phones">
+        <img class="phone" src="./assets/screens/home.webp" width="600" height="1305" alt="Billfern's home screen: total monthly spending of $102.61, then upcoming renewals for Netflix and iCloud+.">
+      </div>
     </section>
 
-    <section class="card">
-      <h2>Your data stays yours</h2>
-      <p>Billfern stores what you enter on your device. It has no ads and no tracking, and it never connects to your bank. The <a href="privacy/">privacy policy</a> has the details.</p>
+    <section id="features" class="split flip">
+      <div>
+        <h2>All your subscriptions, together</h2>
+        <p class="lead">Add a service in seconds, or create your own. Each one keeps its price, currency, billing cycle and next renewal date.</p>
+        <p class="lead">Pause it, edit it or look back at its history whenever you like.</p>
+      </div>
+      <div class="phones">
+        <img class="phone" loading="lazy" src="./assets/screens/subscriptions.webp" width="600" height="1305" alt="The subscriptions list with search, filters and each service's price and renewal date.">
+        <img class="phone" loading="lazy" src="./assets/screens/details.webp" width="600" height="1305" alt="Details of one subscription: price, next renewal, billing cycle, category and reminders.">
+      </div>
+    </section>
+
+    <section class="split">
+      <div>
+        <h2>See where your money goes</h2>
+        <p class="lead">Follow your spending month by month and category by category. Different currencies are converted with the European Central Bank's daily rates into one estimated total.</p>
+      </div>
+      <div class="phones">
+        <img class="phone" loading="lazy" src="./assets/screens/analytics.webp" width="600" height="1305" alt="The analytics screen: spending this month, the change since last month and a six-month trend chart.">
+      </div>
+    </section>
+
+    <section class="split flip">
+      <div>
+        <h2>Know before it renews</h2>
+        <p class="lead">See upcoming payments in date order. Turn on reminders, and Billfern tells you before a subscription renews, on the days and at the time you choose.</p>
+      </div>
+      <div class="phones">
+        <img class="phone" loading="lazy" src="./assets/screens/renewals.webp" width="600" height="1305" alt="Upcoming payments for the next 30 days, with each service's date and expected charge.">
+      </div>
+    </section>
+
+    <section class="split">
+      <div>
+        <span class="pill pro">More with Pro</span>
+        <h2>Smart Insights worth a look</h2>
+        <p class="lead">Billfern points out overlapping services, price changes and busy renewal weeks, and shows what cancelling or pausing could save.</p>
+        <p class="lead">Insights follow clear rules and are worked out on your device. Your top insight is free. The full list is part of Billfern Pro.</p>
+      </div>
+      <div class="phones">
+        <img class="phone" loading="lazy" src="./assets/screens/insights.webp" width="600" height="1305" alt="The insights screen: a potential saving from two music services, and five renewals due within a week.">
+      </div>
+    </section>
+
+    <section class="panel dark">
+      <h2>Yours, and private</h2>
+      <ul class="points">
+        <li><strong>Works offline</strong>Your subscriptions are stored on your iPhone, so Billfern works without a connection.</li>
+        <li><strong>No account needed</strong>Start as a guest. Sign in with Apple only if you want backup and sync.</li>
+        <li><strong>No bank connection</strong>You add your subscriptions yourself. Billfern never sees your bank account.</li>
+        <li><strong>No ads, no tracking</strong>We don't show ads, sell your data or track you across apps and websites.</li>
+      </ul>
+      <p class="more"><a href="./privacy/">Read the privacy policy</a></p>
+    </section>
+
+    <section id="plans" class="panel">
+      <h2>Free to start. Pro when you want more.</h2>
+      <p class="lead">What each plan will include at launch.</p>
+      <div class="table" role="region" aria-label="Billfern Free and Pro compared" tabindex="0">
+        <table class="plans">
+          <thead><tr><td></td><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Active subscriptions</th><td>Up to 5</td><td>Unlimited</td></tr>
+            <tr><th scope="row">Spending trends</th><td>3 and 6 months</td><td>Up to 12 months</td></tr>
+            <tr><th scope="row">Upcoming payments</th><td>7 or 30 days</td><td>Up to 90 days</td></tr>
+            <tr><th scope="row">Smart Insights</th><td>Top insight</td><td>All, with details</td></tr>
+            <tr><th scope="row">Yearly summaries</th><td class="none">Not included</td><td>Included</td></tr>
+            <tr><th scope="row">Category details</th><td class="none">Not included</td><td>Included</td></tr>
+            <tr><th scope="row">Savings scenarios</th><td class="none">Not included</td><td>Included</td></tr>
+            <tr><th scope="row">Monthly budget</th><td class="none">Not included</td><td>Included</td></tr>
+            <tr><th scope="row">Renewal reminders</th><td>Included</td><td>Included</td></tr>
+            <tr><th scope="row">Sync, export and data controls</th><td>Included</td><td>Included</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="meta">Billfern Pro is an optional subscription, billed monthly or yearly through Apple, and needs a Billfern account. It renews automatically until you cancel. The App Store will show the price in your country.</p>
+    </section>
+
+    <section class="closing">
+      <img src="./assets/icon-180.png" alt="Billfern app icon" width="96" height="96" loading="lazy">
+      <h2>Coming soon to the App Store</h2>
+      <p>For iPhone. Questions? Email <a href="mailto:billfernsupport@gmail.com">billfernsupport@gmail.com</a>.</p>
     </section>
   </main>
 
   <footer class="wrap">
-    <p>Billfern is published by Ethmane Didi.</p>
-    <p>This site uses no cookies, analytics or tracking.</p>
+    <nav aria-label="Legal and support">
+      <a href="./privacy/">Privacy Policy</a>
+      <a href="./support/">Support</a>
+      <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Terms of Use</a>
+    </nav>
+    <p>Screens show example data with Billfern Pro. Service names and logos belong to their owners, who aren't affiliated with Billfern.</p>
+    <p>Billfern is published by Ethmane Didi. This site uses no cookies, analytics or tracking.</p>
   </footer>
 </body>
 </html>
