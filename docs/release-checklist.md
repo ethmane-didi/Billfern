@@ -22,6 +22,10 @@ workflows pass. This version runs on an iPhone 17 Pro against production Supabas
 code is frozen there. Seen on that iPhone: Sign in with Apple and a first sync. The
 live rate download has not been checked on a device.
 
+At `02c4cb2` (2026-12-15): Flutter 1,507 passed, 0 failed; backend, Android and iOS
+workflows pass. The built simulator app is iPhone-only. It was opened on the iPhone 17 Pro
+simulator with fictional guest data and no Supabase or RevenueCat settings.
+
 ## Decided
 
 - **Version 1.0 is iPhone-only** (2026-12-15). iPad support comes later, with its own
@@ -111,8 +115,13 @@ live rate download has not been checked on a device.
 - [ ] Listing text: approve the draft in [app-store-listing.md](app-store-listing.md).
       It needs the published support and privacy addresses.
 - [ ] Privacy answers match the published policy
-- [ ] Screenshots: Apple requires at least one at 1206 x 2622 (iPhone 17 Pro class),
-      PNG or JPEG without transparency. No iPad set is needed.
+- [ ] Screenshots: six are ready for approval (home, subscriptions, details, analytics,
+      insights, upcoming payments), kept outside the repository. Apple requires at least
+      one at 1206 x 2622 (iPhone 17 Pro class), PNG or JPEG without transparency, and no
+      iPad set. They show other companies' names and logos: accept that risk or replace
+      them. A plans screenshot must come from a real build with App Store prices.
+- [ ] While Pro restrictions are off, Pro adds nothing a buyer doesn't already have. Decide
+      before submission: finish M5b, or leave the purchase out of 1.0.
 - [ ] GitHub Actions pass on the pull request to `main`
 - [ ] Refresh the bundled ECB rates (README, "Multi-currency")
 - [ ] At least 15 GiB free, then fill in `config/release.json` (git-ignored) and
