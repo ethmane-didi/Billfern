@@ -128,7 +128,17 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       installation
 - [ ] Listing text: approve the draft in [app-store-listing.md](app-store-listing.md).
       It needs the published support and privacy addresses.
-- [ ] Privacy answers match the published policy
+- [ ] App Privacy answers in App Store Connect (owner). These replace the draft table in
+      the listing file: Name, Email Address, Other Financial Info, Other User Content,
+      User ID and Device ID for App Functionality; Purchase History for App Functionality
+      and Analytics. All linked to the user, none used for tracking.
+- [x] Device ID: RevenueCat's SDK sends Apple's identifier for vendor (IDFV) by default.
+      Its data processing agreement covers device identifiers and keeps personal data until
+      the agreement ends, so it counts as collected. The policy says so (2026-12-15).
+- [x] RevenueCat diagnostics are off in the app and no remote setting turns them on (read
+      with the app's public key, 2026-12-15)
+- [ ] RevenueCat dashboard, production project: no advertising, attribution or other
+      integrations are connected (owner; the public key can't show this)
 - [ ] Screenshots: six are ready for approval (home, subscriptions, details, analytics,
       insights, upcoming payments), kept outside the repository. Apple requires at least
       one at 1206 x 2622 (iPhone 17 Pro class), PNG or JPEG without transparency, and no
@@ -138,7 +148,12 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       "Billfern Pro" caption or retake it (guideline 2.3.2)
 - [ ] EU trader status (Digital Services Act). A trader's address, phone number and email
       are shown on the EU App Store page.
-- [ ] App Review contact: name, phone number and email
+- [x] App Review contact and China compliance resolved in App Store Connect (reported by
+      the owner, 2026-12-15)
+- [ ] App Store Connect still asks for a 13-inch iPad screenshot. Select build 3 for the
+      version and check that the error is gone. The Release settings give
+      `TARGETED_DEVICE_FAMILY = 1`, and the release script rejects an archive that isn't
+      iPhone-only. Don't upload iPad screenshots.
 - [ ] Age rating questionnaire, category, copyright and countries
 - [ ] Final order: device tests pass, owner approves Pro restrictions, build 3, new plans
       screenshot for both products, check on the iPhone, owner approves submission. Submit
