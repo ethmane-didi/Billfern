@@ -24,6 +24,8 @@ live rate download has not been checked on a device.
 
 ## Decided
 
+- **Version 1.0 is iPhone-only** (2026-12-15). iPad support comes later, with its own
+  layouts and testing. App Review may still open the iPhone app on an iPad.
 - Guest mode works offline; accounts and cloud sync are optional.
 - The App Store version signs in with **Apple only**. Email codes and changing the
   email address stay in development builds.
@@ -75,12 +77,18 @@ live rate download has not been checked on a device.
       app's public key, 2026-12-14). `config/release.json` holds that key.
 - [ ] Product details: both products show "Missing Metadata" until their App Review
       screenshots are uploaded (the Paid Apps agreement is active)
+- [x] Store wording follows the platform: on iOS the plans screen, My membership and the
+      account deletion notice name only the App Store. Not yet seen in a device build.
+- [ ] App Review screenshots: a temporary one from `1780387` clears "Missing Metadata".
+      Replace it on both products with one from a build that has the wording above.
 - [ ] A sandbox purchase proves the App Store side and RevenueCat's In-App Purchase key
 - [ ] Apple server notifications (version 2) point to RevenueCat, with "Track new
       purchases from server-to-server notifications" off
 - [ ] Set that restore policy in the production project, with sandbox testing access
       "Anybody" (App Review buys in the sandbox)
 - [ ] What happens to RevenueCat data when an account is deleted (undecided)
+- [x] On the iPhone (`1780387`, 2026-12-14): the plans screen shows App Store prices
+      through RevenueCat, 249 NOK a year and 39 NOK a month. Nothing bought yet.
 - [ ] Apple sandbox: buy, renew, cancel, expire, restore and transfer between accounts
       (Phase 8 spec, T1-T18). Needs a device build that includes the RevenueCat key.
 - [ ] App Review may object to requiring an account before buying or restoring Pro
@@ -90,7 +98,7 @@ live rate download has not been checked on a device.
 
 ### 4. Device checks
 
-- [ ] "Final application review checklist" (Phase 8 spec) on iPhone and iPad,
+- [ ] "Final application review checklist" (Phase 8 spec) on iPhone,
       including reminders, Smart Insights, accessibility and the launcher icon
 - [ ] Manrope looks right on first launch in airplane mode
 - [ ] Converted totals work in airplane mode, and the rate date updates online
@@ -100,7 +108,11 @@ live rate download has not been checked on a device.
 - [ ] Encryption question: the answer depends on selling in France
 - [ ] Review notes from the [setup guide](apple-sign-in-setup.md), tried on a clean
       installation
-- [ ] Privacy answers match the published policy; screenshots and description
+- [ ] Listing text: approve the draft in [app-store-listing.md](app-store-listing.md).
+      It needs the published support and privacy addresses.
+- [ ] Privacy answers match the published policy
+- [ ] Screenshots: Apple requires at least one at 1206 x 2622 (iPhone 17 Pro class),
+      PNG or JPEG without transparency. No iPad set is needed.
 - [ ] GitHub Actions pass on the pull request to `main`
 - [ ] Refresh the bundled ECB rates (README, "Multi-currency")
 - [ ] At least 15 GiB free, then fill in `config/release.json` (git-ignored) and

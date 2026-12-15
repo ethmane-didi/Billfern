@@ -10,5 +10,6 @@ exclude:
   - specifications
   - design
   - brand-logos.md
+  - app-store-listing.md
   - release-checklist.md
   - apple-sign-in-setup.md
