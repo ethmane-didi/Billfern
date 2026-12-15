@@ -51,8 +51,10 @@ new features. Manrope, ECB exchange rates and native Sign in with Apple are in (
 last is not configured or tried on a device); next is production service
 configuration. Open work and results are in `docs/release-checklist.md`. Build
 only with `tool/release/ios_release.py`, never Xcode's Product > Archive. The
-pages in `docs/index.html`, `docs/privacy/` and `docs/support/` are unpublished
-drafts: keep `published: false` while any placeholder is left.
+pages in `docs/index.html`, `docs/privacy/` and `docs/support/` are public
+(GitHub Pages serves `docs/` from the release branch): list every other file
+added to `docs/` under `exclude` in `docs/_config.yml`, and never publish the
+owner's home address.
 
 History of the last development phases:
 

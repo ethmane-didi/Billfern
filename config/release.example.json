@@ -4,7 +4,7 @@
   "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_your_public_client_key",
   "BILLFERN_BILLING": "store",
   "REVENUECAT_APPLE_API_KEY": "appl_YOUR_APP_STORE_PUBLIC_KEY",
-  "BILLFERN_SUPPORT_EMAIL": "",
+  "BILLFERN_SUPPORT_EMAIL": "billfernsupport@gmail.com",
   "BILLFERN_HELP_URL": "https://ethmane-didi.github.io/Billfern/support/",
   "BILLFERN_PRIVACY_URL": "https://ethmane-didi.github.io/Billfern/privacy/",
   "BILLFERN_TERMS_URL": "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",

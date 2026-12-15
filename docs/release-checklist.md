@@ -34,8 +34,10 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
 - The App Store version signs in with **Apple only**. Email codes and changing the
   email address stay in development builds.
 - Billfern Pro costs €2.99 a month or €19.99 a year.
-- **Pro restrictions stay off** (`BILLFERN_ENFORCE_PRO=false`) until production
-  purchases and entitlements pass every check below.
+- **Version 1.0 launches with Pro restrictions on** (2026-12-15), but only after every
+  purchase and account safety test passes and the owner approves turning them on. Until
+  then `BILLFERN_ENFORCE_PRO` stays `false`.
+- Features and design are frozen (2026-12-15): only release blockers and verified bugs.
 - Restoring or buying Pro from another Billfern account moves it there: RevenueCat's
   **Transfer to new App User ID**, production project only (2026-12-14).
 - Production gets its own Supabase project. The website uses free GitHub Pages.
@@ -45,20 +47,31 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
 
 ### 1. Legal and contact details
 
-- [ ] Publisher's legal name, postal address and country
-- [ ] Privacy and support email addresses
-- [ ] Retention periods: backups and logs, purchase records, support email
-- [ ] Fill in every highlighted placeholder in `docs/index.html`,
-      `docs/privacy/` and `docs/support/`
-- [ ] Publish: remove the draft notice and `published: false` from each page
-      and the draft entries from `docs/_config.yml`, then turn on GitHub Pages
-      for `main`, folder `/docs`. Open every page.
+- [x] Publisher's legal name: Ethmane Didi, as on the Apple developer team
+- [x] Privacy and support email: billfernsupport@gmail.com
+- [ ] Send a test message to that address and reply to it
+- [ ] **Public business address.** The pages show only a name and email address (owner,
+      2026-12-15). Ehandelsloven section 8 requires a service provider to give its name,
+      address and email, plus its business register, organisation number and VAT status
+      where they apply. Get an address that may be public and add it before launch. Never
+      publish the owner's home address without explicit permission.
+- [ ] Is the business registered? If so, add the organisation number and VAT status.
+- [ ] Test the order-ID lookup in [privacy-requests.md](privacy-requests.md) with the first
+      real purchase (it doesn't work for sandbox purchases), and choose the clean-up interval
+- [x] Retention periods: support email 12 months, accounting records five years, Supabase
+      Free logs one day and no backups (update the policy if the plan changes)
+- [x] Pages complete and published on GitHub Pages from `release/1.0-preparation`,
+      folder `/docs` (2026-12-15). Update the policy's date when its text changes.
+- [ ] After the release branch is merged, switch GitHub Pages to `main` before deleting it
 
 ### 2. Production Supabase
 
 - [x] Create the project, choose its region, and apply the migrations and the
       `delete-account` function (2026-12-13, from `3fc7611`; checked on the server)
-- [ ] Decide on the plan: free projects can be paused when inactive
+- [ ] **Before launch: upgrade Supabase from Free.** Free stays during development and
+      testing; it has no automatic backups and pauses after a week without activity
+- [ ] **Before launch: backup strategy.** Daily backups on, a restore tried once, and the
+      policy's "Server logs and backups" text updated to the new periods
 - [x] Sign in with Apple, steps 1 to 4 of the [setup guide](apple-sign-in-setup.md):
       App ID capability, deletion key, Supabase provider and function secrets. The
       deletion key itself is only proven by the deletion test below.
@@ -90,7 +103,8 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       purchases from server-to-server notifications" off
 - [ ] Set that restore policy in the production project, with sandbox testing access
       "Anybody" (App Review buys in the sandbox)
-- [ ] What happens to RevenueCat data when an account is deleted (undecided)
+- [x] RevenueCat data stays when an account is deleted. The owner deletes the customer in
+      RevenueCat on request, found by Apple order ID ([routine](privacy-requests.md)).
 - [x] On the iPhone (`1780387`, 2026-12-14): the plans screen shows App Store prices
       through RevenueCat, 249 NOK a year and 39 NOK a month. Nothing bought yet.
 - [ ] Apple sandbox: buy, renew, cancel, expire, restore and transfer between accounts
@@ -120,8 +134,15 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       one at 1206 x 2622 (iPhone 17 Pro class), PNG or JPEG without transparency, and no
       iPad set. They show other companies' names and logos: accept that risk or replace
       them. A plans screenshot must come from a real build with App Store prices.
-- [ ] While Pro restrictions are off, Pro adds nothing a buyer doesn't already have. Decide
-      before submission: finish M5b, or leave the purchase out of 1.0.
+- [ ] The current set shows Pro features and more than 5 active subscriptions: add a
+      "Billfern Pro" caption or retake it (guideline 2.3.2)
+- [ ] EU trader status (Digital Services Act). A trader's address, phone number and email
+      are shown on the EU App Store page.
+- [ ] App Review contact: name, phone number and email
+- [ ] Age rating questionnaire, category, copyright and countries
+- [ ] Final order: device tests pass, owner approves Pro restrictions, build 3, new plans
+      screenshot for both products, check on the iPhone, owner approves submission. Submit
+      both subscriptions together with the version.
 - [ ] GitHub Actions pass on the pull request to `main`
 - [ ] Refresh the bundled ECB rates (README, "Multi-currency")
 - [ ] At least 15 GiB free, then fill in `config/release.json` (git-ignored) and

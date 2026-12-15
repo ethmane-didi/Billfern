@@ -1,15 +1,11 @@
-# GitHub Pages settings for this folder. Pages is switched off.
+# GitHub Pages settings for this folder. Only the home, privacy and support
+# pages are public: every other file or folder added here must be listed below.
 title: Billfern
 exclude:
-  # Unpublished drafts. They also say `published: false` at the top. Remove
-  # both only when no highlighted placeholder is left in any page.
-  - index.html
-  - privacy
-  - support
-  # Internal documents: never part of the site.
   - specifications
   - design
   - brand-logos.md
   - app-store-listing.md
   - release-checklist.md
   - apple-sign-in-setup.md
+  - privacy-requests.md
