@@ -64,9 +64,4 @@ class MoneyConverter {
     if (rates == null) return null;
     return CurrencyConverter.convert(amount, targetCurrency, rates);
   }
-
-  bool get usesMockRates => rateState.rates?.isMock ?? false;
-
-  bool get ratesAreStale =>
-      rateState is RatesAvailable && (rateState as RatesAvailable).isStale;
 }

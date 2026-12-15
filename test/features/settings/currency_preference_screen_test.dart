@@ -50,7 +50,7 @@ Future<InMemoryCurrencyPreferenceStore> _openCurrencyScreen(
 }
 
 void main() {
-  testWidgets('lists supported currencies and explains mock rates', (
+  testWidgets('lists supported currencies and explains the rates', (
     tester,
   ) async {
     await _openCurrencyScreen(tester);
@@ -66,7 +66,12 @@ void main() {
     ]) {
       expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
     }
-    expect(find.textContaining('Development mock rates'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'European Central Bank\'s reference rates from Nov 24, 2026',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('estimates'), findsOneWidget);
   });
 

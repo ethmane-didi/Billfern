@@ -58,14 +58,11 @@ abstract final class InsightIdentity {
           '${revision.billingCycle.unit.name}',
   ].join('|');
 
-  /// Identity of the exchange-rate state, so converted evidence is
-  /// re-fingerprinted when rates change or go stale.
-  static String rateStateKey(ExchangeRateState state) => switch (state) {
-    RatesAvailable(:final rates, :final isStale) =>
-      '${isStale ? 'stale' : 'available'}:'
-          '${rates.asOf.toUtc().toIso8601String()}',
-    RatesUnavailable() => 'unavailable',
-  };
+  /// Whether converted evidence had rates at all. The rates' date is left
+  /// out on purpose: new rates arrive every working day, and including them
+  /// would bring every dismissed insight back each time.
+  static String rateStateKey(ExchangeRateState state) =>
+      state.rates == null ? 'unavailable' : 'available';
 
   static String _date(DateTime? date) => date == null ? '-' : dateKey(date);
 }

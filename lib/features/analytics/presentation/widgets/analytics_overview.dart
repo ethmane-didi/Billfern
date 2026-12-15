@@ -70,8 +70,7 @@ class AnalyticsOverviewSection extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         ConversionNote(
           isEstimate: summary.isEstimate,
-          usesMockRates: converter.usesMockRates,
-          ratesAreStale: converter.ratesAreStale,
+          rateState: converter.rateState,
           excludedCount: summary.excludedCount,
           missingCurrencies: summary.missingCurrencies,
           textAlign: TextAlign.center,
@@ -169,8 +168,8 @@ class _OverviewChip extends StatelessWidget {
   }
 }
 
-/// "USD · US Dollar · Mock exchange rates (development)" and similar, so
-/// rate quality is always visible on Analytics.
+/// "USD · ECB rates, Dec 11, 2026" and similar, so the rates in use are
+/// always visible on Analytics.
 class _RateStatusLine extends ConsumerWidget {
   const _RateStatusLine();
 
@@ -180,12 +179,11 @@ class _RateStatusLine extends ConsumerWidget {
     final state = ref.watch(exchangeRatesProvider);
     final (status, warning) = switch (state) {
       RatesUnavailable() => ('Exchange rates unavailable', true),
-      RatesAvailable(isStale: true) => ('Exchange rates may be outdated', true),
-      RatesAvailable(:final rates) when rates.isMock => (
-        'Mock exchange rates (development)',
-        false,
+      RatesAvailable(:final rates, isStale: true) => (
+        '${ConversionNote.ratesLabel(rates)} · may be outdated',
+        true,
       ),
-      RatesAvailable() => ('Exchange rates up to date', false),
+      RatesAvailable(:final rates) => (ConversionNote.ratesLabel(rates), false),
     };
     final color = warning ? AppColors.dangerStrong : AppColors.textMuted;
     return Semantics(

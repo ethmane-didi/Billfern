@@ -1,0 +1,76 @@
+/* Billfern public pages. Colours mirror lib/core/theme/app_colors.dart. */
+@font-face {
+  font-family: "Manrope";
+  src: url("manrope-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --midnight: #202020;
+  --yellow: #ffda69;
+  --yellow-soft: #fff6d9;
+  --lavender: #e7e8f4;
+  --cream: #f5efeb;
+  --mint-mist: #e4efec;
+  --surface: #ffffff;
+  --muted: #5e5e66;
+  --link: #17725f;
+  --border: rgba(32, 32, 32, 0.12);
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(var(--cream), var(--lavender) 55%, var(--mint-mist));
+  color: var(--midnight);
+  font: 500 1rem/1.65 "Manrope", system-ui, -apple-system, sans-serif;
+  overflow-wrap: break-word;
+}
+
+.wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: 1rem; top: 1rem; padding: 0.75rem 1rem; background: var(--surface); border-radius: 0.75rem; }
+
+.site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-block: 1.25rem; }
+.brand { display: inline-flex; align-items: center; gap: 0.75rem; font-size: 1.125rem; font-weight: 800; color: inherit; text-decoration: none; }
+.brand img { border-radius: 0.75rem; }
+nav a { display: inline-block; padding: 0.75rem; color: inherit; font-weight: 700; text-decoration: none; }
+nav a:hover, nav a[aria-current] { text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 2px; }
+
+h1 { margin: 1.5rem 0 0.5rem; font-size: clamp(2rem, 7vw, 2.75rem); line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+h2 { margin: 0 0 0.75rem; font-size: 1.375rem; line-height: 1.3; font-weight: 700; }
+h3 { margin: 1.5rem 0 0.25rem; font-size: 1.0625rem; font-weight: 700; }
+p, ul, ol { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.25rem; }
+li { margin-bottom: 0.4rem; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 0.25rem; }
+
+.lead { font-size: 1.125rem; color: var(--muted); }
+.meta { color: var(--muted); font-size: 0.9375rem; }
+
+.card { margin: 1.25rem 0; padding: 1.5rem; background: var(--surface); border-radius: 1.75rem; box-shadow: 0 0.5rem 1.5rem rgba(32, 32, 32, 0.06); }
+.card > :last-child { margin-bottom: 0; }
+.note { background: var(--yellow-soft); }
+
+.button { display: inline-block; margin: 0 0.5rem 0.75rem 0; padding: 0.85rem 1.5rem; border-radius: 99rem; background: var(--midnight); color: #fff; font-weight: 700; text-decoration: none; }
+.button.secondary { background: var(--surface); color: var(--midnight); border: 1px solid var(--border); }
+
+.table { overflow-x: auto; margin-bottom: 1rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+th, td { padding: 0.75rem 0.75rem 0.75rem 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+thead th { color: var(--muted); }
+
+/* Details the publisher must fill in before the pages go live. */
+.todo { background: var(--yellow); color: var(--midnight); font-weight: 700; padding: 0.1em 0.35em; border-radius: 0.35em; }
+
+footer { padding-block: 1.5rem 2.5rem; color: var(--muted); font-size: 0.9375rem; }
+footer a { color: inherit; display: inline-block; padding: 0.5rem 0.75rem 0.5rem 0; }
+
+@media print { body { background: none; } .card { box-shadow: none; padding: 0; } nav, .skip { display: none; } }

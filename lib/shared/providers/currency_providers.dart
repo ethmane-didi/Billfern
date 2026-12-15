@@ -7,6 +7,7 @@ import '../../core/money/currency_converter.dart';
 import '../../core/money/exchange_rate_repository.dart';
 import '../../core/money/exchange_rates.dart';
 import '../../core/money/locale_currency.dart';
+import '../../core/utils/date_math.dart';
 import '../data/currency_preference_store.dart';
 import 'clock_provider.dart';
 
@@ -59,20 +60,15 @@ final preferredCurrencyProvider =
       PreferredCurrencyNotifier.new,
     );
 
-/// Where rates come from. Development uses deterministic mock rates; swap
-/// this for an API-backed source later.
-final exchangeRateSourceProvider = Provider<ExchangeRateSource>(
-  (ref) => MockExchangeRateSource(asOf: ref.watch(todayProvider)),
-);
+/// Where new rates come from. `main` overrides this with the European
+/// Central Bank; `null` (the default, used by tests) never downloads.
+final exchangeRateSourceProvider = Provider<ExchangeRateSource?>((ref) => null);
 
-/// Last known rates. In development it starts pre-filled with the mock
-/// snapshot so the app works synchronously and offline.
-final exchangeRateCacheProvider = Provider<ExchangeRateCache>((ref) {
-  final source = ref.watch(exchangeRateSourceProvider);
-  return InMemoryExchangeRateCache(
-    source is MockExchangeRateSource ? source.snapshot() : null,
-  );
-});
+/// Last known rates. `main` overrides this with the stored rates and the
+/// bundled snapshot; the default has none, so nothing is ever made up.
+final exchangeRateCacheProvider = Provider<ExchangeRateCache>(
+  (ref) => InMemoryExchangeRateCache(),
+);
 
 final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>(
   (ref) => ExchangeRateRepository(
@@ -84,13 +80,33 @@ final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>(
 
 /// Current exchange-rate state (available, stale or unavailable).
 class ExchangeRatesNotifier extends Notifier<ExchangeRateState> {
+  static const Duration _checkInterval = Duration(hours: 1);
+
+  DateTime? _checkedAt;
+
   @override
   ExchangeRateState build() =>
       ref.watch(exchangeRateRepositoryProvider).cachedState();
 
   /// Fetches fresh rates; keeps cached ones (flagged stale) on failure.
   Future<void> refresh() async {
-    state = await ref.read(exchangeRateRepositoryProvider).refresh();
+    final latest = await ref.read(exchangeRateRepositoryProvider).refresh();
+    if (ref.mounted) state = latest;
+  }
+
+  /// [refresh], unless today's rates are here or the last check was less
+  /// than an hour ago.
+  Future<void> refreshIfDue() async {
+    if (ref.read(exchangeRateSourceProvider) == null) return;
+    final now = ref.read(clockProvider)();
+    final asOf = state.rates?.asOf;
+    if (asOf != null && DateMath.daysBetween(asOf, now) == 0) return;
+    final checkedAt = _checkedAt;
+    if (checkedAt != null && now.difference(checkedAt).abs() < _checkInterval) {
+      return;
+    }
+    _checkedAt = now;
+    await refresh();
   }
 }
 

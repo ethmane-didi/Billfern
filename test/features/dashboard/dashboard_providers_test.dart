@@ -40,9 +40,19 @@ class _DuplicatingRepository implements SubscriptionRepository {
   Future<void> delete(String id) => inner.delete(id);
 }
 
-ProviderContainer _container([List<Override> overrides = const []]) {
+ProviderContainer _container([
+  List<Override> overrides = const [],
+  ExchangeRateCache? rateCache,
+]) {
   final container = ProviderContainer(
-    overrides: [...appTestOverrides, ...overrides],
+    overrides: [
+      ...appTestOverrides.where(
+        (o) => rateCache == null || o != testRatesOverride,
+      ),
+      if (rateCache != null)
+        exchangeRateCacheProvider.overrideWithValue(rateCache),
+      ...overrides,
+    ],
   );
   addTearDown(container.dispose);
   return container;
@@ -120,7 +130,7 @@ void main() {
   });
 
   group('summary in USD (mixed-currency mock data)', () {
-    test('matches the mock data converted at mock rates', () {
+    test('matches the sample data converted at the test rates', () {
       final summary = _container().read(spendingSummaryProvider);
       expect(summary.activeCount, 13);
       expect(summary.pausedCount, 1);
@@ -195,12 +205,8 @@ void main() {
   });
 
   group('unavailable exchange rates', () {
-    final noRates = [
-      exchangeRateCacheProvider.overrideWithValue(InMemoryExchangeRateCache()),
-    ];
-
     test('excludes foreign-currency subscriptions and reports them', () {
-      final c = _container(noRates);
+      final c = _container(const [], InMemoryExchangeRateCache());
       expect(c.read(exchangeRatesProvider), isA<RatesUnavailable>());
 
       final summary = c.read(spendingSummaryProvider);
@@ -219,24 +225,21 @@ void main() {
     });
 
     test('a refresh failure keeps cached rates and flags staleness', () async {
-      final c = _container([
-        exchangeRateSourceProvider.overrideWithValue(_FailingSource()),
-        exchangeRateCacheProvider.overrideWithValue(
-          InMemoryExchangeRateCache(
-            ExchangeRates(
-              baseCurrency: 'USD',
-              rates: const {'NOK': 10.8, 'EUR': 0.92},
-              asOf: fixedNow.subtract(const Duration(days: 3)),
-              source: 'Cached',
-            ),
+      final c = _container(
+        [exchangeRateSourceProvider.overrideWithValue(_FailingSource())],
+        InMemoryExchangeRateCache(
+          ExchangeRates(
+            baseCurrency: 'USD',
+            rates: const {'NOK': 10.8, 'EUR': 0.92},
+            asOf: fixedNow.subtract(const Duration(days: 6)),
+            source: 'Cached',
           ),
         ),
-      ]);
+      );
       await c.read(exchangeRatesProvider.notifier).refresh();
       final state = c.read(exchangeRatesProvider);
       expect(state, isA<RatesAvailable>());
       expect((state as RatesAvailable).isStale, isTrue);
-      expect(c.read(moneyConverterProvider).ratesAreStale, isTrue);
       expect(c.read(spendingSummaryProvider).excludedCount, 0);
     });
   });

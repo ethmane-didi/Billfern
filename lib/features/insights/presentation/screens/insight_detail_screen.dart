@@ -260,9 +260,8 @@ class _RelatedSubscription extends StatelessWidget {
   }
 }
 
-/// How converted evidence figures were produced (mock rates are always
-/// labelled as mock), and which subscriptions a total leaves out. Renders
-/// nothing when no conversion is involved.
+/// Which rates converted evidence figures use, and which subscriptions a
+/// total leaves out. Renders nothing when no conversion is involved.
 class _EvidenceConversionNote extends ConsumerWidget {
   const _EvidenceConversionNote({required this.evidence});
 
@@ -270,11 +269,7 @@ class _EvidenceConversionNote extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rates = ref.watch(
-      moneyConverterProvider.select(
-        (c) => (mock: c.usesMockRates, stale: c.ratesAreStale),
-      ),
-    );
+    final rateState = ref.watch(exchangeRatesProvider);
     final total = switch (evidence) {
       RenewalClusterEvidence(:final total) => total,
       BudgetEvidence(:final status) => status.spending,
@@ -286,8 +281,7 @@ class _EvidenceConversionNote extends ConsumerWidget {
       padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: ConversionNote(
         isEstimate: evidence.isEstimate,
-        usesMockRates: rates.mock,
-        ratesAreStale: rates.stale,
+        rateState: rateState,
         excludedCount: excluded,
         missingCurrencies: total?.missingCurrencies ?? const {},
       ),

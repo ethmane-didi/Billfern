@@ -8,7 +8,7 @@
 # isolation, subscription sync, offline recovery, conflict resolution,
 # guest-to-account migration, display-currency sync and end-to-end account
 # deletion (test_live/live_supabase_test.dart), plus the mocked sync and
-# account suites.
+# account suites and the Edge Function's Apple revocation tests.
 name: Backend CI (isolated)
 
 on:
@@ -102,6 +102,14 @@ jobs:
           python3 tool/ci/check_test_report.py "$RUNNER_TEMP/mocked-report.json" \
             --min-tests "$MIN_MOCKED_TESTS"
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - name: Account deletion tests (no network, throwaway key)
+        run: deno test --no-lock supabase/functions/delete-account/
+
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
@@ -130,6 +138,18 @@ jobs:
             echo "Applied migrations do not match supabase/migrations." >&2
             exit 1
           fi
+
+      - name: Verify grants, policies and function access
+        # The same read-only check runs against production after a deployment.
+        run: |
+          set -euo pipefail
+          problems=$(docker exec -i supabase_db_billfern psql -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 -tA < supabase/verify_access.sql)
+          if [ -n "$problems" ]; then
+            echo "$problems" >&2
+            exit 1
+          fi
+          echo "Access matches the migrations."
 
       - name: pgTAP RLS and sync-function tests
         run: |

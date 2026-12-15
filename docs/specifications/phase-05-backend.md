@@ -165,6 +165,10 @@ Prepare the architecture for future:
 - Sign in with Apple.
 - Sign in with Google.
 
+**Update, 2026-12-12:** native Sign in with Apple is implemented and is the only
+method in the App Store version; see `docs/apple-sign-in-setup.md`. It still has to
+be configured and tested. Google isn't implemented.
+
 Do not claim that Apple or Google authentication works until provider credentials, callback URLs and platform configurations have been configured and tested.
 
 Review applicable App Store authentication requirements before release.

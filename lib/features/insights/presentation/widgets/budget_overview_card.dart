@@ -24,13 +24,9 @@ class BudgetOverviewCard extends ConsumerWidget {
     final level = BudgetCopy.levelLabel(status.level);
     final summary = BudgetCopy.summary(status);
     final amount = status.hasBudget ? BudgetCopy.budgetAmount(status) : null;
-    final rates = ref.watch(
-      moneyConverterProvider.select(
-        (c) => (mock: c.usesMockRates, stale: c.ratesAreStale),
-      ),
-    );
-    // Converted budgets or spending say how they were converted (mock rates
-    // are always labelled as mock), and excluded subscriptions are reported.
+    final rateState = ref.watch(exchangeRatesProvider);
+    // Converted budgets or spending say which rates were used, and
+    // excluded subscriptions are reported.
     final showNote =
         status.hasBudget && (status.isEstimate || status.spendingIncomplete);
 
@@ -45,19 +41,21 @@ class BudgetOverviewCard extends ConsumerWidget {
                 : 'Monthly budget $amount. $level. $summary',
             excludeSemantics: true,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                // Wraps so a long status moves below the amount (A1.5).
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
-                    Expanded(
-                      child: Text(
-                        amount ?? 'Monthly budget',
-                        style: amount == null
-                            ? AppTypography.cardTitle
-                            : AppTypography.amountSmall,
-                      ),
+                    Text(
+                      amount ?? 'Monthly budget',
+                      style: amount == null
+                          ? AppTypography.cardTitle
+                          : AppTypography.amountSmall,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
                     _LevelChip(level: status.level, label: level),
                   ],
                 ),
@@ -82,8 +80,7 @@ class BudgetOverviewCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xs),
             ConversionNote(
               isEstimate: status.isEstimate,
-              usesMockRates: rates.mock,
-              ratesAreStale: rates.stale,
+              rateState: rateState,
               excludedCount: status.spending.excludedCount,
               missingCurrencies: status.spending.missingCurrencies,
             ),

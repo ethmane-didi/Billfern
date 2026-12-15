@@ -53,13 +53,11 @@ void main() {
       expect(find.text('Active 13'), findsOneWidget);
       expect(find.text('Paused 1'), findsOneWidget);
 
-      await tester.tap(find.text('Paused 1'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Paused 1'));
       expect(find.byType(SubscriptionListTile), findsOneWidget);
       expect(find.textContaining('Disney+'), findsOneWidget);
 
-      await tester.tap(find.text('All 14'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('All 14'));
       await tester.enterText(find.byType(TextField).first, 'spot');
       await tester.pumpAndSettle();
       expect(find.byType(SubscriptionListTile), findsOneWidget);
@@ -80,6 +78,7 @@ void main() {
       await scrollTo(tester, find.textContaining('Viaplay'));
       expect(find.text(r'≈ $18.43/mo'), findsOneWidget);
 
+      await scrollToTop(tester);
       await tapVisible(tester, find.bySemanticsLabel(RegExp('^Sort by')));
       await tester.tap(find.text('Name'));
       await tester.pumpAndSettle();
@@ -184,10 +183,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          r'kr 399.00 monthly · ≈ $36.94/mo in USD (mock rates)'.replaceAll(
-            'kr ',
-            'kr ',
-          ),
+          r'kr 399.00 monthly · ≈ $36.94/mo in USD'.replaceAll('kr ', 'kr '),
         ),
         findsOneWidget,
       );

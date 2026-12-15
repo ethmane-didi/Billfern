@@ -127,7 +127,7 @@ void main() {
     expect(_inCard(find.text('Sample data')), findsOneWidget);
   });
 
-  testWidgets('converted figures disclose mock exchange rates', (tester) async {
+  testWidgets('converted figures name the exchange rates', (tester) async {
     await pumpBillfern(
       tester,
       seed: [
@@ -151,7 +151,7 @@ void main() {
     expect(_inCard(find.text(figure.value)), findsOneWidget);
     expect(figure.value, startsWith('≈ '));
     expect(
-      _inCard(find.text('Estimate · mock exchange rates')),
+      _inCard(find.text('Estimate · Test rates, Nov 24, 2026')),
       findsOneWidget,
     );
   });

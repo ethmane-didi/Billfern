@@ -138,8 +138,7 @@ class _SavingsScenarioSheetState extends ConsumerState<SavingsScenarioSheet> {
           const SizedBox(height: AppSpacing.xs),
           ConversionNote(
             isEstimate: scenario.isEstimate,
-            usesMockRates: converter.usesMockRates,
-            ratesAreStale: converter.ratesAreStale,
+            rateState: converter.rateState,
             excludedCount:
                 scenario.monthlySavings.excludedCount +
                 scenario.currentMonthly.excludedCount,

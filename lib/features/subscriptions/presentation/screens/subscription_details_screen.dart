@@ -200,8 +200,7 @@ class _Hero extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xxs),
             ConversionNote(
               isEstimate: monthly != null,
-              usesMockRates: converter.usesMockRates,
-              ratesAreStale: converter.ratesAreStale,
+              rateState: converter.rateState,
               excludedCount: monthly == null ? 1 : 0,
               missingCurrencies: monthly == null
                   ? {sub.currencyCode}

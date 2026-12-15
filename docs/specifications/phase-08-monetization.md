@@ -1031,6 +1031,11 @@ reported inconsistent; the legacy alias option merges customers.
 **The RevenueCat project setting must not be changed until the user
 approves this configuration.**
 
+**Superseded for production (approved 2026-12-14):** the production project
+uses "Transfer to new App User ID". RevenueCat now documents that "Keep with
+original App User ID" lets a returning customer pay again without getting
+access. The development project keeps its settings.
+
 **RevenueCat Test Store (instructions; nothing done).**
 
 1. In RevenueCat, create (or open) the Billfern project.
@@ -1479,6 +1484,10 @@ domains) costs nothing; the domain costs nothing if already owned. The
 same domain later serves production auth email.
 
 #### Guest purchase alternative (prepared, not implemented)
+
+*Updated 2026-12-12: the App Store version signs in with Apple only, so there is
+no email code and no demo account. The review notes and the remaining risk are in
+`docs/apple-sign-in-setup.md`, section 5.*
 
 Sign-in before purchase stays, provisionally. **Risk:** Apple 5.1.1(v)
 lets apps require registration only for account-based features, and
@@ -2307,6 +2316,22 @@ contrast, labels, headers, large text).
 All M4, notification, security and production release blockers stay as
 listed in section 19 and the M4 checkpoint.
 
+### Sandbox preparation fixes (approved 2026-12-14)
+
+Found while checking the production RevenueCat configuration. No redesign;
+enforcement stays off.
+
+- **Pending purchases end.** The pending message used to stay until a restart,
+  also after Pro was verified, and it disabled the purchase button. It now ends
+  with a verified active `pro`, with the next purchase or restore, or at the first
+  verified answer 24 hours later (Apple drops an unanswered Ask to Buy request by
+  then). The stores never report a declined request, so pending no longer blocks
+  buying again. A late approval still turns Pro on.
+- **Messages follow the build.** "Billfern Pro is in development" is gone. While
+  enforcement is off, My membership says every feature is available and the free
+  limit isn't applied; while it is on, it states the limit. The account deletion
+  notice now matches the approved transfer policy.
+
 ### M5b — Activation and commercial release hardening
 
 M5's original scope (below) plus turning the flag on, after M4's runtime
@@ -2340,47 +2365,7 @@ tagged `phase-7-baseline`, and `feat/monetization` was created from it.
 
 ## 19. Release Blockers
 
-Billfern isn't production-ready while any remains:
-
-- Phase 7 native runtime notification validation (V4–V19).
-- Phase 6A manual Smart Insights review.
-- Phase 5 hosted backend and device validation; production Supabase
-  approval.
-- Production exchange-rate source (mock rates are development-only).
-- Launcher icon visual check on devices (implemented 2026-12-10, see
-  "Launcher icons"; not yet seen on a home screen).
-- Privacy policy, terms of service, support channel, store listings.
-- Apple and Google developer accounts, agreements, tax and banking.
-- RevenueCat production configuration and purchase lifecycle validation
-  (M4).
-- ~~RevenueCat development project, Test Store, entitlement and
-  offering~~ (done 2026-12-07). The **production restore policy** is
-  undecided (the development project applies "Keep with original App User
-  ID" to sandbox only, M4); App Store Connect and Play Console products;
-  store public SDK keys.
-- The charged-without-access question (S14) answered in Apple sandbox
-  and Google license testing.
-- A verified sending domain for auth email (Resend without one delivers
-  only to the account owner's address: no test accounts, no production
-  sign-in emails); plan in section 17, "Test-account email delivery".
-- M4 runtime validation deferred at the checkpoint (section 17): T1–T16,
-  accounts A and B, freshness and expiry at runtime, U4 and U5 read
-  against RevenueCat's history.
-- The two hosted Supabase settings for email change (secure email
-  change on, code template) and a custom SMTP provider; email change
-  stays hidden until then.
-- Apple review risk of requiring an account before purchase (5.1.1(v));
-  fallback decision if App Review objects.
-- RevenueCat customer data on account deletion (backend change proposed,
-  not approved).
-- M3 screens (paywall sign-in flow, profile sync states, email change)
-  reviewed on a simulator and devices.
-- Enforcement of gates and the free limit (not implemented; separate
-  approval).
-- ~~The mock dashboard profile (6.1) replaced by real data (M2).~~
-  Done in M2 (the greeting and avatar use the identity's own profile).
-- M2 screens reviewed on a simulator and devices (layout, VoiceOver,
-  TalkBack, share sheet, mail hand-off, external links).
+Moved to the single list in `docs/release-checklist.md` (2026-12-12).
 
 ## 20. Sources (checked 2026-12-04; re-verified 2026-12-06 for M3)
 

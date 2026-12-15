@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../account/presentation/providers/account_providers.dart';
 import '../providers/sync_providers.dart';
 
 /// Keeps synchronization active for the whole app and syncs when the app
 /// returns to the foreground (which also covers reconnecting after offline
-/// use). Does nothing when cloud sync is unavailable.
+/// use). Also notices when the person removed Billfern from their Apple
+/// Account. Does nothing when cloud sync is unavailable.
 class SyncLifecycleObserver extends ConsumerStatefulWidget {
   const SyncLifecycleObserver({super.key, required this.child});
 
@@ -23,9 +27,16 @@ class _SyncLifecycleObserverState extends ConsumerState<SyncLifecycleObserver> {
   void initState() {
     super.initState();
     _listener = AppLifecycleListener(
-      onResume: () => ref.read(syncControllerProvider.notifier).sync(),
+      onResume: () {
+        _checkAppleAccess();
+        ref.read(syncControllerProvider.notifier).sync();
+      },
     );
+    _checkAppleAccess();
   }
+
+  void _checkAppleAccess() =>
+      unawaited(ref.read(authControllerProvider.notifier).checkAppleAccess());
 
   @override
   void dispose() {

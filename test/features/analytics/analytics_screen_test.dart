@@ -122,7 +122,7 @@ void main() {
     expect(find.text('Sample data · changes are not saved'), findsOneWidget);
     expect(find.text('Analytics'), findsOneWidget);
     expect(_inAnalytics(find.text('≈ \$164.35')), findsWidgets);
-    expect(find.textContaining('Mock exchange rates'), findsOneWidget);
+    expect(find.text('USD · Test rates, Nov 24, 2026'), findsOneWidget);
     for (final section in [
       'Spending trend',
       'Category breakdown',

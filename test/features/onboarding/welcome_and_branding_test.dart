@@ -103,14 +103,16 @@ void main() {
   });
 
   group('branding', () {
-    testWidgets('the dashboard header uses the official logo', (tester) async {
+    testWidgets('the dashboard header shows the name once, without the logo', (
+      tester,
+    ) async {
       await pumpBillfern(tester);
       expect(
         find.descendant(
           of: find.byType(DashboardHeader),
           matching: find.byType(BillfernLogo),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.bySemanticsLabel('Billfern'), findsOneWidget);
     });

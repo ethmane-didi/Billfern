@@ -18,6 +18,11 @@ import '../../domain/membership_policy.dart';
 /// when configured ([storePurchaseProviderProvider]), else
 /// [UnavailablePurchaseProvider] (nobody is Pro, nothing can be bought).
 /// Tests override it with a fake.
+/// The store named in renewal, management and deletion wording.
+final storeFamilyProvider = Provider<StoreFamily>(
+  (ref) => StoreFamily.forPlatform(defaultTargetPlatform),
+);
+
 final purchaseProviderProvider = Provider<PurchaseProvider>(
   (ref) =>
       PreviewPurchaseProvider.fromEnvironment() ??
@@ -188,6 +193,9 @@ class MembershipView {
 ///   verified active `pro` entitlement makes the membership Pro. A pending
 ///   purchase never unlocks Pro and a cancelled store sheet never changes
 ///   the membership.
+/// - A pending purchase ends with a verified Pro, the next purchase or
+///   restore, or [pendingLifetime]. The stores never report a declined
+///   request, so pending never blocks buying again.
 /// - When the provider can't be reached, [MembershipPolicy.fromCache]
 ///   applies (cached, offline grace, unknown).
 /// - Refreshes on start-up, identity changes, [onResume], connectivity
@@ -222,6 +230,13 @@ class MembershipController extends Notifier<MembershipView> {
   Timer? _check;
   DateTime? _checkAt;
 
+  /// When the shown pending purchase started; `null` when none is.
+  DateTime? _pendingSince;
+
+  /// How long an unanswered pending purchase is shown. Apple drops an Ask
+  /// to Buy request that nobody answers within 24 hours.
+  static const Duration pendingLifetime = Duration(hours: 24);
+
   /// The longest a check waits before re-evaluating locally (a long paid
   /// period is reached in steps; no request is made before the boundary).
   static const Duration _maxCheckDelay = Duration(hours: 12);
@@ -235,6 +250,7 @@ class MembershipController extends Notifier<MembershipView> {
     final debug = ref.watch(membershipDebugOverrideProvider);
     final generation = ++_generation;
     _refreshQueued = false;
+    _pendingSince = null;
     _store = store;
     if (store == null) {
       _cache = _sessionCache ??= InMemoryMembershipCacheRepository();
@@ -453,8 +469,25 @@ class MembershipController extends Notifier<MembershipView> {
   }
 
   PurchaseActivity _finish(int generation, PurchaseActivity activity) {
-    if (_isCurrent(generation)) state = state.copyWith(activity: activity);
+    if (_isCurrent(generation)) {
+      _pendingSince = activity == PurchaseActivity.pending ? _now() : null;
+      state = state.copyWith(activity: activity);
+    }
     return activity;
+  }
+
+  /// The activity to show after a verified answer: a pending purchase ends
+  /// once Pro is active or the request is too old to be approved.
+  PurchaseActivity _activityAfter(EntitlementSnapshot pro, DateTime now) {
+    final since = _pendingSince;
+    if (since == null || state.activity != PurchaseActivity.pending) {
+      return state.activity;
+    }
+    if (!pro.isActive && now.difference(since) < pendingLifetime) {
+      return PurchaseActivity.pending;
+    }
+    _pendingSince = null;
+    return PurchaseActivity.idle;
   }
 
   Future<void> _identifyAndRefresh(int generation) async {
@@ -516,6 +549,7 @@ class MembershipController extends Notifier<MembershipView> {
       membership: MembershipPolicy.isFresh(info.observedAt, now)
           ? MembershipPolicy.confirmed(info.pro)
           : MembershipPolicy.fromCache(next, now),
+      activity: _activityAfter(info.pro, now),
       verification: VerificationStatus.idle,
       clearFailure: true,
     );

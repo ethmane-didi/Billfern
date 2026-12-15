@@ -233,6 +233,17 @@ class FakeAuthRepository implements AuthRepository {
   final List<String> verifiedCodes = [];
   AuthFailureKind? failNextRequest;
   int deleteCalls = 0;
+
+  /// Sign in with Apple. [appleSignIn] is who approves Apple's sheet
+  /// (`null` closes it).
+  @override
+  bool supportsAppleSignIn = false;
+  AppleSignIn? appleSignIn;
+  AuthFailureKind? appleFailure;
+  bool appleAccessRevoked = false;
+
+  /// Whether Apple confirms an account deletion.
+  bool appleConfirmsDeletion = true;
   bool deleteFails = false;
 
   /// Users that exist (for sign-in without creating an account).
@@ -280,7 +291,20 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signOut() async => currentUser = null;
 
   @override
-  Future<void> deleteAccount() async {
+  Future<AppleSignIn?> signInWithApple() async {
+    if (appleFailure case final kind?) throw AuthFailure(kind);
+    if (appleSignIn case final signIn?) currentUser = signIn.user;
+    return appleSignIn;
+  }
+
+  @override
+  Future<bool> isAppleAccessRevoked() async => appleAccessRevoked;
+
+  @override
+  Future<void> deleteAccount({bool confirmWithApple = true}) async {
+    if (confirmWithApple && !appleConfirmsDeletion) {
+      throw const AuthFailure(AuthFailureKind.appleNotConfirmed);
+    }
     deleteCalls++;
     if (deleteFails) throw const AuthFailure(AuthFailureKind.offline);
     currentUser = null;

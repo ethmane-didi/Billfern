@@ -1,11 +1,11 @@
 /// Fixed component dimensions.
 abstract final class AppSizes {
   // Icons
-  static const double iconXs = 14;
-  static const double iconSm = 16;
-  static const double iconMd = 20;
-  static const double iconLg = 24;
-  static const double iconXl = 28;
+  static const double iconXs = 16;
+  static const double iconSm = 18;
+  static const double iconMd = 22;
+  static const double iconLg = 26;
+  static const double iconXl = 30;
 
   // Touch targets & buttons
   static const double minTapTarget = 48;
@@ -13,9 +13,8 @@ abstract final class AppSizes {
   static const double buttonHeightCompact = 44;
 
   // Floating bottom navigation
-  static const double navBarHeight = 68;
-  static const double navItemSize = 52;
-  static const double navItemGap = 6;
+  static const double navBarHeight = 72;
+  static const double navItemSize = 56;
 
   // Subscription icon tiles
   static const double subscriptionIconSm = 36;
@@ -46,13 +45,9 @@ abstract final class AppSizes {
   static const double donutSize = 148;
   static const double donutThickness = 26;
   static const double legendBar = 3;
-  static const double statChipIcon = 30;
   static const double insightTile = 52;
 
   // Branding
-  /// Billfern logo next to the wordmark in headers.
-  static const double brandMarkHeader = 40;
-
   /// Billfern logo in the Settings About card.
   static const double brandMarkAbout = 72;
 

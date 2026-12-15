@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sembast/sembast_io.dart';
@@ -10,8 +12,10 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'app.dart';
 import 'core/config/supabase_config.dart';
+import 'core/money/ecb_rates.dart';
 import 'core/network/timeout_http_client.dart';
 import 'core/utils/currency_formatter.dart';
+import 'features/account/data/apple_credentials.dart';
 import 'features/account/data/auth_repository.dart';
 import 'features/account/data/email_change_gateway.dart';
 import 'features/account/presentation/providers/email_change_providers.dart';
@@ -31,12 +35,16 @@ import 'shared/data/app_preference_store.dart';
 import 'shared/data/currency_preference_store.dart';
 import 'shared/data/local_store.dart';
 import 'shared/data/pending_erasures.dart';
+import 'shared/data/stored_exchange_rate_cache.dart';
 import 'shared/providers/currency_providers.dart';
 import 'shared/providers/local_store_providers.dart';
 import 'shared/providers/subscription_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Manrope is bundled (assets/fonts): never download it.
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   // Numbers (grouping, decimal separator, symbol position) follow the device.
   CurrencyFormatter.configure(PlatformDispatcher.instance.locale);
@@ -49,8 +57,15 @@ Future<void> main() async {
         ...PreferenceKeys.all,
         ...NotificationDeviceKeys.all,
         PendingErasures.key,
+        StoredExchangeRateCache.key,
       },
     ),
+  );
+
+  // Exchange rates: the newest of the bundled and last downloaded ones.
+  final rateCache = StoredExchangeRateCache(
+    SharedPreferencesAppStore(preferences),
+    bundled: await EcbRates.loadBundled(rootBundle),
   );
 
   // Optional backend. Without configuration (or if initialisation fails)
@@ -70,12 +85,18 @@ Future<void> main() async {
         httpClient: TimeoutHttpClient(http.Client()),
         authOptions: const FlutterAuthClientOptions(
           localStorage: SecureSessionStorage(),
-          // Email codes are typed in; no deep-link callbacks are used.
+          // Apple signs in natively and email codes are typed in: no
+          // deep-link callbacks are used.
           detectSessionInUri: false,
         ),
       );
       final client = Supabase.instance.client;
-      auth = SupabaseAuthRepository(client);
+      auth = SupabaseAuthRepository(
+        client,
+        apple: defaultTargetPlatform == TargetPlatform.iOS
+            ? const NativeAppleCredentials()
+            : null,
+      );
       remote = SupabaseSyncRemote(client);
       profileRemote = SupabaseProfileRemote(client);
       emailChange = SupabaseEmailChangeGateway(client);
@@ -106,6 +127,10 @@ Future<void> main() async {
         ),
         appPreferenceStoreProvider.overrideWithValue(
           SharedPreferencesAppStore(preferences),
+        ),
+        exchangeRateCacheProvider.overrideWithValue(rateCache),
+        exchangeRateSourceProvider.overrideWithValue(
+          EcbExchangeRateSource(TimeoutHttpClient(http.Client())),
         ),
         supabaseConfigProvider.overrideWithValue(config),
         authRepositoryProvider.overrideWithValue(auth),

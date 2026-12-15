@@ -111,8 +111,7 @@ class _UpcomingPaymentsCardState extends ConsumerState<UpcomingPaymentsCard> {
                 ),
                 ConversionNote(
                   isEstimate: total.isConverted,
-                  usesMockRates: converter.usesMockRates,
-                  ratesAreStale: converter.ratesAreStale,
+                  rateState: converter.rateState,
                   excludedCount: total.excludedCount,
                   missingCurrencies: total.missingCurrencies,
                 ),

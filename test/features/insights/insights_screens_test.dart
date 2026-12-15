@@ -226,6 +226,7 @@ void main() {
       expect(find.textContaining('You dismissed this insight'), findsOneWidget);
       expect(find.text('Restore insight'), findsOneWidget);
 
+      await _scrollToStart(tester, InsightDetailScreen);
       await tapBack(tester);
       expect(find.text('2 video streaming services'), findsNothing);
       await _tapIn(tester, InsightsScreen, find.text('Show dismissed (1)'));
@@ -343,17 +344,17 @@ void main() {
     });
   });
 
-  group('mock exchange rates are disclosed', () {
+  group('exchange rates are disclosed', () {
     Finder inBudgetCard(Finder finder) =>
         find.descendant(of: find.byType(BudgetOverviewCard), matching: finder);
 
-    testWidgets('a converted budget says the rates are mock, in the overview '
+    testWidgets('a converted budget names the rates, in the overview '
         'and the editor', (tester) async {
       await _openInsights(tester, seed: [_netflix, _disney]);
       await _editBudget(tester, '30');
       await _scrollIn(tester, InsightsScreen, find.text('Within budget'));
       // Same currency: nothing converted, no note.
-      expect(inBudgetCard(find.textContaining('exchange rates')), findsNothing);
+      expect(inBudgetCard(find.textContaining('Test rates')), findsNothing);
 
       await _container(tester)
           .read(preferredCurrencyProvider.notifier)
@@ -361,7 +362,7 @@ void main() {
       await tester.pumpAndSettle();
       await _scrollIn(tester, InsightsScreen, find.text('\$30.00 (≈ €27.60)'));
       expect(
-        inBudgetCard(find.text('Estimate · mock exchange rates')),
+        inBudgetCard(find.text('Estimate · Test rates, Nov 24, 2026')),
         findsOneWidget,
       );
 
@@ -370,14 +371,16 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(BudgetEditorScreen),
-          matching: inBudgetCard(find.text('Estimate · mock exchange rates')),
+          matching: inBudgetCard(
+            find.text('Estimate · Test rates, Nov 24, 2026'),
+          ),
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('converted evidence on the detail screen says the rates are '
-        'mock', (tester) async {
+    testWidgets('converted evidence on the detail screen names the '
+        'rates', (tester) async {
       await _openInsights(
         tester,
         seed: [
@@ -401,7 +404,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(InsightDetailScreen),
-          matching: find.text('Estimate · mock exchange rates'),
+          matching: find.text('Estimate · Test rates, Nov 24, 2026'),
         ),
         findsOneWidget,
       );

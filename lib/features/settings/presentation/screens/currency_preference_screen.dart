@@ -96,10 +96,10 @@ class _RatesInfo extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = switch (state) {
       RatesAvailable(:final rates, :final isStale) =>
-        '${rates.isMock ? 'Development mock rates' : rates.source} · as of '
-            '${DateLabels.shortDate(rates.asOf)}'
-            '${isStale ? ' · may be outdated' : ''}. '
-            'Converted totals are estimates.',
+        'Converted totals are estimates. They use the European Central '
+            'Bank\'s reference rates from ${DateLabels.date(rates.asOf)}'
+            '${isStale ? ', which may be outdated' : ''}. Your bank\'s rate '
+            'may differ.',
       RatesUnavailable(:final reason) =>
         '$reason Totals only include subscriptions in your display currency.',
     };

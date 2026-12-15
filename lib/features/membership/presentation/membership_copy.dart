@@ -210,8 +210,8 @@ abstract final class MembershipCopy {
     PurchaseActivityKind.purchasing => 'Waiting for the store…',
     PurchaseActivityKind.restoring => 'Restoring purchases…',
     PurchaseActivityKind.pending =>
-      "Purchase pending. You'll get Billfern Pro when the store "
-          'approves it.',
+      "Purchase pending. You'll get Billfern Pro when it's approved. If it "
+          'was declined, you can try again.',
     PurchaseActivityKind.failed => failure(
       activity.failure ?? PurchaseFailure.unknown,
     ),
@@ -256,17 +256,31 @@ abstract final class MembershipCopy {
   static String usage(int active) =>
       '$active of ${SubscriptionLimit.freeMaxActive} active subscriptions';
 
-  /// Explains the proposed allowance without claiming it is enforced.
-  static String usageNote(int active) {
+  /// Explains the free allowance, saying so when it isn't [enforced].
+  static String usageNote(int active, {required bool enforced}) {
     const max = SubscriptionLimit.freeMaxActive;
-    if (active > max) {
-      return 'Billfern Free is planned to include $max active '
-          "subscriptions. You're above that: nothing is removed, and you "
-          'can keep using everything you track.';
+    if (!enforced) {
+      const off =
+          "The Billfern Free limit of $max active subscriptions isn't "
+          'applied right now';
+      return active > max
+          ? '$off: nothing is removed, and you can keep using everything you '
+                'track.'
+          : "$off. Paused and ended subscriptions don't count.";
     }
-    return 'Billfern Free is planned to include $max active subscriptions. '
+    if (active > max) {
+      return 'Billfern Free includes $max active subscriptions. You have '
+          'more: nothing is removed, and you can keep using everything you '
+          'track. Adding another needs Billfern Pro.';
+    }
+    return 'Billfern Free includes $max active subscriptions. '
         "Paused and ended subscriptions don't count.";
   }
+
+  /// Shown while Pro restrictions are off, so nobody buys Billfern Pro
+  /// expecting it to unlock something today.
+  static const String nothingRestricted =
+      'Every feature is available right now, with or without Billfern Pro.';
 
   static const String ownership =
       'Your subscriptions and history are always yours. Nothing is '
@@ -415,8 +429,13 @@ abstract final class MembershipCopy {
   static const String noPlans =
       'No Billfern Pro plans are available right now. Try again later.';
   static const String loadingPlans = 'Loading plans…';
-  static const String manageFallback =
-      'Manage Billfern Pro in your App Store or Google Play subscription '
+  static String storeName(StoreFamily store) => switch (store) {
+    StoreFamily.appStore => 'App Store',
+    StoreFamily.googlePlay => 'Google Play',
+  };
+
+  static String manageFallback(StoreFamily store) =>
+      'Manage Billfern Pro in your ${storeName(store)} subscription '
       'settings.';
 
   static String perPeriod(BillingPeriod period) => switch (period) {
@@ -436,18 +455,22 @@ abstract final class MembershipCopy {
       'Continue with ${period == BillingPeriod.yearly ? 'yearly' : 'monthly'}';
 
   /// Auto-renewal disclosure for the selected plan.
-  static String renewalDisclosure(String price, BillingPeriod period) =>
+  static String renewalDisclosure(
+    String price,
+    BillingPeriod period,
+    StoreFamily store,
+  ) =>
       'Billfern Pro renews automatically at $price '
       '${perPeriod(period)} until you cancel. Cancel at any time in your '
-      'App Store or Google Play subscription settings, at least 24 hours '
+      '${storeName(store)} subscription settings, at least 24 hours '
       'before the renewal date. No free trial.';
 
   static const String proWelcome = 'Welcome to Billfern Pro.';
 
   /// Shown in the account deletion sheet while Pro is active (spec 12.2).
-  static const String deletionNotice =
+  static String deletionNotice(StoreFamily store) =>
       "Deleting your account doesn't cancel Billfern Pro. Cancel it in your "
-      'App Store or Google Play subscription settings. A new account, even '
-      "with the same email, doesn't receive this purchase automatically; "
-      'contact support if you need it moved.';
+      '${storeName(store)} subscription settings, or you keep being '
+      "charged. To use it with another Billfern account, sign in there and "
+      'restore your purchase.';
 }

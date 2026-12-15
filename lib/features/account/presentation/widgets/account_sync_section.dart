@@ -167,7 +167,11 @@ class _AccountCard extends ConsumerWidget {
       children: [
         _InfoCard(
           icon: LucideIcons.cloud,
-          title: user.email.isEmpty ? 'Signed in' : user.email,
+          title: switch (user) {
+            AccountUser(hidesEmail: true) => 'Signed in with Apple',
+            AccountUser(email: '') => 'Signed in',
+            _ => user.email,
+          },
           message:
               'Your subscriptions are saved on this device first and backed '
               'up to your account. Only you can access them.',
@@ -295,24 +299,43 @@ class AccountSecurityActions extends ConsumerWidget {
       builder: (context) => const _DeleteAccountSheet(),
     );
     if (confirmed != true || !context.mounted) return;
-    final message = await _deleteAccountOutcome(ref);
-    if (context.mounted) showStatusMessage(context, message);
+    final accounts = ref.read(authControllerProvider.notifier);
+    var message = await _deletionMessage(accounts.deleteAccount);
+    if (message == null) {
+      // Apple didn't confirm. That must never block a deletion for good.
+      if (!context.mounted) return;
+      final anyway = await showConfirmationSheet(
+        context,
+        title: ErasureCopy.appleTitle,
+        message: ErasureCopy.appleMessage,
+        confirmLabel: ErasureCopy.deleteAnyway,
+        cancelLabel: ErasureCopy.keepAccount,
+        destructive: true,
+      );
+      if (!anyway) return;
+      message = await _deletionMessage(
+        () => accounts.deleteAccount(confirmWithApple: false),
+      );
+    }
+    if (message != null && context.mounted) {
+      showStatusMessage(context, message);
+    }
   }
-}
 
-/// The message for a confirmed account deletion request.
-Future<String> _deleteAccountOutcome(WidgetRef ref) async {
-  try {
-    final outcome = await ref
-        .read(authControllerProvider.notifier)
-        .deleteAccount();
-    return switch (outcome) {
-      AccountDeletion.complete => ErasureCopy.accountDeleted,
-      AccountDeletion.localDataPending =>
-        ErasureCopy.accountDeletedLocalPending,
-    };
-  } on AuthFailure catch (failure) {
-    return ErasureCopy.accountNotDeleted(failure.message);
+  /// What to tell the person, or `null` when Apple didn't confirm.
+  Future<String?> _deletionMessage(
+    Future<AccountDeletion> Function() delete,
+  ) async {
+    try {
+      return switch (await delete()) {
+        AccountDeletion.complete => ErasureCopy.accountDeleted,
+        AccountDeletion.localDataPending =>
+          ErasureCopy.accountDeletedLocalPending,
+      };
+    } on AuthFailure catch (failure) {
+      if (failure.kind == AuthFailureKind.appleNotConfirmed) return null;
+      return ErasureCopy.accountNotDeleted(failure.message);
+    }
   }
 }
 
@@ -393,6 +416,7 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
     final matches =
         _controller.text.trim().toUpperCase() == _DeleteAccountSheet.phrase;
     final membership = ref.watch(membershipProvider);
+    final usesApple = ref.watch(currentAccountProvider)?.usesApple ?? false;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.screenHorizontal,
@@ -422,11 +446,21 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
             'account, sign out instead.',
             style: AppTypography.bodySmall,
           ),
-          // Phase 8 spec 12.2: deleting the account never cancels a store
-          // membership.
-          if (membership.membership is ProMembership) ...[
+          if (usesApple) ...[
             const SizedBox(height: AppSpacing.sm),
-            FormErrorText(MembershipCopy.deletionNotice),
+            Text(
+              'Apple asks you to confirm, so Billfern can also be removed '
+              'from your Apple Account.',
+              style: AppTypography.bodySmall,
+            ),
+          ],
+          // Phase 8 spec 12.2: deleting the account never cancels a store
+          // membership. Also shown when the membership couldn't be verified.
+          if (membership.membership is! FreeMembership) ...[
+            const SizedBox(height: AppSpacing.sm),
+            FormErrorText(
+              MembershipCopy.deletionNotice(ref.watch(storeFamilyProvider)),
+            ),
             if (membership.purchasesAvailable)
               LinkButton(
                 label: MembershipCopy.manage,

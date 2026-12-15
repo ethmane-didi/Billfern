@@ -269,8 +269,7 @@ class _SummaryCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xxs),
           ConversionNote(
             isEstimate: summary.isEstimate,
-            usesMockRates: converter.usesMockRates,
-            ratesAreStale: converter.ratesAreStale,
+            rateState: converter.rateState,
             excludedCount: summary.excludedCount,
             missingCurrencies: summary.missingCurrencies,
           ),
@@ -403,7 +402,12 @@ class _ResultsHeader extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: AppSpacing.xs,
       children: [
-        Text('$count $noun', style: AppTypography.bodySmall),
+        Text(
+          '$count $noun',
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.textMutedOnGradient,
+          ),
+        ),
         Semantics(
           container: true,
           button: true,

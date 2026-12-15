@@ -1,5 +1,6 @@
 # Supabase CLI configuration (local development, CI and deployment settings).
-# Run `supabase link --project-ref <dev-project-ref>` before `supabase db push`.
+# This folder stays linked to the development project. Production is deployed
+# from a separate copy (docs/apple-sign-in-setup.md, step 3).
 #
 # These settings shape the LOCAL stack (`supabase start`, used by CI in
 # .github/workflows/backend-ci.yml). They are not pushed to a hosted project

@@ -1,5 +1,4 @@
 import 'package:billfern/core/money/currency_converter.dart';
-import 'package:billfern/core/money/exchange_rate_repository.dart';
 import 'package:billfern/core/money/exchange_rates.dart';
 import 'package:billfern/core/money/money.dart';
 import 'package:billfern/features/analytics/domain/analytics_calculator.dart';
@@ -11,14 +10,14 @@ import 'package:billfern/shared/models/subscription.dart';
 import 'package:billfern/shared/models/subscription_category.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/test_rates.dart';
+
 final DateTime today = DateTime(2026, 11, 24);
 
 MoneyConverter _converter({String target = 'USD', ExchangeRateState? state}) =>
     MoneyConverter(
       targetCurrency: target,
-      rateState:
-          state ??
-          RatesAvailable(MockExchangeRateSource(asOf: today).snapshot()),
+      rateState: state ?? RatesAvailable(testRates(today)),
     );
 
 Subscription _sub(
@@ -393,18 +392,14 @@ void main() {
       expect(trend.missingCurrencies, {'NOK'});
     });
 
-    test('stale rates still convert and are flagged', () {
+    test('stale rates still convert, as estimates', () {
       final converter = _converter(
-        state: RatesAvailable(
-          MockExchangeRateSource(asOf: today).snapshot(),
-          isStale: true,
-        ),
+        state: RatesAvailable(testRates(today), isStale: true),
       );
       final trend = _trend([
         _sub('nok', 10800, currency: 'NOK'),
       ], converter: converter);
       expect(trend.points.last.estimated, usd(1000));
-      expect(converter.ratesAreStale, isTrue);
       expect(trend.isEstimate, isTrue);
     });
 

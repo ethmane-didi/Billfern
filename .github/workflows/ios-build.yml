@@ -11,7 +11,21 @@
 #
 # Standard GitHub-hosted runner (free for public repositories; no larger
 # runners). No secrets, no Supabase configuration (local-only build), no
-# signing or provisioning, no artifact uploads, no deployment.
+# signing or provisioning, no deployment.
+#
+# Manual runs choose a build. `simulator` is the same local-only build, kept
+# one day for App Store screenshots: it has no Supabase or RevenueCat
+# settings, so it cannot reach an account or a store. It takes no values.
+#
+#   gh workflow run ios-build.yml --ref <branch> -f build=simulator
+#
+# `device` builds an unsigned release app for an
+# iPhone, signed and installed from a Mac afterwards. It is for testing only;
+# the App Store version is built with tool/release/ios_release.py. Its inputs
+# are PUBLIC client values (never a secret key) and are still masked in the
+# log. The app is kept one day; delete it after downloading.
+#
+#   gh workflow run ios-build.yml --ref <branch> --json < inputs.json
 name: iOS build
 
 on:
@@ -34,6 +48,20 @@ on:
       - "pubspec.lock"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
+    inputs:
+      build:
+        description: What to build (the other values are for `device` only)
+        type: choice
+        options: [device, simulator]
+        default: device
+      app_commit:
+        description: Full commit whose application code must be built
+      supabase_url:
+        description: Supabase project URL
+      supabase_publishable_key:
+        description: Supabase publishable key (sb_publishable_…)
+      revenuecat_apple_api_key:
+        description: RevenueCat public App Store SDK key (appl_…)
 
 permissions:
   contents: read
@@ -48,6 +76,7 @@ env:
 jobs:
   simulator:
     name: Simulator build (unsigned)
+    if: github.event_name != 'workflow_dispatch' || inputs.build == 'simulator'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -84,6 +113,10 @@ jobs:
           MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
           echo "Minimum iOS: $MIN_OS"
           test "$MIN_OS" = "15.0"
+          # iPhone only (1); iPad would add 2.
+          FAMILY=$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist")
+          echo "Device family: $FAMILY"
+          test "$FAMILY" = "[1]"
           # No push entitlement or remote-notification background mode.
           if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$APP/Info.plist" 2>/dev/null \
               | grep -q "remote-notification"; then
@@ -114,3 +147,97 @@ jobs:
             exit 1
           fi
           echo "flutter_local_notifications and the device channel are in the app."
+
+      - name: Pack the app for screenshots
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app billfern-simulator.zip
+          shasum -a 256 billfern-simulator.zip
+
+      - name: Keep the app for one day
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: billfern-simulator
+          path: billfern-simulator.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  device:
+    name: Device test build (unsigned, manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.build == 'device'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Write the build settings
+        # Read from the event file: expressions and env would print the values.
+        run: |
+          set -euo pipefail
+          umask 077
+          URL=$(jq -r .inputs.supabase_url "$GITHUB_EVENT_PATH")
+          KEY=$(jq -r .inputs.supabase_publishable_key "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$URL"
+          echo "::add-mask::$KEY"
+          BILLING=$(jq -r .inputs.revenuecat_apple_api_key "$GITHUB_EVENT_PATH")
+          echo "::add-mask::$BILLING"
+          [[ "$URL" =~ ^https://[a-z]{20}\.supabase\.co$ ]] || { echo "::error::invalid URL"; exit 1; }
+          [[ "$KEY" =~ ^sb_publishable_[A-Za-z0-9_-]+$ ]] || { echo "::error::not a publishable key"; exit 1; }
+          [[ "$BILLING" =~ ^appl_[A-Za-z0-9]{20,}$ ]] || { echo "::error::not an App Store public key"; exit 1; }
+          # Pro restrictions stay off: the build flag for them is never set here.
+          jq -n --arg url "$URL" --arg key "$KEY" --arg billing "$BILLING" \
+            '{SUPABASE_URL: $url, SUPABASE_PUBLISHABLE_KEY: $key,
+              BILLFERN_BILLING: "store", REVENUECAT_APPLE_API_KEY: $billing}' \
+            >"$RUNNER_TEMP/device-test.json"
+
+      - name: Check the application code is the approved commit
+        run: |
+          set -euo pipefail
+          COMMIT=$(jq -r .inputs.app_commit "$GITHUB_EVENT_PATH")
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::full commit required"; exit 1; }
+          git merge-base --is-ancestor "$COMMIT" HEAD
+          git diff --exit-code --stat "$COMMIT" HEAD -- . ':!.github'
+          echo "Application code matches $COMMIT."
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install packages (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build for a device (release, no code signing)
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define-from-file="$RUNNER_TEMP/device-test.json"
+
+      - name: Check and pack the app
+        run: |
+          set -euo pipefail
+          APP=build/ios/iphoneos/Runner.app
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")" = "com.billfern.app"
+          test "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist")" = "[1]"
+          test "$(lipo -archs "$APP/Runner")" = "arm64"
+          test "$(lipo -archs "$APP/Frameworks/App.framework/App")" = "arm64"
+          ditto -c -k --keepParent "$APP" billfern-device-test.zip
+          shasum -a 256 billfern-device-test.zip
+
+      - name: Keep the app for one day
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: billfern-device-test
+          path: billfern-device-test.zip
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Remove the build settings
+        if: always()
+        run: rm -f "$RUNNER_TEMP/device-test.json"

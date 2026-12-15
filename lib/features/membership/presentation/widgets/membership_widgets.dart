@@ -203,12 +203,15 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// Active subscriptions against the proposed Free allowance. Informative
-/// only: nothing is blocked.
+/// Active subscriptions against the Free allowance. Informative only: the
+/// limit itself is checked when a subscription is added or resumed.
 class UsageMeter extends StatelessWidget {
-  const UsageMeter({required this.active, super.key});
+  const UsageMeter({required this.active, required this.enforced, super.key});
 
   final int active;
+
+  /// Whether the free limit applies in this build.
+  final bool enforced;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +264,7 @@ class UsageMeter extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            MembershipCopy.usageNote(active),
+            MembershipCopy.usageNote(active, enforced: enforced),
             style: AppTypography.bodySmall,
           ),
         ],

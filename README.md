@@ -10,8 +10,8 @@ find subscriptions they no longer need, and save money.
 > 82-service catalog or create custom ones, edit, pause, resume and delete), stored locally
 > on the device, and explore spending analytics. An optional account adds cloud backup
 > and sync through Supabase. Billfern works fully offline and without an account.
-> Exchange rates are development mock rates, and savings suggestions are local rules,
-> not AI.
+> Converted totals use European Central Bank reference rates, and savings suggestions
+> are local rules, not AI.
 
 ## Dashboard
 
@@ -51,7 +51,7 @@ Users will be able to search the catalog or add custom subscriptions (Phase 3).
 ## Branding
 
 The official Billfern logo lives in `assets/branding/` and is shown on the first-launch
-welcome screen, in the dashboard header and in Settings → About. Third-party service
+welcome screen and in Settings → About. Third-party service
 logos are kept separately in `assets/logos/`.
 
 ## Subscription management
@@ -101,7 +101,7 @@ The Analytics tab shows, in your display currency:
     how much is used, left or over, and when a missing exchange rate makes the
     comparison unavailable.
   - Converted amounts, and percentages computed from them (shares, growth,
-    budget used), are marked "≈" and say they use mock exchange rates,
+    budget used), are marked "≈" and name the exchange rates and their date,
     including on the budget and on insight details.
   - Everything stays on the device and is separate for each account. Nothing
     from sample data is saved.
@@ -111,7 +111,7 @@ The Analytics tab shows, in your display currency:
     visual review has been done. Before release, these remain outstanding: the
     complete manual Smart Insights review, manual savings scenario checks,
     budget editor validation, dismissal and restoration, sample mode, manual
-    accessibility and responsive-layout checks, real exchange rates, and the
+    accessibility and responsive-layout checks, and the
     Phase 5 hosted backend and device validation. Insights are computed
     locally by rules, not AI, and send nothing to any server.
 - **Renewal reminders (Phase 7, in development):** a free feature that
@@ -207,7 +207,8 @@ Billfern never invents history:
 
 ### Known limitations
 
-- Exchange rates are development mock rates, and converted totals are estimates.
+- Converted totals are estimates at the latest European Central Bank reference rates,
+  also for past months. Banks and card issuers use their own rates.
 - Subscriptions in a currency without a rate are left out of totals, and the screen
   says so.
 - Suggestions only look at your subscription list. Billfern has no usage data, so it
@@ -224,13 +225,17 @@ Billfern never invents history:
 Billfern never requires an account. Everything works offline on the device, and an
 account only adds backup and sync across devices.
 
-- **Sign-in:** an email one-time code. You enter your email, then type or paste the
+- **Sign-in with Apple** is the only method in the App Store version. It uses
+  Apple's native sheet with a one-time nonce, and Hide My Email works. Removing
+  Billfern from the Apple Account signs the person out but keeps their data. Setup:
+  [docs/apple-sign-in-setup.md](docs/apple-sign-in-setup.md).
+- **Email codes** are available in development builds (and on Android). You enter your email, then type or paste the
   verification code from the email (Billfern accepts 6 to 10 digits; the Supabase
   project currently sends 8). That verifies the address, and there is no password.
   - The **Resend** button waits 60 seconds between emails, and Supabase also limits
     how often emails can be sent.
-  - The session is stored in the iOS Keychain or Android Keystore.
-  - Sign in with Apple and Google are not available yet.
+- The session is stored in the iOS Keychain or Android Keystore. Accounts are
+  recognised by their ID, never by their email address.
 - **Where data lives:**
   - The device is the source of truth. Every change is saved locally first, so you
     can create, edit, pause, resume and delete subscriptions, and view analytics,
@@ -259,7 +264,9 @@ account only adds backup and sync across devices.
 - **Sample data** stays in memory and is never saved or uploaded.
 - **Deleting your account** removes it from Billfern's database right away: your
   subscriptions, history, preferences and pending changes. The account's data on
-  this device is erased too. Database backups expire according to the Supabase
+  this device is erased too. For an account that signs in with Apple, Apple asks for
+  confirmation first and the server revokes Billfern's access. If that fails,
+  nothing is deleted until the person chooses **Delete anyway**. Database backups expire according to the Supabase
   project's backup retention, and are not rewritten.
 - **Erasing this device's data** (Settings → Privacy) needs confirmation. For a
   guest, it permanently deletes local subscriptions and history. For an account, it
@@ -287,12 +294,12 @@ Use a **dedicated development project**. Nothing here touches production.
      `supabase/migrations/`, oldest first.
 4. **Deploy the account-deletion function.** Use `supabase functions deploy
    delete-account`, or Dashboard → Edge Functions → Deploy a new function: name it
-   `delete-account`, paste `supabase/functions/delete-account/index.ts`, and keep
-   **Verify JWT** on. It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the
+   `delete-account`, add `index.ts` and `apple.ts` from
+   `supabase/functions/delete-account/`, and keep **Verify JWT** on. It reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the
    Edge runtime; the key stays on the server.
 5. **Use codes in sign-in emails.** Under Authentication → Emails, edit the
    **Magic Link** template so the email contains the code `{{ .Token }}` (for example
-   "Your Billfern code is {{ .Token }}"). For production, configure custom SMTP.
+   "Your Billfern code is {{ .Token }}"). Production doesn't use email codes.
 6. **Run the app** with the configuration:
    ```bash
    flutter run --dart-define-from-file=config/supabase.json
@@ -490,8 +497,8 @@ disposable local stack; **this is not dev-project validation**):
       simulator may not report Wi-Fi changes.
 - [ ] Do an iOS build after adding `connectivity_plus` (`pod install`), with at least
       15 GiB of free disk.
-- [ ] For production: custom SMTP, Sign in with Apple and Google, the App Store
-      sign-in requirements, and a backup and retention review.
+- [ ] For production: Sign in with Apple (implemented, not yet configured or tried on
+      a device) and a backup and retention review.
 
 ### Sync limitations
 
@@ -499,7 +506,7 @@ disposable local stack; **this is not dev-project validation**):
   tests run on a disposable local Supabase stack in CI. The dev project itself has
   only been validated manually so far.
 - Account deletion has not been tested against a live project, so it blocks release.
-- Sign in with Apple and Google, data export from the UI, and permanent deletion of
+- Sign in with Google and permanent deletion of
   the server history of individual subscriptions are not available yet.
 - **Reconnecting:** when the device's network comes back, Billfern waits a few
   seconds for it to settle and then sends pending changes automatically. You don't
@@ -529,9 +536,13 @@ Billfern is built for international users:
 - **Exact amounts:** money is stored as integer minor units in its own currency.
   Conversion uses exact integer arithmetic with one rounding step, and amounts in
   different currencies are never added directly.
-- **Rates:** exchange rates come from a replaceable provider. Development uses
-  deterministic **mock rates**, and converted totals are labelled as estimates. No
-  external exchange-rate API is connected yet.
+- **Rates:** the European Central Bank's daily euro reference rates. A dated copy is
+  bundled (`assets/data/ecb_rates.xml`), so conversion works offline. The app checks
+  for newer rates when it opens and keeps the last ones it downloaded. Every converted
+  total is marked as an estimate with the source and rate date, and says when the
+  rates may be outdated. No user data is sent.
+- **Before a release build**, refresh the bundled copy:
+  `curl -f -o assets/data/ecb_rates.xml https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`
 
 See [CLAUDE.md](CLAUDE.md#multi-currency) for the architecture.
 
@@ -560,7 +571,8 @@ is in `docs/specifications/phase-08-monetization.md`.
     only, waiting to sync, synced, or failed (retried automatically). Your
     email is never used as a name.
   - **Email change** (verified codes to both addresses) is built but
-    hidden until the hosted Supabase settings are approved
+    hidden until the hosted Supabase settings are approved, and always
+    hidden in the App Store version
     (`--dart-define=BILLFERN_EMAIL_CHANGE=true` turns it on).
   - **Settings** is grouped into Account (profile, My membership,
     account and sync), Preferences, Support (shown only when the build
@@ -632,11 +644,11 @@ is in `docs/specifications/phase-08-monetization.md`.
 | Framework | Flutter (Dart 3.13+) |
 | State management | Riverpod 3 |
 | Navigation | GoRouter (stateful shell routes) |
-| Typography | Google Fonts, Manrope |
+| Typography | Manrope, bundled (SIL Open Font License) |
 | Icons | Lucide (`lucide_icons_flutter`) |
 | Charts | FL Chart |
 | Local storage | sembast (one database per identity), shared_preferences |
-| Backend (optional) | Supabase: Auth (email codes), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
+| Backend (optional) | Supabase: Auth (Sign in with Apple; email codes in development), PostgreSQL with RLS, Edge Functions; `flutter_secure_storage` for sessions |
 | Notifications | Flutter Local Notifications, `timezone` (bundled IANA database) |
 | Links and sharing | `url_launcher`, `share_plus` |
 | Payments | RevenueCat (`purchases_flutter` 12.1.0; development integration, not configured) |
@@ -685,8 +697,7 @@ open -a Simulator           # or start an Android emulator
 flutter run
 ```
 
-Manrope is fetched by `google_fonts` on first launch, so the device needs a
-network connection the first time the app runs.
+Manrope is bundled in `assets/fonts/`, so the app never downloads fonts.
 
 ### Quality checks
 

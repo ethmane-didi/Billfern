@@ -371,7 +371,8 @@ class _AboutCard extends StatelessWidget {
           Text(
             'Service logos are trademarks of their respective owners, shown '
             'only to identify each service (via Simple Icons). Exchange rates '
-            'are development mock rates.',
+            'are euro reference rates from the European Central Bank, for '
+            'information only.',
             style: AppTypography.caption,
           ),
         ],

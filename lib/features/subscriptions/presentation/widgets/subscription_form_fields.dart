@@ -179,8 +179,7 @@ class FormPricePreview extends ConsumerWidget {
             ? 'no ${draft.currencyCode} rate, excluded from '
                   '${converter.targetCurrency} totals'
             : '≈ ${CurrencyFormatter.format(converted)}/mo in '
-                  '${converter.targetCurrency}'
-                  '${converter.usesMockRates ? ' (mock rates)' : ''}',
+                  '${converter.targetCurrency}',
       );
     }
     return Padding(

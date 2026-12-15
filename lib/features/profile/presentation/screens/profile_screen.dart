@@ -16,6 +16,7 @@ import '../../../../shared/widgets/confirmation_sheet.dart';
 import '../../../../shared/widgets/profile_avatar.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/status_message.dart';
+import '../../../account/domain/auth_models.dart';
 import '../../../account/presentation/providers/email_change_providers.dart';
 import '../../../account/presentation/widgets/account_scaffold.dart';
 import '../../domain/display_name.dart';
@@ -404,10 +405,11 @@ class _AccountCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              emailChange ? ProfileCopy.emailChangeNote : ProfileCopy.emailNote,
-              style: AppTypography.caption,
-            ),
+            Text(switch (email) {
+              final e? when isAppleRelayEmail(e) => ProfileCopy.hiddenEmailNote,
+              _ when emailChange => ProfileCopy.emailChangeNote,
+              _ => ProfileCopy.emailNote,
+            }, style: AppTypography.caption),
             if (emailChange) ...[
               const SizedBox(height: AppSpacing.sm),
               SecondaryButton(

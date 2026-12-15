@@ -6,6 +6,7 @@ import 'package:billfern/features/membership/domain/membership.dart';
 import 'package:billfern/features/membership/domain/membership_savings.dart';
 import 'package:billfern/features/membership/presentation/membership_copy.dart';
 import 'package:billfern/features/membership/presentation/providers/membership_providers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -64,11 +65,17 @@ List<String> _allCopy() {
     MembershipCopy.paywallValue,
     MembershipCopy.purchasesUnavailable,
     MembershipCopy.noPlans,
-    MembershipCopy.manageFallback,
+    for (final store in StoreFamily.values) ...[
+      MembershipCopy.manageFallback(store),
+      MembershipCopy.deletionNotice(store),
+      MembershipCopy.renewalDisclosure('€19.99', BillingPeriod.yearly, store),
+    ],
     MembershipCopy.usage(3),
-    MembershipCopy.usageNote(3),
-    MembershipCopy.usageNote(7),
-    MembershipCopy.renewalDisclosure('€19.99', BillingPeriod.yearly),
+    for (final enforced in [true, false]) ...[
+      MembershipCopy.usageNote(3, enforced: enforced),
+      MembershipCopy.usageNote(7, enforced: enforced),
+    ],
+    MembershipCopy.nothingRestricted,
     MembershipCopy.saving(44),
     MembershipCopy.savingDetail(44),
   ];
@@ -124,6 +131,38 @@ void main() {
   });
 
   group('MembershipCopy', () {
+    test('the store follows the platform', () {
+      expect(StoreFamily.forPlatform(TargetPlatform.iOS), StoreFamily.appStore);
+      expect(
+        StoreFamily.forPlatform(TargetPlatform.macOS),
+        StoreFamily.appStore,
+      );
+      expect(
+        StoreFamily.forPlatform(TargetPlatform.android),
+        StoreFamily.googlePlay,
+      );
+    });
+
+    test('store wording names only the platform\'s own store', () {
+      for (final (store, named, other) in [
+        (StoreFamily.appStore, 'App Store', 'Google'),
+        (StoreFamily.googlePlay, 'Google Play', 'App Store'),
+      ]) {
+        for (final text in [
+          MembershipCopy.manageFallback(store),
+          MembershipCopy.deletionNotice(store),
+          MembershipCopy.renewalDisclosure(
+            'kr 249',
+            BillingPeriod.yearly,
+            store,
+          ),
+        ]) {
+          expect(text, contains('$named subscription settings'));
+          expect(text, isNot(contains(other)), reason: text);
+        }
+      }
+    });
+
     test('never pressures, promises or claims unavailable features', () {
       final banned = [
         'trial',

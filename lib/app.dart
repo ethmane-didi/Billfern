@@ -8,6 +8,7 @@ import 'features/membership/presentation/widgets/membership_lifecycle_observer.d
 import 'features/notifications/presentation/widgets/notification_tap_listener.dart';
 import 'features/notifications/presentation/widgets/reminder_lifecycle_observer.dart';
 import 'features/sync/presentation/widgets/sync_lifecycle_observer.dart';
+import 'shared/widgets/exchange_rate_refresher.dart';
 
 /// Root widget: wires the theme and router together.
 class BillfernApp extends ConsumerWidget {
@@ -26,8 +27,10 @@ class BillfernApp extends ConsumerWidget {
       builder: (context, child) => SyncLifecycleObserver(
         child: ReminderLifecycleObserver(
           child: MembershipLifecycleObserver(
-            child: NotificationTapListener(
-              child: child ?? const SizedBox.shrink(),
+            child: ExchangeRateRefresher(
+              child: NotificationTapListener(
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

@@ -588,6 +588,77 @@ void main() {
       expect(h.membership.isPro, isTrue);
     });
 
+    group('a pending purchase', () {
+      Future<(_H, FakePurchaseProvider)> pending() async {
+        final purchases = FakePurchaseProvider()
+          ..onPurchase = (_) => const PurchasePending();
+        final h = await _harness(purchases: purchases);
+        await h.controller.purchase('yearly');
+        expect(h.view.activity, PurchaseActivity.pending);
+        return (h, purchases);
+      }
+
+      test('ends when a later approval is verified', () async {
+        final (h, purchases) = await pending();
+        purchases.push(activePro(expiresAt: _inAMonth));
+        await settle();
+        expect(h.membership.isPro, isTrue);
+        expect(h.view.activity, PurchaseActivity.idle);
+      });
+
+      test('ends when the approval is found on resume', () async {
+        final (h, purchases) = await pending();
+        purchases.customers[_guest] = activePro(expiresAt: _inAMonth);
+        await h.controller.onResume();
+        expect(h.membership.isPro, isTrue);
+        expect(h.view.activity, PurchaseActivity.idle);
+      });
+
+      test('stays while it may still be approved, and never unlocks Pro, '
+          'online or offline', () async {
+        final (h, purchases) = await pending();
+        h.clock.now = _start.add(const Duration(hours: 23));
+        await h.controller.refresh();
+        expect(h.view.activity, PurchaseActivity.pending);
+        expect(h.membership.isPro, isFalse);
+        purchases.failCustomerInfo = PurchaseFailure.network;
+        await h.controller.refresh();
+        expect(h.view.activity, PurchaseActivity.pending);
+        expect(h.seen.any((s) => s.isPro), isFalse);
+      });
+
+      test(
+        'is cleared without Pro once it is too old to be approved',
+        () async {
+          final (h, _) = await pending();
+          h.clock.now = _start.add(MembershipController.pendingLifetime);
+          await h.controller.refresh();
+          expect(h.view.activity, PurchaseActivity.idle);
+          expect(h.membership.isPro, isFalse);
+        },
+      );
+
+      test('can be followed by a new attempt; cancelling that one clears the '
+          'message and a late approval still counts', () async {
+        final (h, purchases) = await pending();
+        purchases.onPurchase = null; // The store sheet is cancelled.
+        expect(await h.controller.purchase('yearly'), PurchaseActivity.idle);
+        expect(purchases.calls('purchase'), 2);
+        expect(h.view.activity, PurchaseActivity.idle);
+        expect(h.membership.isPro, isFalse);
+        purchases.push(activePro(expiresAt: _inAMonth));
+        await settle();
+        expect(h.membership.isPro, isTrue);
+      });
+
+      test('is not carried over to another identity', () async {
+        final (h, _) = await pending();
+        await h.signIn('alex@example.test');
+        expect(h.view.activity, PurchaseActivity.idle);
+        expect(h.membership.isPro, isFalse);
+      });
+    });
+
     test('a cancelled purchase never revokes an existing membership', () async {
       final purchases = FakePurchaseProvider()
         ..customers[_guest] = activePro(expiresAt: _inAMonth);

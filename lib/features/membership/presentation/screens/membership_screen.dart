@@ -35,6 +35,7 @@ class MembershipScreen extends ConsumerWidget {
     final active = ref.watch(
       subscriptionLimitProvider(LimitAction.add).select((d) => d.activeCount),
     );
+    final enforced = ref.watch(proEnforcementProvider);
     final sample = ref.watch(dataModeProvider) == DataMode.sample;
     final activity = MembershipCopy.activity(view.activity);
     final isPro = membership is ProMembership;
@@ -75,7 +76,7 @@ class MembershipScreen extends ConsumerWidget {
           ..._actions(context, ref, view, busy: busy, unverified: unverified),
           if (!isPro) ...[
             const SizedBox(height: AppSpacing.lg),
-            UsageMeter(active: active),
+            UsageMeter(active: active, enforced: enforced),
             if (sample) ...[
               const SizedBox(height: AppSpacing.xs),
               Text("Sample data isn't counted.", style: AppTypography.caption),
@@ -102,12 +103,13 @@ class MembershipScreen extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpacing.md),
           const OwnershipNote(),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'Nothing is restricted yet: every feature stays available while '
-            'Billfern Pro is in development.',
-            style: AppTypography.caption,
-          ),
+          if (!enforced) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              MembershipCopy.nothingRestricted,
+              style: AppTypography.caption,
+            ),
+          ],
         ],
       ),
     );
@@ -162,7 +164,7 @@ class MembershipScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Text(
           membership is ProMembership
-              ? MembershipCopy.manageFallback
+              ? MembershipCopy.manageFallback(ref.watch(storeFamilyProvider))
               : MembershipCopy.purchasesUnavailable,
           style: AppTypography.bodySmall,
         ),
@@ -177,14 +179,13 @@ Future<void> openMembershipManagement(
   WidgetRef ref,
 ) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final fallback = MembershipCopy.manageFallback(ref.read(storeFamilyProvider));
   final url = await ref.read(membershipProvider.notifier).managementUrl();
   final opened = url != null && await ref.read(linkOpenerProvider).open(url);
   if (!opened) {
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(MembershipCopy.manageFallback)),
-      );
+      ..showSnackBar(SnackBar(content: Text(fallback)));
   }
 }
 
