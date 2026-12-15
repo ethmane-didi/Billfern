@@ -21,11 +21,25 @@ billfernsupport@gmail.com. Reply within one month.
 An account that still exists is deleted by its owner in the app. If they can't, they must
 write from the account's email address.
 
-## Regular clean-up (interval to be decided by the owner)
+## Quarterly maintenance
 
-- Delete support emails 12 months after the last message, unless a dispute or legal duty
-  needs them.
-- In RevenueCat, delete customers whose Billfern account no longer exists and who have no
-  active subscription or open dispute.
-- Keep accounting records (Apple's sales and payment reports) for five years after the end
-  of the financial year, apart from everything else. Bokføringsloven, section 13.
+Approved by the owner on 2026-12-15. Do it in the first week of **January, April, July and
+October**, starting in January 2027.
+
+1. **Support emails:** in billfernsupport@gmail.com, find threads whose last message is
+   over 12 months old (search `older_than:1y`, in Sent, Spam and Archive too). Keep only
+   those needed for an open dispute or legal duty. Delete the rest and empty the bin.
+2. **RevenueCat records:** in the production project, find customers whose Billfern account
+   no longer exists (their App User ID isn't in Supabase's user list) and who have no
+   active subscription or open dispute. Delete them with **Manage → Delete customer**.
+   Leave every customer whose account still exists.
+3. **Deletion requests:** check that every request was finished and answered within a month.
+4. **Accounting records:** once a year, in January, delete those kept for more than five
+   years after the end of their financial year. Keep the others, apart from everything else
+   (bokføringsloven, section 13).
+5. **Privacy policy:** check that its providers and periods still match reality, such as
+   Supabase's plan. If not, update the text and its date.
+6. **Log it** below: date and number of items deleted, never names, emails or IDs.
+
+| Date | Emails deleted | RevenueCat records deleted | Notes |
+|---|---|---|---|

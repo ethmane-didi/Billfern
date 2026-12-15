@@ -57,7 +57,8 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       publish the owner's home address without explicit permission.
 - [ ] Is the business registered? If so, add the organisation number and VAT status.
 - [ ] Test the order-ID lookup in [privacy-requests.md](privacy-requests.md) with the first
-      real purchase (it doesn't work for sandbox purchases), and choose the clean-up interval
+      real purchase (it doesn't work for sandbox purchases)
+- [x] Quarterly privacy maintenance approved (2026-12-15): same file, first in January 2027
 - [x] Retention periods: support email 12 months, accounting records five years, Supabase
       Free logs one day and no backups (update the policy if the plan changes)
 - [x] Pages complete and published on GitHub Pages from `release/1.0-preparation`,
@@ -128,7 +129,7 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       installation
 - [ ] Listing text: approve the draft in [app-store-listing.md](app-store-listing.md).
       It needs the published support and privacy addresses.
-- [ ] App Privacy answers in App Store Connect (owner). These replace the draft table in
+- [x] App Privacy answers published in App Store Connect (owner, 2026-12-15). These replace the draft table in
       the listing file: Name, Email Address, Other Financial Info, Other User Content,
       User ID and Device ID for App Functionality; Purchase History for App Functionality
       and Analytics. All linked to the user, none used for tracking.
@@ -137,8 +138,8 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       the agreement ends, so it counts as collected. The policy says so (2026-12-15).
 - [x] RevenueCat diagnostics are off in the app and no remote setting turns them on (read
       with the app's public key, 2026-12-15)
-- [ ] RevenueCat dashboard, production project: no advertising, attribution or other
-      integrations are connected (owner; the public key can't show this)
+- [x] RevenueCat dashboard, production project: no active integrations of any type
+      (checked by the owner, 2026-12-15)
 - [ ] Screenshots: six are ready for approval (home, subscriptions, details, analytics,
       insights, upcoming payments), kept outside the repository. Apple requires at least
       one at 1206 x 2622 (iPhone 17 Pro class), PNG or JPEG without transparency, and no
@@ -150,19 +151,71 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
       are shown on the EU App Store page.
 - [x] App Review contact and China compliance resolved in App Store Connect (reported by
       the owner, 2026-12-15)
-- [ ] App Store Connect still asks for a 13-inch iPad screenshot. Select build 3 for the
+- [ ] App Store Connect still asks for a 13-inch iPad screenshot, because build 2 supports
+      iPhone and iPad (seen in its metadata by the owner, 2026-12-15). Select build 3 for the
       version and check that the error is gone. The Release settings give
       `TARGETED_DEVICE_FAMILY = 1`, and the release script rejects an archive that isn't
       iPhone-only. Don't upload iPad screenshots.
 - [ ] Age rating questionnaire, category, copyright and countries
-- [ ] Final order: device tests pass, owner approves Pro restrictions, build 3, new plans
-      screenshot for both products, check on the iPhone, owner approves submission. Submit
-      both subscriptions together with the version.
+- [ ] Build 3: follow the [procedure](#build-3-procedure) below
 - [ ] GitHub Actions pass on the pull request to `main`
 - [ ] Refresh the bundled ECB rates (README, "Multi-currency")
-- [ ] At least 15 GiB free, then fill in `config/release.json` (git-ignored) and
-      run `tool/release/ios_release.py build 3`. Never use Product > Archive in
-      Xcode: it can ship without the configuration, as builds 1 and 2 did.
+
+## Build 3 procedure
+
+Prepared 2026-12-15 and chosen by the owner the same day; nothing has been built. Build 3 is meant to be the build that is
+submitted, so it comes after the sandbox tests, with Pro restrictions on. Never use
+Product > Archive in Xcode: it can ship without the configuration, as builds 1 and 2 did.
+
+**Before building**
+
+1. [ ] Sandbox tests pass on the iPhone, using the installed build `1780387`. Since then
+       the app changed only in store wording and the iPhone-only setting, not in purchase
+       handling.
+2. [ ] Owner approves Pro restrictions; then set `BILLFERN_ENFORCE_PRO` to `true` in
+       `config/release.json` (git-ignored)
+3. [ ] Refresh the bundled ECB rates, commit and push. All GitHub checks pass on that
+       commit, and nothing under `lib`, `ios`, `assets`, `tool` or `pubspec` is uncommitted.
+4. [ ] Restart the Mac, close other apps, and have at least 15 GiB free
+5. [ ] Xcode is signed in to the developer team. The App Store profile on this Mac
+       predates Sign in with Apple, so the export has to fetch a new one. The only local
+       certificate is a development one; Xcode must create or use a distribution one.
+6. [ ] `tool/release/ios_release.py check` passes **without** the Pro warning
+7. [ ] Owner approves the build
+
+**Build and check**
+
+8. [ ] `tool/release/ios_release.py build 3` ends with "The archive contains every release
+       setting." If it fails, don't upload.
+9. [ ] Check the upload file too, because the script checks only the archive:
+
+   ```bash
+   D=$(mktemp -d) && unzip -q build/ios/ipa/*.ipa -d "$D" && A="$D/Payload/Runner.app"
+   codesign --verify --deep --strict "$A" && echo "signature valid"
+   codesign -d --entitlements - --xml "$A" 2>/dev/null | plutil -p -
+   plutil -extract UIDeviceFamily json -o - "$A/Info.plist"
+   plutil -extract CFBundleVersion raw "$A/Info.plist"
+   ```
+
+   Expect: a valid signature, `com.apple.developer.applesignin` present, `get-task-allow`
+   false or absent, `[1]`, and `3`.
+
+**Upload and test**
+
+10. [ ] Owner approves the upload; send that exact `.ipa` with Apple's Transporter app (not
+        installed yet). Then answer the encryption question.
+11. [ ] Select build 3 for version 1.0.0: the 13-inch iPad error is gone
+12. [ ] Install it through TestFlight as an internal tester. Check sign-in, sync, App Store
+        prices, that a Free account can't add a sixth active subscription, that Pro removes
+        the limit, and restore.
+13. [ ] Take the new plans screenshot and replace it on both subscription products
+
+**Submit**
+
+14. [ ] Every remaining item in this file is ticked or accepted by the owner
+15. [ ] Owner approves submission; send both subscriptions together with the version
+
+If build 3 needs a fix, its number can't be reused: continue with build 4.
 
 Google Play is a separate release with its own products, keys, signing and
 device checks.
