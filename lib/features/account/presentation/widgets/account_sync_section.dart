@@ -458,7 +458,9 @@ class _DeleteAccountSheetState extends ConsumerState<_DeleteAccountSheet> {
           // membership. Also shown when the membership couldn't be verified.
           if (membership.membership is! FreeMembership) ...[
             const SizedBox(height: AppSpacing.sm),
-            FormErrorText(MembershipCopy.deletionNotice),
+            FormErrorText(
+              MembershipCopy.deletionNotice(ref.watch(storeFamilyProvider)),
+            ),
             if (membership.purchasesAvailable)
               LinkButton(
                 label: MembershipCopy.manage,

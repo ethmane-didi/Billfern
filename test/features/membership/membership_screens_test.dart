@@ -89,6 +89,7 @@ Future<_Links> _pump(
   List<Override> overrides = const [],
   Size size = const Size(393, 1400),
   double textScale = 1,
+  StoreFamily store = StoreFamily.appStore,
 }) async {
   final links = _Links();
   await pumpBillfern(
@@ -98,6 +99,7 @@ Future<_Links> _pump(
     textScale: textScale,
     overrides: [
       linkOpenerProvider.overrideWithValue(links),
+      storeFamilyProvider.overrideWithValue(store),
       if (purchases != null)
         purchaseProviderProvider.overrideWithValue(purchases),
       ...overrides,
@@ -240,6 +242,30 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final (store, named, other) in [
+      (StoreFamily.appStore, 'App Store', 'Google Play'),
+      (StoreFamily.googlePlay, 'Google Play', 'App Store'),
+    ]) {
+      testWidgets('the renewal terms name only the $named', (tester) async {
+        final purchases = FakePurchaseProvider()
+          ..offerList = const [_monthly, _yearly];
+        await _pump(tester, purchases: purchases, store: store);
+        await _openPaywall(tester);
+        expect(
+          find.text(
+            MembershipCopy.renewalDisclosure(
+              '€19.99',
+              BillingPeriod.yearly,
+              store,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('$named subscription settings'), findsOne);
+        expect(find.textContaining(other), findsNothing);
+      });
+    }
 
     testWidgets('no saving is shown across different currencies', (
       tester,
@@ -434,7 +460,10 @@ void main() {
 
       purchases.management = null;
       await tapVisible(tester, find.text(MembershipCopy.manage));
-      expect(find.text(MembershipCopy.manageFallback), findsOneWidget);
+      expect(
+        find.text(MembershipCopy.manageFallback(StoreFamily.appStore)),
+        findsOneWidget,
+      );
       expect(links.opened, hasLength(1));
     });
 

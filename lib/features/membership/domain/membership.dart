@@ -13,6 +13,16 @@ enum PurchaseStore {
   unknown,
 }
 
+/// The store that sells Billfern Pro on this platform: the App Store on
+/// Apple platforms, Google Play on Android. The wording names only this one.
+enum StoreFamily {
+  appStore,
+  googlePlay;
+
+  static StoreFamily forPlatform(TargetPlatform platform) =>
+      platform == TargetPlatform.android ? googlePlay : appStore;
+}
+
 /// A payment problem the store reports for a membership that is still
 /// active (the store's own billing grace period or billing retry). Not the
 /// same as Billfern's offline grace period ([MembershipSource.offlineGrace]).

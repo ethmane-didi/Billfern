@@ -174,7 +174,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
 /// The purchase status, the main action, the renewal disclosure,
 /// "Continue with Free" and Restore.
-class _PurchaseActions extends StatelessWidget {
+class _PurchaseActions extends ConsumerWidget {
   const _PurchaseActions({
     required this.view,
     required this.selected,
@@ -192,7 +192,7 @@ class _PurchaseActions extends StatelessWidget {
   final VoidCallback onContinueFree;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final selected = this.selected;
     final kind = view.activity.kind;
     final busy = view.activity.isBusy;
@@ -235,6 +235,7 @@ class _PurchaseActions extends StatelessWidget {
             MembershipCopy.renewalDisclosure(
               selected.priceLabel,
               selected.period,
+              ref.watch(storeFamilyProvider),
             ),
             style: AppTypography.caption,
           ),
@@ -358,7 +359,10 @@ class _AlreadyPro extends ConsumerWidget {
               onPressed: () => openMembershipManagement(context, ref),
             )
           else
-            Text(MembershipCopy.manageFallback, style: AppTypography.bodySmall),
+            Text(
+              MembershipCopy.manageFallback(ref.watch(storeFamilyProvider)),
+              style: AppTypography.bodySmall,
+            ),
         ],
       ),
     );

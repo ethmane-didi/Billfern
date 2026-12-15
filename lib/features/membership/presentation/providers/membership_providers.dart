@@ -18,6 +18,11 @@ import '../../domain/membership_policy.dart';
 /// when configured ([storePurchaseProviderProvider]), else
 /// [UnavailablePurchaseProvider] (nobody is Pro, nothing can be bought).
 /// Tests override it with a fake.
+/// The store named in renewal, management and deletion wording.
+final storeFamilyProvider = Provider<StoreFamily>(
+  (ref) => StoreFamily.forPlatform(defaultTargetPlatform),
+);
+
 final purchaseProviderProvider = Provider<PurchaseProvider>(
   (ref) =>
       PreviewPurchaseProvider.fromEnvironment() ??

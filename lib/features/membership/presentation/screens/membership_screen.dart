@@ -164,7 +164,7 @@ class MembershipScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Text(
           membership is ProMembership
-              ? MembershipCopy.manageFallback
+              ? MembershipCopy.manageFallback(ref.watch(storeFamilyProvider))
               : MembershipCopy.purchasesUnavailable,
           style: AppTypography.bodySmall,
         ),
@@ -179,14 +179,13 @@ Future<void> openMembershipManagement(
   WidgetRef ref,
 ) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+  final fallback = MembershipCopy.manageFallback(ref.read(storeFamilyProvider));
   final url = await ref.read(membershipProvider.notifier).managementUrl();
   final opened = url != null && await ref.read(linkOpenerProvider).open(url);
   if (!opened) {
     messenger
       ?..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(MembershipCopy.manageFallback)),
-      );
+      ..showSnackBar(SnackBar(content: Text(fallback)));
   }
 }
 

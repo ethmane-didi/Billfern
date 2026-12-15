@@ -429,8 +429,13 @@ abstract final class MembershipCopy {
   static const String noPlans =
       'No Billfern Pro plans are available right now. Try again later.';
   static const String loadingPlans = 'Loading plans…';
-  static const String manageFallback =
-      'Manage Billfern Pro in your App Store or Google Play subscription '
+  static String storeName(StoreFamily store) => switch (store) {
+    StoreFamily.appStore => 'App Store',
+    StoreFamily.googlePlay => 'Google Play',
+  };
+
+  static String manageFallback(StoreFamily store) =>
+      'Manage Billfern Pro in your ${storeName(store)} subscription '
       'settings.';
 
   static String perPeriod(BillingPeriod period) => switch (period) {
@@ -450,18 +455,22 @@ abstract final class MembershipCopy {
       'Continue with ${period == BillingPeriod.yearly ? 'yearly' : 'monthly'}';
 
   /// Auto-renewal disclosure for the selected plan.
-  static String renewalDisclosure(String price, BillingPeriod period) =>
+  static String renewalDisclosure(
+    String price,
+    BillingPeriod period,
+    StoreFamily store,
+  ) =>
       'Billfern Pro renews automatically at $price '
       '${perPeriod(period)} until you cancel. Cancel at any time in your '
-      'App Store or Google Play subscription settings, at least 24 hours '
+      '${storeName(store)} subscription settings, at least 24 hours '
       'before the renewal date. No free trial.';
 
   static const String proWelcome = 'Welcome to Billfern Pro.';
 
   /// Shown in the account deletion sheet while Pro is active (spec 12.2).
-  static const String deletionNotice =
+  static String deletionNotice(StoreFamily store) =>
       "Deleting your account doesn't cancel Billfern Pro. Cancel it in your "
-      'App Store or Google Play subscription settings, or you keep being '
+      '${storeName(store)} subscription settings, or you keep being '
       "charged. To use it with another Billfern account, sign in there and "
       'restore your purchase.';
 }

@@ -6,6 +6,7 @@ import 'package:billfern/features/account/presentation/providers/account_provide
 import 'package:billfern/features/account/presentation/screens/sign_in_screen.dart';
 import 'package:billfern/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:billfern/features/membership/data/purchase_provider.dart';
+import 'package:billfern/features/membership/domain/membership.dart';
 import 'package:billfern/features/membership/presentation/membership_copy.dart';
 import 'package:billfern/features/membership/presentation/providers/membership_providers.dart';
 import 'package:billfern/features/profile/data/profile_repository.dart';
@@ -325,12 +326,19 @@ void main() {
         );
       await _pumpStore(
         tester,
-        overrides: [purchaseProviderProvider.overrideWithValue(purchases)],
+        overrides: [
+          purchaseProviderProvider.overrideWithValue(purchases),
+          storeFamilyProvider.overrideWithValue(StoreFamily.appStore),
+        ],
       );
       await _signIn(tester, 'alex@example.test');
       await tapVisible(tester, find.text('Delete account'));
       expect(find.text('Delete your account?'), findsOneWidget);
-      expect(find.text(MembershipCopy.deletionNotice), findsOneWidget);
+      expect(
+        find.text(MembershipCopy.deletionNotice(StoreFamily.appStore)),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Google Play'), findsNothing);
       expect(find.text(MembershipCopy.manage), findsOneWidget);
     });
 
@@ -339,7 +347,7 @@ void main() {
       await _signIn(tester, 'alex@example.test');
       await tapVisible(tester, find.text('Delete account'));
       expect(find.text('Delete your account?'), findsOneWidget);
-      expect(find.text(MembershipCopy.deletionNotice), findsNothing);
+      expect(find.textContaining("doesn't cancel Billfern Pro"), findsNothing);
     });
   });
 
