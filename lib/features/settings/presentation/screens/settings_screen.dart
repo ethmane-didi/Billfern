@@ -226,7 +226,7 @@ class _SupportSection extends ConsumerWidget {
       if (links.termsUrl case final terms?)
         SettingsRow(
           icon: LucideIcons.fileText,
-          title: 'Terms of service',
+          title: 'Terms of Use (EULA)',
           kind: SettingsRowKind.external,
           onTap: () => opener.open(terms),
         ),

@@ -277,12 +277,12 @@ class _LegalLinks extends ConsumerWidget {
         children: [
           if (links.termsUrl case final terms?)
             LinkButton(
-              label: 'Terms of service',
+              label: 'Terms of Use (EULA)',
               onPressed: () => ref.read(linkOpenerProvider).open(terms),
             ),
           if (links.privacyUrl case final privacy?)
             LinkButton(
-              label: 'Privacy policy',
+              label: 'Privacy Policy',
               onPressed: () => ref.read(linkOpenerProvider).open(privacy),
             ),
         ],

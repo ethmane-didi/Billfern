@@ -234,7 +234,7 @@ void main() {
         find.bySemanticsLabel('Help and support, opens outside Billfern'),
       );
       await tapVisible(tester, find.text('Privacy policy'));
-      await tapVisible(tester, find.text('Terms of service'));
+      await tapVisible(tester, find.text('Terms of Use (EULA)'));
       await tapVisible(tester, find.text('Rate Billfern'));
       expect(links.opened.map((u) => u.path), [
         '/help',

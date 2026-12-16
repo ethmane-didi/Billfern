@@ -28,9 +28,15 @@ simulator with fictional guest data and no Supabase or RevenueCat settings.
 
 ## Submission status
 
-The owner reported submitting version 1.0.0 for App Review on 2026-12-15. The build number
-isn't recorded here, and the procedure below hasn't been used to make build 3. Open items
-in this file stay open until they're confirmed.
+Apple rejected build 2 under guideline 3.1.2 (reported by the owner 2026-12-16): the App
+Store description had no Terms of Use (EULA) link. The owner has corrected the description.
+Builds 1 and 2 come from the same archive, which has no Supabase or RevenueCat settings, so
+neither may be resubmitted. Version 1.0.0 goes back to review only with build 3, after the
+procedure below.
+
+In build 3 the plans screen and Settings name the link "Terms of Use (EULA)". A test checks
+that the plans screen shows each price and billing period, the renewal terms, Restore
+Purchases and working terms and privacy links.
 
 ## Decided
 

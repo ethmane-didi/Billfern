@@ -10,6 +10,7 @@ import 'package:billfern/features/membership/presentation/providers/pro_access_p
 import 'package:billfern/features/membership/presentation/screens/membership_screen.dart';
 import 'package:billfern/features/membership/presentation/screens/paywall_screen.dart';
 import 'package:billfern/features/support/data/link_opener.dart';
+import 'package:billfern/features/support/domain/support_links.dart';
 import 'package:billfern/features/support/presentation/providers/support_providers.dart';
 import 'package:billfern/shared/models/subscription.dart';
 import 'package:flutter/material.dart';
@@ -266,6 +267,50 @@ void main() {
         expect(find.textContaining(other), findsNothing);
       });
     }
+
+    // App Review guideline 3.1.2.
+    testWidgets('both plans show their price and period, with working terms, '
+        'privacy and restore', (tester) async {
+      final purchases = FakePurchaseProvider()
+        ..offerList = const [_monthly, _yearly];
+      final links = await _pump(
+        tester,
+        purchases: purchases,
+        overrides: [
+          supportLinksProvider.overrideWithValue(
+            SupportLinks.parse(
+              termsUrl: 'https://billfern.example/terms',
+              privacyUrl: 'https://billfern.example/privacy',
+            ),
+          ),
+        ],
+      );
+      await _openPaywall(tester);
+      for (final offer in [_yearly, _monthly]) {
+        await tapVisible(
+          tester,
+          find.text(
+            '${offer.priceLabel} ${MembershipCopy.perPeriod(offer.period)}',
+          ),
+        );
+        expect(
+          find.text(
+            MembershipCopy.renewalDisclosure(
+              offer.priceLabel,
+              offer.period,
+              StoreFamily.appStore,
+            ),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(find.text(MembershipCopy.restore), findsOneWidget);
+      await tapVisible(tester, find.text('Terms of Use (EULA)'));
+      await tapVisible(tester, find.text('Privacy Policy'));
+      expect(links.opened.map((uri) => uri.path), ['/terms', '/privacy']);
+      await tapVisible(tester, find.text(MembershipCopy.restore));
+      expect(purchases.log, contains('restore'));
+    });
 
     testWidgets('no saving is shown across different currencies', (
       tester,

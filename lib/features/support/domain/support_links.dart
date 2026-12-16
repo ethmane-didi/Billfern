@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 /// | `BILLFERN_SUPPORT_EMAIL` | Send feedback (`mailto:`) |
 /// | `BILLFERN_HELP_URL` | Help and support (https) |
 /// | `BILLFERN_PRIVACY_URL` | Privacy policy (https) |
-/// | `BILLFERN_TERMS_URL` | Terms of service (https) |
+/// | `BILLFERN_TERMS_URL` | Terms of Use, Apple's standard EULA (https) |
 /// | `BILLFERN_APP_STORE_ID` | Rate Billfern on iOS (numeric App Store id) |
 /// | `BILLFERN_PLAY_STORE_LISTED=true` | Rate Billfern on Android (`com.billfern.app` is published) |
 @immutable
