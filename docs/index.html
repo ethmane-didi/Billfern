@@ -3,19 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Billfern: Track smarter. Spend less.</title>
-  <meta name="description" content="Billfern is a subscription tracker for iPhone. See what you spend, what renews next and where you could save. Works offline, no account needed.">
+  <title>Billfern: Subscription Tracker for iPhone</title>
+  <meta name="description" content="Billfern is a subscription tracker for iPhone. See what you spend, what renews next and where you could save. Works offline, no account needed to start.">
   <meta name="theme-color" content="#f5efeb">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Billfern: Track smarter. Spend less.">
-  <meta property="og:description" content="A subscription tracker for iPhone that works offline and needs no account. Coming soon to the App Store.">
+  <meta property="og:description" content="A subscription tracker for iPhone that works offline. No account needed to start. Coming soon to the App Store.">
   <meta property="og:url" content="https://ethmane-didi.github.io/Billfern/">
-  <meta property="og:image" content="https://ethmane-didi.github.io/Billfern/assets/billfern-logo.png">
+  <meta property="og:image" content="https://ethmane-didi.github.io/Billfern/assets/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Track smarter. Spend less. Billfern's home screen on an iPhone, showing total monthly spending.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://ethmane-didi.github.io/Billfern/">
   <link rel="icon" href="./assets/icon-180.png">
   <link rel="apple-touch-icon" href="./assets/icon-180.png">
+  <link rel="preload" href="./assets/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./assets/site.css">
   <link rel="stylesheet" href="./assets/home.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    "name": "Billfern",
+    "description": "A subscription tracker for iPhone that works offline. No account needed to start.",
+    "url": "https://ethmane-didi.github.io/Billfern/",
+    "image": "https://ethmane-didi.github.io/Billfern/assets/icon-180.png",
+    "operatingSystem": "iOS",
+    "applicationCategory": "FinanceApplication",
+    "publisher": { "@type": "Person", "name": "Ethmane Didi" }
+  }
+  </script>
 </head>
 <body class="home">
   <a class="skip" href="#main">Skip to content</a>
@@ -32,8 +50,8 @@
       <div>
         <span class="pill">Coming soon to the App Store</span>
         <h1>Track smarter. Spend less.</h1>
-        <p class="lead">Every subscription, what it costs and when it renews, in one calm place on your iPhone. No account needed.</p>
-        <p><a class="button" href="#features">See what it does</a><a class="button secondary" href="#plans">Compare Free and Pro</a></p>
+        <p class="lead">Billfern is a subscription tracker for iPhone. See every subscription, what it costs and when it renews, in one calm place. No account needed to start.</p>
+        <p class="actions"><a class="button" href="mailto:billfernsupport@gmail.com?subject=Tell%20me%20when%20Billfern%20launches&amp;body=Hi%2C%20please%20email%20me%20when%20Billfern%20is%20on%20the%20App%20Store.">Tell me when it launches</a><a class="button secondary" href="#features">See what it does</a></p>
       </div>
       <div class="phones">
         <img class="phone" src="./assets/screens/home.webp" width="600" height="1305" alt="Billfern's home screen: total monthly spending of $102.61, then upcoming renewals for Netflix and iCloud+.">
@@ -52,10 +70,25 @@
       </div>
     </section>
 
+    <div class="duo">
+      <section class="feature">
+        <h2>Currency conversion for one clear total</h2>
+        <p class="lead">Keep each subscription in the currency you pay. Billfern converts them into one estimated total, using the European Central Bank's daily rates.</p>
+        <p class="meta">Pictured: the currency menu and the date of the rates. The prices in this example are all in US dollars.</p>
+        <img class="phone cut" loading="lazy" src="./assets/screens/currency.webp" width="900" height="896" alt="The analytics screen: $102.61 spent this month, a menu set to US dollars, and a line showing European Central Bank rates from Dec 14, 2026.">
+      </section>
+      <section class="feature savings">
+        <h2>Savings scenarios before you cancel <span class="pill pro">Pro</span></h2>
+        <p class="lead">Pick subscriptions to cancel or pause, and see what you could save. It's only a what-if: nothing in your list changes.</p>
+        <p class="meta">Pictured: one possible saving, and the button that opens your scenarios.</p>
+        <img class="phone cut" loading="lazy" src="./assets/screens/savings.webp" width="900" height="896" alt="A savings card in the app: a hypothetical $131.88 a year from two music streaming services, with an Explore scenarios button.">
+      </section>
+    </div>
+
     <section class="split">
       <div>
         <h2>See where your money goes</h2>
-        <p class="lead">Follow your spending month by month and category by category. Different currencies are converted with the European Central Bank's daily rates into one estimated total.</p>
+        <p class="lead">Follow your spending month by month and category by category, with a projection for the year.</p>
       </div>
       <div class="phones">
         <img class="phone" loading="lazy" src="./assets/screens/analytics.webp" width="600" height="1305" alt="The analytics screen: spending this month, the change since last month and a six-month trend chart.">
@@ -76,7 +109,7 @@
       <div>
         <span class="pill pro">More with Pro</span>
         <h2>Smart Insights worth a look</h2>
-        <p class="lead">Billfern points out overlapping services, price changes and busy renewal weeks, and shows what cancelling or pausing could save.</p>
+        <p class="lead">Billfern points out overlapping services, price changes and busy renewal weeks.</p>
         <p class="lead">Insights follow clear rules and are worked out on your device. Your top insight is free. The full list is part of Billfern Pro.</p>
       </div>
       <div class="phones">
@@ -88,7 +121,7 @@
       <h2>Yours, and private</h2>
       <ul class="points">
         <li><strong>Works offline</strong>Your subscriptions are stored on your iPhone, so Billfern works without a connection.</li>
-        <li><strong>No account needed</strong>Start as a guest. Sign in with Apple only if you want backup and sync.</li>
+        <li><strong>No account needed to start</strong>Start as a guest. Sign in with Apple only for backup, sync or Pro.</li>
         <li><strong>No bank connection</strong>You add your subscriptions yourself. Billfern never sees your bank account.</li>
         <li><strong>No ads, no tracking</strong>We don't show ads, sell your data or track you across apps and websites.</li>
       </ul>
@@ -121,7 +154,8 @@
     <section class="closing">
       <img src="./assets/icon-180.png" alt="Billfern app icon" width="96" height="96" loading="lazy">
       <h2>Coming soon to the App Store</h2>
-      <p>For iPhone. Questions? Email <a href="mailto:billfernsupport@gmail.com">billfernsupport@gmail.com</a>.</p>
+      <p class="actions"><a class="button" href="mailto:billfernsupport@gmail.com?subject=Tell%20me%20when%20Billfern%20launches&amp;body=Hi%2C%20please%20email%20me%20when%20Billfern%20is%20on%20the%20App%20Store.">Tell me when it launches</a></p>
+      <p>The button opens your email app. Questions? Email <a href="mailto:billfernsupport@gmail.com">billfernsupport@gmail.com</a>.</p>
     </section>
   </main>
 
